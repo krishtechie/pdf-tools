@@ -208,8 +208,12 @@ function send_mail(string $to, string $subject, string $text): bool
     $text .= "\n\n" . $c['site_name'] . "\n" . base_url() . "\n";
     if ($c['env'] === 'test') return (bool) file_put_contents(data_dir() . '/mail.log', json_encode(['to' => $to, 'subject' => $subject, 'text' => $text]) . "\n", FILE_APPEND | LOCK_EX);
     $from = $c['mail_from'] ?: 'no-reply@' . host();
-    $headers = ['From: ' . $c['site_name'] . " <$from>", 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated'];
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $text, implode("\r\n", $headers), '-f' . $from);
+    $domain = substr(strrchr($from, '@') ?: '@' . host(), 1);
+    // Sent from a real mailbox, with the headers mail providers expect, so messages are less likely to be treated as spam.
+    $headers = ['From: ' . $c['site_name'] . " <$from>", "Reply-To: $from", 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>", 'Date: ' . date('r'), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated'];
+    // Plain subjects go out as they are; only subjects with accents are encoded.
+    $subj = preg_match('/[^\x20-\x7E]/', $subject) ? '=?UTF-8?B?' . base64_encode($subject) . '?=' : $subject;
+    return @mail($to, $subj, $text, implode("\r\n", $headers), '-f' . $from);
 }
 
 /* Saved documents are encrypted on disk with a key that lives only in the data folder. */

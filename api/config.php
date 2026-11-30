@@ -8,7 +8,7 @@ return [
     // Hosts this site answers on. Links in emails are only ever built for one of these.
     'allowed_hosts' => ['pdfmoosie.com', 'www.pdfmoosie.com', 'pdf.krishdesigns.com', 'localhost', '127.0.0.1'],
     'site_name' => 'PDFMoosie',
-    'mail_from' => '',                    // empty = no-reply@<host>
+    'mail_from' => 'hello@pdfmoosie.com', // a real mailbox on the domain; empty = no-reply@<host>
     'max_file_bytes' => 25 * 1024 * 1024, // largest single saved document
     'user_quota_bytes' => 200 * 1024 * 1024,
     'server_quota_bytes' => 4 * 1024 * 1024 * 1024, // all accounts together, to protect the hosting plan

@@ -1,0 +1,155 @@
+// Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
+// Files only reach the server when the person presses "Save to my account".
+import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting } from './core.js';
+
+export const auth = { user: null, usage: null, ready: null };
+const announce = () => window.dispatchEvent(new CustomEvent('pdfmoosie:auth'));
+
+async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
+  let res;
+  try {
+    res = await fetch(`api/?a=${a}${query}`, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'X-PDFMoosie': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: raw ?? (body ? JSON.stringify(body) : undefined) });
+  } catch { throw new UserError('You seem to be offline. Accounts need an internet connection.'); }
+  if (a === 'doc' && method === 'GET' && res.ok) return res.blob();
+  let j = null; try { j = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || 'The account service is not available right now.'); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; announce(); } throw e; }
+  return j;
+}
+
+export function initAccount() {
+  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
+  window.addEventListener('pdfmoosie:data', () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); });
+  setSaver(async (r, tool) => {
+    await auth.ready;
+    if (!auth.user) { toast('Sign in to save files to your account. Your file is still here and in Recent files.', 'info'); return; }
+    try {
+      const j = await api('doc', { method: 'PUT', raw: r.blob, query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage;
+      toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account.', 'info');
+    } catch (e) { toast(e); }
+  });
+}
+
+/* ----- keep signatures and settings the same on every signed-in device ----- */
+let pushTimer, lastPushed = '';
+const localData = () => { let sigs = []; try { sigs = JSON.parse(localStorage.getItem('pdftools.sigs') || '[]'); } catch { /* none */ } return { signatures: sigs, settings: { recent: getSetting('recent', true), clean: getSetting('clean', false) } }; };
+async function push() {
+  if (!auth.user) return; const d = localData(); const sig = JSON.stringify(d); if (sig === lastPushed) return; lastPushed = sig;
+  try { await api('data', { method: 'POST', body: { key: 'signatures', value: d.signatures } }); await api('data', { method: 'POST', body: { key: 'settings', value: d.settings } }); } catch { lastPushed = ''; }
+}
+async function sync() {
+  try {
+    const { data } = await api('data'); const mine = localData();
+    const sigs = [...new Set([...(Array.isArray(data.signatures) ? data.signatures : []), ...mine.signatures])].filter((s) => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 4);
+    try { localStorage.setItem('pdftools.sigs', JSON.stringify(sigs)); if (data.settings) for (const k of ['recent', 'clean']) if (typeof data.settings[k] === 'boolean') localStorage.setItem('pdftools.' + k, data.settings[k] ? '1' : '0'); } catch { /* storage unavailable */ }
+    await push();
+  } catch { /* sync is best effort */ }
+}
+
+/* ----- small helpers ----- */
+const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+const when = (t) => new Date(t * 1000).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function device(ua) {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const o = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+  return o ? `${b} on ${o}` : b;
+}
+const card = (title, ...kids) => el('section', { class: 'panel acct-card' }, title ? el('h2', { text: title }) : null, kids);
+const input = (type, auto, ph) => el('input', { class: 'input', type, autocomplete: auto, placeholder: ph || '', required: true });
+function form(fields, label, onsubmit, extra) {
+  const go = btn(label, { class: 'primary big' }); go.type = 'submit'; const note = el('p', { class: 'form-note', role: 'status' });
+  const f = el('form', { class: 'acct-form', novalidate: true }, fields, go, note, extra || null);
+  f.addEventListener('submit', async (e) => { e.preventDefault(); go.disabled = true; note.textContent = ''; note.className = 'form-note'; try { const msg = await onsubmit(); if (msg) { note.textContent = msg; note.classList.add('good'); } } catch (err) { note.textContent = err instanceof UserError ? err.message : 'Something went wrong. Please try again.'; note.classList.add('bad'); if (!(err instanceof UserError)) console.error(err); } go.disabled = false; });
+  return f;
+}
+const link = (text, href) => el('a', { class: 'inline', href, text });
+const narrow = (root, ...kids) => { const b = el('div', { class: 'tool-body acct-narrow' }, kids); root.append(b); return b; };
+
+/* ----- pages ----- */
+export function loginPage(root) {
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password');
+  const resend = el('p', { class: 'muted', hidden: true });
+  narrow(root, card(null, form([field('Email', email), field('Password', pass)], 'Sign in', async () => {
+    try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/account'; }
+    catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { const j = await api('resend', { method: 'POST', body: { email: email.value } }); toast(j.message, 'info'); } catch (x) { toast(x); } } })); } throw e; }
+  }, resend), el('p', { class: 'muted acct-alt' }, link('Forgot password?', '#/forgot'), ' · New here? ', link('Create an account', '#/signup'))));
+}
+export function signupPage(root) {
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password'), agree = el('input', { type: 'checkbox' });
+  narrow(root, card(null, el('p', { class: 'muted', text: 'An account lets you save finished files to PDFMoosie for 30 days and keeps your signatures and settings on every device. The tools work without one.' }),
+    form([field('Email', email), field('Password', pass, 'At least 10 characters.'), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', link('Terms', '#/terms'), ' and have read the ', link('Privacy policy', '#/privacy'), '.'))], 'Create account', async () => {
+      if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
+      const j = await api('signup', { method: 'POST', body: { email: email.value, password: pass.value } }); pass.value = ''; return j.message + ' Open the link in it to finish, then sign in.';
+    }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login'))));
+}
+export function forgotPage(root) {
+  const email = input('email', 'username', 'you@example.com');
+  narrow(root, card(null, el('p', { class: 'muted', text: 'Enter your email and we will send a link to choose a new password.' }), form([field('Email', email)], 'Send reset link', async () => (await api('forgot', { method: 'POST', body: { email: email.value } })).message), el('p', { class: 'muted acct-alt' }, link('Back to sign in', '#/login'))));
+}
+export function resetPage(root, params) {
+  const pass = input('password', 'new-password');
+  narrow(root, card(null, form([field('New password', pass, 'At least 10 characters.')], 'Save new password', async () => { await api('reset', { method: 'POST', body: { token: params.get('token') || '', password: pass.value } }); auth.user = null; announce(); setTimeout(() => { location.hash = '#/login'; }, 1200); return 'Password changed. Taking you to sign in…'; })));
+}
+export function verifyPage(root, params) {
+  const box = card(null, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Confirming your email…' }))); narrow(root, box);
+  api('verify', { method: 'POST', body: { token: params.get('token') || '' } })
+    .then(() => box.replaceChildren(el('h2', { text: 'Email confirmed' }), el('p', { class: 'muted', text: 'Your account is ready.' }), el('p', {}, el('a', { class: 'btn primary', href: '#/login', text: 'Sign in' }))))
+    .catch((e) => box.replaceChildren(el('h2', { text: 'That link did not work' }), el('p', { class: 'muted', text: e.message }), el('p', {}, el('a', { class: 'btn primary', href: '#/login', text: 'Go to sign in' }))));
+}
+
+export async function accountPage(root) {
+  const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading your account…' }))); root.append(body);
+  await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
+  let j, act; try { [j, act] = await Promise.all([api('docs'), api('activity')]); } catch (e) { if (e.kind === 'signed_out') { location.hash = '#/login'; return; } body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+  auth.user = j.user; auth.usage = j.usage; const u = j.user;
+  const docsBox = el('div', { class: 'recent' }); const usageLine = el('p', { class: 'muted' });
+  const drawUsage = (use) => { usageLine.textContent = `${use.count} saved, using ${fmtSize(use.bytes)} of ${fmtSize(use.quota)}. Largest file you can save: ${fmtSize(use.max_file)}.`; };
+  const fetchFile = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
+  const drawDocs = (docs) => docsBox.replaceChildren(...(docs.length ? docs.map((d) => {
+    const left = d.expires ? Math.max(0, Math.ceil((d.expires - Date.now() / 1000) / 86400)) : null; const isPdf = d.mime === 'application/pdf';
+    const row = el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('file', 20)),
+      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}. ${left === null ? 'Kept until you delete it.' : left <= 1 ? 'Deleted within a day.' : `Deleted in ${left} days.`}` })),
+      el('div', { class: 'recent-actions' },
+        btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await fetchFile(d), d.name); } catch (e) { toast(e); } } }),
+        isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
+        isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null,
+        btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Delete ' + d.name, onclick: async () => { try { const r = await api('doc_delete', { method: 'POST', body: { id: d.id } }); row.remove(); drawUsage(r.usage); if (!docsBox.children.length) drawDocs([]); } catch (e) { toast(e); } } })));
+    return row;
+  }) : [el('p', { class: 'muted', text: 'Nothing saved yet. After using any tool, press the cloud button next to Download to keep a copy here.' })]));
+  drawDocs(j.docs); drawUsage(j.usage);
+  const cur = input('password', 'current-password'), neu = input('password', 'new-password');
+  body.replaceChildren(
+    card('Your account', el('p', {}, el('strong', { text: u.email }), u.admin ? el('span', { class: 'pill', text: 'Administrator' }) : u.keeps_files ? el('span', { class: 'pill', text: 'Keeps files' }) : null), el('p', { class: 'muted', text: `Member since ${day(u.created)}.` }),
+      el('div', { class: 'row gap' }, u.admin ? el('a', { class: 'btn ghost', href: '#/admin' }, icon('users', 18), el('span', { text: 'Manage accounts' })) : null,
+        btn('Sign out', { class: 'ghost signout', icon: 'log-out', onclick: async () => { try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; announce(); location.hash = '#/'; } }))),
+    card('Saved documents', el('p', { class: 'muted', text: u.keeps_files ? 'Your saved documents are kept until you delete them.' : `Saved documents are deleted automatically ${u.retention_days} days after you save them. They are encrypted on the server.` }), usageLine, docsBox),
+    card('Sign-in history', el('p', { class: 'muted', text: `Recent activity on your account, kept for ${act.kept_days} days. If you see something you do not recognise, change your password.` }),
+      el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['When', 'What happened', 'Device', 'Network address'].map((h) => el('th', { text: h })))), el('tbody', {}, act.activity.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', { text: a.kind }), el('td', { text: device(a.ua || '') }), el('td', { text: a.ip || '' }))))))),
+    card('Password', form([field('Current password', cur), field('New password', neu, 'At least 10 characters. Changing it signs you out on your other devices.')], 'Change password', async () => { await api('password', { method: 'POST', body: { current: cur.value, password: neu.value } }); cur.value = neu.value = ''; return 'Password changed.'; })),
+    card('Your data', el('p', { class: 'muted', text: 'Download everything PDFMoosie holds about your account, or delete the account and all of its saved documents.' }),
+      el('div', { class: 'row gap' }, btn('Download my data', { class: 'ghost', icon: 'download', onclick: async () => { try { const r = await fetch('api/?a=export', { credentials: 'same-origin', cache: 'no-store' }); download(await r.blob(), 'pdfmoosie-account-data.json'); } catch { toast(new UserError('Your data could not be downloaded right now.')); } } }),
+        btn('Delete my account', { class: 'ghost danger-btn', icon: 'trash-2', onclick: async () => {
+          const pw = input('password', 'current-password'); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field('Enter your password to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', primary: true, value: () => pw.value || undefined }]);
+          if (!ok) return; try { await api('delete_account', { method: 'POST', body: { password: ok } }); auth.user = null; announce(); toast('Your account and everything in it has been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
+        } }))));
+}
+
+export async function adminPage(root) {
+  const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading accounts…' }))); root.append(body);
+  await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
+  let j; try { j = await api('admin_users'); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+  body.replaceChildren(card('Accounts', el('p', { class: 'muted', text: `${j.users.length} account${j.users.length === 1 ? '' : 's'}, ${fmtSize(j.total_bytes)} of ${fmtSize(j.server_quota)} storage used. Saved documents are deleted after ${j.retention_days} days unless "Keep files" is on. Administrators always keep files.` }),
+    el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['Email', 'Joined', 'Last sign-in', 'Documents', 'Keep files'].map((h) => el('th', { text: h })))),
+      el('tbody', {}, j.users.map((u) => {
+        const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
+        return el('tr', {}, el('td', {}, u.email, u.admin ? el('span', { class: 'pill', text: 'Admin' }) : !u.verified ? el('span', { class: 'pill soft', text: 'Unconfirmed' }) : null), el('td', { text: day(u.created) }), el('td', { text: u.last_seen ? when(u.last_seen) : 'Never' }), el('td', { text: `${u.docs} (${fmtSize(u.bytes)})` }), el('td', {}, t));
+      }))))));
+}
+
+// The button shown in the page header and sidebar: "Sign in" or the account.
+export function accountLink(cls = '') {
+  const a = el('a', { class: 'btn ghost acct-link ' + cls });
+  const draw = () => { a.href = auth.user ? '#/account' : '#/login'; a.replaceChildren(icon('user', 18), el('span', { text: auth.user ? 'My account' : 'Sign in' })); };
+  draw(); window.addEventListener('pdfmoosie:auth', () => { if (a.isConnected) draw(); });
+  if (auth.ready) auth.ready.then(draw);
+  return a;
+}

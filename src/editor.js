@@ -1,7 +1,7 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, baseName, progressView, resultsView } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
 // and embedded in the saved PDF, so what you see is what you get.
@@ -483,7 +483,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
 /* ----- signature dialog: draw, type or upload ----- */
 const SIG_KEY = 'pdftools.sigs';
 const savedSigs = () => { try { return JSON.parse(localStorage.getItem(SIG_KEY) || '[]'); } catch { return []; } };
-const storeSigs = (list) => { try { localStorage.setItem(SIG_KEY, JSON.stringify(list.slice(0, 4))); } catch { /* storage unavailable */ } };
+const storeSigs = (list) => { try { localStorage.setItem(SIG_KEY, JSON.stringify(list.slice(0, 4))); } catch { /* storage unavailable */ } changed(); };
 const dataUrlBlob = (u) => fetch(u).then((r) => r.blob());
 function signatureDialog() {
   const W = 640, H = 240; let mode = 'draw', ink = '#111827', dirty = false, upload = null, close = null;

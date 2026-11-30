@@ -1,8 +1,8 @@
 // Offline support for PDFMoosie. App files: network first, so updates show immediately.
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
-const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
+const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/nunito.woff2', 'vendor/fonts/fredoka.woff2', 'vendor/fonts/caveat.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -14,6 +14,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/api/')) return; // account requests always go straight to the server and are never stored
   if (url.pathname.includes('/vendor/')) {
     e.respondWith(caches.open(VENDOR).then(async (c) => (await c.match(req, { ignoreSearch: true })) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
     return;

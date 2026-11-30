@@ -4,6 +4,8 @@ import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
+import { initAccount, accountLink, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { privacyPage, termsPage } from './pages.js';
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
@@ -30,6 +32,9 @@ const TOOLS = [
   { id: 'metadata', group: 'Security', name: 'Remove metadata', icon: 'file-x', blurb: 'Strip author, software, dates and other hidden details.', mount: T.metadata },
   { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: T.unlock },
 ];
+// Pages that are not tools: accounts and the legal pages.
+const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
+  account: ['My account', accountPage, 'user'], admin: ['Manage accounts', adminPage, 'users'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
@@ -102,14 +107,14 @@ function home() {
     GROUPS.map((g) => [el('h3', { class: 'group-title', text: g }), el('div', { class: 'cards' }, TOOLS.filter((t) => t.group === g).map((t) =>
       el('a', { class: 'card', href: '#/' + t.id }, el('div', { class: 'card-icon' }, icon(t.icon, 22)), el('div', {}, el('div', { class: 'card-name', text: t.name }), el('div', { class: 'card-blurb', text: t.blurb })))))])));
   const why = el('section', { class: 'section tint', id: 'why' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Why people trust Moosie with their files' }),
-    el('div', { class: 'why' }, [['shield-check', 'Your files stay with you', 'Moosie does the work inside your browser. Your PDFs are never uploaded, so there is nothing on a server to leak.'],
+    el('div', { class: 'why' }, [['shield-check', 'Your files stay with you', 'Moosie does the work inside your browser. Your PDFs are not uploaded unless you choose to save one to your account.'],
       ['check', 'Free, with no account', 'No sign-up, no trial that runs out, no page limits. Open a tool and get on with it.'],
       ['download', 'Works without internet', 'After your first visit the tools keep working offline, and you can install PDFMoosie like an app.']].map(([ic, h, p]) => el('div', {}, el('div', { class: 'card-icon' }, icon(ic, 26)), el('h3', { text: h }), el('p', { text: p }))))));
   const how = el('section', { class: 'section', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Three steps, start to finish' }),
     el('div', { class: 'steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or tap to choose a file from your device.'], ['Download the result', 'Save it, or pass it straight to another tool.']].map(([h, p]) => el('div', {}, el('h3', { text: h }), el('p', { text: p }))))));
   const faq = el('section', { class: 'section tint', id: 'faq' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Good questions' }),
-    el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and saved on your own device. Nothing is sent to our server, and there are no ads or trackers.'],
-      ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account.'],
+    el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
+      ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
       ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text keeps the original font and works one line at a time.'],
       ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in the settings below.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
@@ -120,10 +125,10 @@ function home() {
     el('div', { class: 'settings' }, el('h4', { text: 'Privacy settings' }),
       toggle('recent', true, 'Keep my recent files in this browser', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
       toggle('clean', false, 'Remove author, software and date details from every file I save')),
-    el('div', { class: 'fine', text: '© 2026 PDFMoosie. All rights reserved. Your files are processed on your own device and never sent to a server.' })));
+    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved. Files are processed on your own device unless you save one to your account.' }), el('span', { class: 'fine-links' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: '#/account', text: 'My account' })))));
   return el('div', { class: 'home' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Why Moosie', 'why'), navBtn('How it works', 'how'), navBtn('Questions', 'faq')),
-      btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
+      accountLink('site-acct'), btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
     hero, recentHost, tools, why, how, faq, foot);
 }
 
@@ -156,8 +161,8 @@ function route() {
       el('p', {}, el('a', { class: 'btn primary', href: HOME_URL, text: HOME_URL.replace('https://', '') })))));
     return;
   }
-  const id = location.hash.replace(/^#\/?/, '');
-  const tool = TOOLS.find((t) => t.id === id);
+  const [id, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
+  const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   main.replaceChildren();
   document.body.classList.toggle('landing', !tool);
@@ -167,10 +172,13 @@ function route() {
   document.title = `${tool.name} · ${SITE.name}`;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
-    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), el('p', { class: 'muted', text: tool.blurb }))));
+    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   main.append(host);
   try { tool.mount(host); } catch (e) { console.error(e); }
 }
+initAccount();
+document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink()));
+document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
 window.addEventListener('hashchange', route);
 route();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
@@ -178,4 +186,12 @@ route();
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+// Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.
+if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+  const tip = el('div', { id: 'ptr', 'aria-hidden': 'true' }, icon('refresh-cw', 22)); document.body.append(tip); let y0 = null, pull = 0;
+  window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
+  window.addEventListener('touchmove', (e) => { if (y0 === null) return; pull = Math.max(0, e.touches[0].clientY - y0); if (window.scrollY > 0) { y0 = null; pull = 0; } tip.style.transform = `translate(-50%, ${Math.min(90, pull * 0.5) - 60}px) rotate(${pull * 2}deg)`; tip.classList.toggle('ready', pull > 150); }, { passive: true });
+  window.addEventListener('touchend', () => { if (pull > 150) { tip.classList.add('spin'); location.reload(); } else tip.style.transform = ''; y0 = null; pull = 0; });
 }

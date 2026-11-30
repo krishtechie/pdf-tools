@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, UserError } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, printPdf, canShare, shareFile } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -39,6 +39,7 @@ export function reader(root) {
       btn('', { class: 'icon ghost', icon: 'moon', title: 'Night mode', onclick: () => stage.classList.toggle('night') }),
       btn('', { class: 'icon ghost', icon: 'maximize', title: 'Focus mode', onclick: focus }),
       btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: print }),
+      canShare(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) ? btn('', { class: 'icon ghost', icon: 'share-2', title: 'Share', onclick: () => shareFile(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }) : null,
       btn('', { class: 'icon ghost', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
       btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
       btn('Edit', { class: 'primary', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }));
@@ -209,18 +210,5 @@ export function reader(root) {
     if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
     setTimeout(() => layout(true), 200);
   }
-  async function print() {
-    const max = 150; if (total() > max) toast(`Printing the first ${max} pages. For the whole file, download it and print from your PDF app.`, 'info');
-    const host = el('div', { id: 'print-host' }); const note = el('div', { class: 'toast info', text: 'Preparing pages to print…' }); document.body.append(note);
-    try {
-      for (const p of st.pages.slice(0, max)) {
-        note.textContent = `Preparing page ${p.n} of ${Math.min(max, total())} to print…`;
-        const v = p.page.getViewport({ scale: 150 / 72 }); const c = el('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        await p.page.render({ canvasContext: g, viewport: v, intent: 'print' }).promise;
-        const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); c.width = 0; const img = el('img', { alt: 'Page ' + p.n }); img.src = URL.createObjectURL(blob); await img.decode().catch(() => {}); host.append(el('div', { class: 'print-page' }, img));
-      }
-      document.body.append(host); note.remove(); window.print();
-    } catch { toast(new UserError('The pages could not be prepared for printing.')); }
-    setTimeout(() => { note.remove(); [...host.querySelectorAll('img')].forEach((i) => URL.revokeObjectURL(i.src)); host.remove(); }, 1500);
-  }
+  const print = () => printPdf(st.f.bytes, st.f.password);
 }

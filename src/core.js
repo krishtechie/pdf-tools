@@ -270,7 +270,9 @@ export function loadScript(src) {
 
 /* ---------- Settings and recent files (kept only in this browser) ---------- */
 export function getSetting(key, def) { try { const v = localStorage.getItem('pdftools.' + key); return v == null ? def : v === '1'; } catch { return def; } }
-export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); } catch { /* storage unavailable */ } }
+export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); } catch { /* storage unavailable */ } changed(); }
+// Tells the account module that something worth syncing (settings, saved signatures) has changed on this device.
+export const changed = () => window.dispatchEvent(new CustomEvent('pdfmoosie:data'));
 
 const RECENT_MAX = 15, RECENT_MAX_BYTES = 60 * 1048576;
 function recentDb() {
@@ -300,6 +302,30 @@ let current = null;
 export function rememberPdf(file) { current = file; }
 export function forgetPdf() { current = null; }
 // The app registers its tools here so a finished file can be passed straight to another tool.
+// Set by the account module: saves a finished file to the signed-in account.
+let saver = null;
+export function setSaver(fn) { saver = fn; }
+export const canShare = (blob, name) => { try { return !!navigator.canShare?.({ files: [new File([blob], name, { type: blob.type })] }); } catch { return false; } };
+export async function shareFile(blob, name) { try { await navigator.share({ files: [new File([blob], name, { type: blob.type })], title: name }); } catch (e) { if (e?.name !== 'AbortError') toast(new UserError('This file could not be shared from this browser. Download it instead.')); } }
+
+// Prints a PDF by drawing its pages, so it works the same in every browser.
+export async function printPdf(bytes, password) {
+  const note = el('div', { class: 'toast info', text: 'Preparing pages to print…' }); let host = null; (document.getElementById('toasts') || document.body).append(note);
+  try {
+    const pdf = await openPdfjs(bytes, password); const max = 150, n = Math.min(max, pdf.numPages);
+    if (pdf.numPages > max) toast(`Printing the first ${max} pages. For the whole file, download it and print from your PDF app.`, 'info');
+    host = el('div', { id: 'print-host' });
+    for (let i = 1; i <= n; i++) {
+      note.textContent = `Preparing page ${i} of ${n} to print…`;
+      const page = await pdf.getPage(i); const v = page.getViewport({ scale: 150 / 72 }); const c = el('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: v, intent: 'print' }).promise;
+      const blob = await canvasBlob(c, 'image/jpeg', 0.92); c.width = 0; const img = el('img', { alt: 'Page ' + i }); img.src = URL.createObjectURL(blob); await img.decode().catch(() => {}); host.append(el('div', { class: 'print-page' }, img));
+    }
+    document.body.append(host); note.remove(); window.print();
+  } catch { toast(new UserError('The pages could not be prepared for printing.')); }
+  setTimeout(() => { note.remove(); if (host) { [...host.querySelectorAll('img')].forEach((i) => URL.revokeObjectURL(i.src)); host.remove(); } }, 1500);
+}
+
 let nextTools = [];
 export function setNextTools(list) { nextTools = list; }
 
@@ -338,10 +364,15 @@ export function resultsView(results, { note, onReset, zipName }) {
   const toolId = location.hash.replace(/^#\/?/, '');
   for (const r of results) {
     recentAdd(r.name, r.blob, toolId);
+    const isPdf = /\.pdf$/i.test(r.name);
     list.append(el('div', { class: 'result-row' },
       el('div', { class: 'result-icon' }, icon('file', 20)),
       el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
-      btn('Download', { class: 'primary dl', icon: 'download', onclick: () => download(r.blob, r.name) })));
+      el('div', { class: 'result-actions' },
+        saver ? btn('', { class: 'icon ghost save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: () => saver(r, toolId) }) : null,
+        canShare(r.blob, r.name) ? btn('', { class: 'icon ghost', icon: 'share-2', title: 'Share', onclick: () => shareFile(r.blob, r.name) }) : null,
+        isPdf ? btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: async () => printPdf(new Uint8Array(await r.blob.arrayBuffer())) }) : null,
+        btn('Download', { class: 'primary dl', icon: 'download', onclick: () => download(r.blob, r.name) }))));
   }
   const head = el('div', { class: 'done-head' }, el('div', { class: 'done-check' }, icon('check', 22)),
     el('div', {}, el('h2', { text: results.length > 1 ? `${results.length} files are ready` : 'Your file is ready' }), note ? el('p', { class: 'muted', text: note }) : null));

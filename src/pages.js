@@ -1,0 +1,43 @@
+// Privacy policy and terms. Plain-language drafts that describe what the site actually does.
+import { el } from './core.js';
+import { SITE } from './config.js';
+
+const UPDATED = 'November 30, 2026';
+const sec = (title, ...kids) => [el('h2', { text: title }), ...kids.map((k) => (typeof k === 'string' ? el('p', { text: k }) : k))];
+const list = (...items) => el('ul', {}, items.map((t) => el('li', { text: t })));
+const contact = () => (SITE.contact ? el('p', {}, 'Questions or requests: ', el('a', { class: 'inline', href: 'mailto:' + SITE.contact, text: SITE.contact }), '.') : el('p', { text: 'To use your privacy rights, sign in and open My account, where you can download or delete your data yourself.' }));
+const page = (root, title, ...kids) => root.append(el('div', { class: 'tool-body' }, el('article', { class: 'panel legal' }, el('p', { class: 'muted', text: 'Last updated ' + UPDATED }), kids.flat())));
+
+export function privacyPage(root) {
+  page(root, 'Privacy',
+    sec('The short version', `${SITE.name} does its work inside your browser. The PDFs you open are processed on your own device and are not sent to us. We only receive a file if you choose to save it to an account. We show no ads and use no tracking or analytics.`),
+    sec('Files you work on', 'When you use a tool, your file is read and changed in your browser\'s memory. It is not uploaded. This is true whether or not you have an account.',
+      'The one exception is the "Save to my account" button. If you press it, that finished file is sent to our server and stored for you.'),
+    sec('What an account stores', 'An account is optional. If you create one, we store:',
+      list('Your email address, used to sign in and to send account emails such as confirmation and password reset links.',
+        'Your password, stored only as a one-way hash. We cannot read it.',
+        'Sign-in history: the date and time, network (IP) address and browser of sign-ins, failed attempts, sign-outs and password changes. It is kept for 90 days so you can spot activity that is not yours.',
+        'Documents you choose to save. They are encrypted on the server and deleted automatically 30 days after you save them, unless your account has been given permission to keep files. You can delete any of them sooner.',
+        'Your saved signatures and settings, so they are the same on each device you sign in on.')),
+    sec('What stays on your device', 'Your recent files, settings, saved signatures, the page you last read in a document and an offline copy of the app are kept in your browser\'s own storage on that device. You can clear recent files or turn the list off in Settings, and clearing your browser data removes all of it.'),
+    sec('Cookies', 'We set one cookie, and only when you sign in. It keeps you signed in and is not used for tracking. There are no advertising or analytics cookies.'),
+    sec('Server logs', 'Like every website, our hosting provider records basic technical logs of requests, such as IP address, time and the page requested. These are used to keep the service running and secure.'),
+    sec('Who we share data with', 'We do not sell or rent your data, and we do not share it for advertising. It is stored with our hosting provider, which processes it on our behalf. We may disclose information if the law requires it.'),
+    sec('Your choices', list('Use every tool without an account.', 'Download a copy of your account data from My account.', 'Delete your account at any time from My account. This removes your saved documents, synced data and sign-in history.', 'Ask us to correct or delete information about you.')),
+    sec('Security', 'Connections use HTTPS, passwords are hashed, saved documents are encrypted on the server, and repeated failed sign-ins are slowed down. No online service can promise perfect security, so avoid saving documents you cannot afford to have exposed.'),
+    sec('Children', `${SITE.name} is not directed at children under 13, and we do not knowingly collect their information.`),
+    sec('Changes and contact', 'If this policy changes, we will update this page and its date.', contact()));
+}
+
+export function termsPage(root) {
+  page(root, 'Terms',
+    sec('Using PDFMoosie', `${SITE.name} gives you tools for working with PDF files. By using the site you agree to these terms. If you do not agree, please do not use it.`),
+    sec('Your files and content', 'Your files remain yours. We claim no rights over them. You are responsible for having the right to use, edit and sign the documents you work with.'),
+    sec('Accounts', 'Keep your password private and tell us if you think someone else has used your account. Documents saved to an account are deleted automatically after 30 days unless your account has been given permission to keep files, so keep your own copies of anything important. We may suspend or close accounts that break these terms.'),
+    sec('Acceptable use', 'Do not use the site to break the law, to infringe someone else\'s rights, to forge documents or signatures, to store or share harmful or illegal material, or to attack or overload the service.'),
+    sec('Signatures', 'Signatures you add are images placed on the page. Whether such a signature is legally valid depends on your situation and local law. Check what is required before relying on it for an important document.'),
+    sec('No warranty', 'The service is provided as it is, without warranties of any kind. Always check the result before sending or filing a document, and keep the original. To the extent the law allows, we are not liable for loss or damage arising from use of the site, including lost or altered files.'),
+    sec('The software', 'The PDFMoosie name, artwork and app are protected by copyright. You may use the site, but you may not copy or redistribute the software without permission. The open-source libraries it uses remain under their own licences.'),
+    sec('Changes', 'We may change the service or these terms. The date at the top shows when they were last updated. These terms are governed by the laws of Canada.'),
+    sec('Contact', contact()));
+}

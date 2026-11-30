@@ -1,5 +1,6 @@
 // Change the public name of the site here.
-export const SITE = { name: 'PDFMoosie', tagline: 'Edit, sign, merge and tidy any PDF right in your browser. Moosie never uploads your files.' };
+// contact: an email address shown on the privacy and terms pages. Leave empty to hide it.
+export const SITE = { contact: '', name: 'PDFMoosie', tagline: 'Edit, sign, merge and tidy any PDF right in your browser. Moosie never uploads your files.' };
 
 // Domains this copy is licensed to run on. Add yours here if you move the site.
 export const LICENSED_HOSTS = ['krishdesigns.com', 'localhost', '127.0.0.1'];

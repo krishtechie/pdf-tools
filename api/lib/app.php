@@ -268,7 +268,9 @@ function send_mail(string $to, string $subject, string $text, ?string $html = nu
     $from = $c['mail_from'] ?: 'no-reply@' . host();
     $domain = substr(strrchr($from, '@') ?: '@' . host(), 1);
     // Sent from a real mailbox, with the headers mail providers expect, so messages are less likely to be treated as spam.
-    $headers = ['From: ' . $c['site_name'] . " <$from>", "Reply-To: $from", 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>", 'Date: ' . date('r'), 'MIME-Version: 1.0', 'Auto-Submitted: auto-generated'];
+    // Some hosts put their own header in front of these and run the first line into it, which loses that line.
+    // A spare first header takes that hit, so the From line with the site name always survives.
+    $headers = ['X-PDFMoosie-Mail: 1', 'From: ' . $c['site_name'] . " <$from>", "Reply-To: $from", 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>", 'Date: ' . date('r'), 'MIME-Version: 1.0', 'Auto-Submitted: auto-generated'];
     $text = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $text));
     if ($html === null) { $headers[] = 'Content-Type: text/plain; charset=UTF-8'; $headers[] = 'Content-Transfer-Encoding: 8bit'; $body = $text; }
     else {
@@ -278,7 +280,8 @@ function send_mail(string $to, string $subject, string $text, ?string $html = nu
     }
     // Plain subjects go out as they are; only subjects with accents are encoded.
     $subj = preg_match('/[^\x20-\x7E]/', $subject) ? '=?UTF-8?B?' . base64_encode($subject) . '?=' : $subject;
-    return @mail($to, $subj, $body, implode("\r\n", $headers), '-f' . $from);
+    // Name the sender on the envelope too; if the host refuses that, send without it.
+    return @mail($to, $subj, $body, implode("\r\n", $headers), '-f' . $from) || @mail($to, $subj, $body, implode("\r\n", $headers));
 }
 
 /* Saved documents are encrypted on disk with a key that lives only in the data folder. */

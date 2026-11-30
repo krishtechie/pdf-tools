@@ -566,3 +566,12 @@ html[data-theme=dark] .seg-btn.on{background:#243251;color:#fff}
 .modal:has(.legal-modal){width:min(760px,94vw);max-width:none}
 .legal-modal{max-height:62vh;overflow:auto;margin:0 -6px;padding:0 6px}.legal-modal .tool-body{padding:0;margin:0}.legal-modal .legal{border:0;box-shadow:none;padding:0;max-width:none;background:transparent}
 html[data-theme=dark] .inline-btn{color:#dfe6f7}html[data-theme=dark] .auth-foot .inline-btn{color:var(--muted)}
+
+/* sidebar: long names (French) are cut with an ellipsis and never scroll sideways; language button beside the theme button */
+#side{overflow-x:hidden}
+.nav-link{min-width:0}.nav-link svg{flex:none}.nav-link span,.nav-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-acct .btn{min-width:0;overflow:hidden}.side-acct .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-acct .lang-btn{border-color:var(--side-line);color:#c9d3ea}
+.side-foot{overflow-wrap:anywhere}
+/* footer uses the same near-black as the sidebar instead of blue */
+.sitefoot{background:var(--side-bg)}.sitefoot .fine{border-top-color:var(--side-line);color:#8b98b8}

@@ -196,7 +196,7 @@ function route() {
 }
 initAccount();
 document.querySelector('.side-foot').replaceChildren(t('Private by design.'), el('br'), t('Files stay on your device unless you save them.'));
-document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), themeButton()));
+document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), langButton(), themeButton()));
 document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
 window.addEventListener('hashchange', route);
 route();

@@ -1,0 +1,6 @@
+# Third-party libraries and fonts change rarely, so browsers may keep them for 30 days.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|woff2|bcmap|pfb|ttf|gz)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>

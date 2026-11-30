@@ -6,8 +6,9 @@
   Header always set Referrer-Policy "no-referrer"
   Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
   Header always set Cross-Origin-Opener-Policy "same-origin"
-  <FilesMatch "\.(js|css|woff2|bcmap|pfb|ttf|gz|svg)$">
-    Header set Cache-Control "public, max-age=604800"
+  # App files are revalidated on every visit so updates show immediately.
+  <FilesMatch "\.(html|js|css|svg)$">
+    Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
 <IfModule mod_mime.c>

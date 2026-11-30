@@ -737,3 +737,32 @@ html[data-theme=dark] .v2-num{color:#ff8a8c}
 
 /* plain home page shown for an instant before the app starts, and to search engines */
 .prerender{max-width:820px;margin:0 auto;padding:90px 24px;color:var(--ink)}.prerender h1{font-size:34px;color:var(--navy)}.prerender li{margin:6px 0}.prerender a{color:var(--navy);font-weight:600}
+
+/* ----- one button system: 44px standard, 52px large, 36px for the small controls on page cards ----- */
+.btn{align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;line-height:1.2}
+.btn[hidden],.theme-btn[hidden]{display:none!important}
+.btn.icon{width:44px;min-width:44px;padding:0}
+.btn.big,.btn.xl,.auth-box .btn.big,.site-menu .btn.big,.sent-actions .btn{min-height:52px;height:auto;padding:0 24px;font-size:16.5px;border-radius:12px}
+.theme-btn,.menu-btn,.fine-links .theme-btn{width:44px;height:44px;border-radius:10px}
+.pg-card .btn.icon,.pg-tools .btn.icon{width:36px;min-width:36px;min-height:36px}
+.shot-tab{min-height:40px}.seg-btn{height:38px}
+.sitebar .signin-btn,.sitebar .acct-btn,.sitebar .signup-btn{min-height:44px;padding:0 16px;font-size:15px}
+.input,select.input{min-height:44px}
+/* ----- phone layout fixes for the home page ----- */
+@media(max-width:900px){
+  .v2 .v2-link{flex-direction:row;align-items:center;text-align:left;gap:10px;padding:10px 6px;margin:0 -6px}
+  .v2-trail{overflow:hidden;padding:44px 0 54px}
+  .trail-moosie{max-width:330px;margin:0 auto;width:100%}
+  .trail-moosie .stage3d{height:330px;min-height:0;margin-top:0}
+  .trail-moosie .chip{font-size:12px;padding:6px 9px;border-radius:11px}.trail-moosie .chip.c1{left:2%;top:70px}.trail-moosie .chip.c2{right:2%;top:150px}.trail-moosie .chip.c3{left:8%;bottom:54px}
+  .trail-info{text-align:left}.badge:last-child:nth-child(odd){grid-column:1/-1}
+  .trail-next .btn{flex:1}
+  .v2-ink .v2-cta,.v2-close .v2-cta{display:grid;grid-template-columns:1fr;gap:10px;width:100%}.v2-ink .v2-cta .btn,.v2-close .v2-cta .btn{width:100%;min-height:52px;font-size:16.5px;border-radius:12px}
+  .v2-close .wrap>div{width:100%}
+  .v2-hero .v2-cta .btn{min-height:52px}
+  .v2-foot .wrap{row-gap:34px}
+  .sitebar .signin-btn,.sitebar .acct-btn{min-height:44px;padding:0 14px}
+}
+
+/* on phones the header shows Sign in only; Sign up lives in the menu */
+@media(max-width:900px){.sitebar .signup-btn{display:none}}

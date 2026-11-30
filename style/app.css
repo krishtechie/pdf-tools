@@ -549,3 +549,9 @@ html[data-theme=dark] .seg-btn.on{background:#243251;color:#fff}
 .auth-side h2{max-width:440px}
 .auth-main{align-items:stretch}.auth-top{width:100%}
 @media(min-width:1500px){.auth-box{max-width:440px}.auth-box h1{font-size:34px}.auth-side>*{max-width:480px}.auth-side h2{font-size:30px;max-width:480px}.auth-side .auth-moosie{max-width:280px;width:280px}.perks span{font-size:15.5px}}
+
+/* sign-in panel: Moosie lines up with the left edge of the text under him */
+.auth-side .auth-moosie{width:100%;max-width:440px;height:230px;object-fit:contain;object-position:left center;margin:0 0 16px;align-self:center}
+@media(min-width:1500px){.auth-side .auth-moosie{width:100%;max-width:480px;height:270px}}
+@media(max-width:860px){.auth-side .auth-moosie{height:150px}}
+.auth-tools{display:flex;gap:8px}

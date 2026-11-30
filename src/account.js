@@ -1,6 +1,6 @@
 // Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
 // Files only reach the server when the person presses "Save to my account".
-import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton, t, lang } from './core.js';
+import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
 import { SITE } from './config.js';
 
 export const auth = { user: null, usage: null, ready: null, google: false };
@@ -75,7 +75,7 @@ const PERKS = [['cloud-upload', 'Keep finished files', 'Save a result to your ac
 function shell(root, title, lead, ...kids) {
   const box = el('div', { class: 'auth-box' }, el('h1', { text: title }), lead ? el('p', { class: 'muted auth-lead', text: lead }) : null, kids);
   root.append(el('div', { class: 'auth' },
-    el('div', { class: 'auth-main' }, el('div', { class: 'auth-top' }, el('a', { class: 'brand', href: '#/', 'aria-label': 'PDFMoosie home' }, el('img', { src: 'assets/brand/logo.webp', alt: 'PDFMoosie' })), themeButton()), box,
+    el('div', { class: 'auth-main' }, el('div', { class: 'auth-top' }, el('a', { class: 'brand', href: '#/', 'aria-label': 'PDFMoosie home' }, el('img', { src: 'assets/brand/logo.webp', alt: 'PDFMoosie' })), el('span', { class: 'auth-tools' }, langButton(), themeButton())), box,
       el('p', { class: 'auth-foot muted' }, link('Privacy', '#/privacy'), link('Terms', '#/terms'), link('All tools', '#/'))),
     el('aside', { class: 'auth-side' }, el('img', { class: 'auth-moosie', src: 'assets/brand/moosie.webp', alt: '' }), el('h2', { text: 'One account for every PDF job' }),
       el('ul', { class: 'perks' }, PERKS.map(([i, t, d]) => el('li', {}, el('span', { class: 'perk-icon' }, icon(i, 20)), el('div', {}, el('strong', { text: t }), el('span', { text: d }))))),

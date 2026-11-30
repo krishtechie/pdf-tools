@@ -1,31 +1,53 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
-import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, baseName, progressView, resultsView } from './core.js';
 
-const FONTS = {
-  Helvetica: { css: 'Helvetica, Arial, "Liberation Sans", sans-serif', base: 0.9465, std: ['Helvetica', 'HelveticaBold'] },
-  Times: { css: '"Times New Roman", Times, "Liberation Serif", serif', base: 0.9375, std: ['TimesRoman', 'TimesRomanBold'] },
-  Courier: { css: '"Courier New", Courier, "Liberation Mono", monospace', base: 0.8665, std: ['Courier', 'CourierBold'] },
-};
+// Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
+// and embedded in the saved PDF, so what you see is what you get.
+const DOC_FONTS = [['Arimo', 'Arial (Arimo)', 'arimo'], ['Tinos', 'Times New Roman (Tinos)', 'tinos'], ['Cousine', 'Courier New (Cousine)', 'cousine'], ['Carlito', 'Calibri (Carlito)', 'carlito'],
+  ['Caladea', 'Cambria (Caladea)', 'caladea'], ['Gelasio', 'Georgia (Gelasio)', 'gelasio'], ['EB Garamond', 'Garamond (EB Garamond)', 'eb-garamond'], ['Roboto', 'Roboto', 'roboto'], ['Open Sans', 'Open Sans', 'open-sans'],
+  ['Lato', 'Lato', 'lato'], ['Montserrat', 'Montserrat', 'montserrat'], ['Source Sans 3', 'Source Sans', 'source-sans-3'], ['Noto Sans', 'Noto Sans', 'noto-sans'], ['Noto Serif', 'Noto Serif', 'noto-serif'], ['Merriweather', 'Merriweather', 'merriweather']];
+const FONTS = Object.fromEntries(DOC_FONTS.map(([key, label, file]) => [key, { label, file, css: `"Doc ${key}", sans-serif` }]));
+const fontSpec = (it, px) => `${it.italic ? 'italic ' : ''}${it.bold ? 700 : 400} ${px}px "Doc ${it.font}"`;
+const fontUrl = (it) => vendorUrl(`fonts/doc/${FONTS[it.font].file}-${it.bold ? 700 : 400}${it.italic ? 'i' : ''}.ttf`);
+// Where the first baseline sits inside a line box, as a fraction of the font size, measured from the real font.
+const bases = new Map();
+async function fontBase(it) {
+  const spec = fontSpec(it, 100); if (bases.has(spec)) return bases.get(spec);
+  let base = 0.93;
+  try { await document.fonts.load(spec); const g = document.createElement('canvas').getContext('2d'); g.font = spec; const m = g.measureText('Hg'); const asc = m.fontBoundingBoxAscent / 100, desc = m.fontBoundingBoxDescent / 100; if (asc > 0) base = (LH - (asc + desc)) / 2 + asc; } catch { /* keep the default */ }
+  bases.set(spec, base); return base;
+}
+// Closest available font for a font name found in a PDF.
+function matchFont(name) {
+  const n = name.toLowerCase();
+  const table = [[/courier|cousine|mono|consol/, 'Cousine'], [/cambria|caladea/, 'Caladea'], [/georgia|gelasio/, 'Gelasio'], [/garamond/, 'EB Garamond'], [/calibri|carlito/, 'Carlito'], [/roboto/, 'Roboto'], [/open ?sans/, 'Open Sans'], [/lato/, 'Lato'],
+    [/montserrat/, 'Montserrat'], [/source ?sans/, 'Source Sans 3'], [/merriweather/, 'Merriweather'], [/noto ?serif/, 'Noto Serif'], [/noto ?sans/, 'Noto Sans'], [/arial|helvet|arimo|liberation ?sans|verdana|tahoma|segoe|dejavu ?sans/, 'Arimo'],
+    [/times|tinos|liberation ?serif|nimbus ?rom|minion|palatino|book|century|serif/, 'Tinos']];
+  for (const [re, key] of table) if (re.test(n) && !(key === 'Tinos' && /sans/.test(n))) return key;
+  return 'Arimo';
+}
 const LH = 1.2, PADV = 2;
+const STAMP = { check: [[0.12, 0.55], [0.4, 0.84], [0.9, 0.14]] };
 
 export function editor(root, { mode = 'edit', startSign = false } = {}) {
-  const redact = mode === 'redact';
+  const redact = mode === 'redact', fill = mode === 'fill';
   const body = el('div', { class: 'tool-body' });
   root.append(body);
-  const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : startSign ? 'select' : 'edittext', font: 'Helvetica', size: 14, bold: false, color: '#111827', stroke: 2.5 };
+  const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : startSign || fill ? 'select' : 'edittext', font: 'Arimo', size: 12, bold: false, italic: false, color: '#111827', stroke: 2.5, form: new Map(), formDirty: new Set() };
   let stage, toolBtns = {}, ui = {}, io;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
-    try { st.f = await readPdf(file); await build(); if (startSign) addSignature(); } catch (e) { toast(e); root.replaceChildren(); editor(root, { mode, startSign }); }
+    try { st.f = await readPdf(file); await build(); if (startSign) addSignature(); } catch (e) { toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
 
   /* ----- layout ----- */
   async function build() {
     const tools = redact ? [['select', 'mouse-pointer-2', 'Select'], ['redact', 'square', 'Redact area']]
       : [['select', 'mouse-pointer-2', 'Select'], ['edittext', 'text-cursor-input', 'Edit text'], ['text', 'type', 'Add text'], ['note', 'sticky-note', 'Note'], ['image', 'image', 'Image'], ['sign', 'signature', 'Sign'],
+        ['check', 'check', 'Check mark', 1], ['cross', 'x', 'Cross', 1], ['dot', 'dot', 'Dot', 1], ['date', 'calendar', 'Date', 1],
         ['hl', 'highlighter', 'Highlight', 1], ['rect', 'square', 'Rectangle', 1], ['ellipse', 'circle', 'Ellipse', 1], ['arrow', 'arrow-up-right', 'Arrow', 1], ['draw', 'pencil', 'Draw', 1], ['whiteout', 'eraser', 'Cover up', 1]];
     const bar = el('div', { class: 'toolbar ed-bar' }); const toolRow = el('div', { class: 'ed-tools' }); bar.append(toolRow);
     for (const [id, ic, label, compact] of tools) {
@@ -33,12 +55,13 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       toolBtns[id] = b; toolRow.append(b);
     }
     if (!redact) {
-      ui.font = select(Object.keys(FONTS).map((k) => [k, k]), st.font); ui.font.title = 'Font';
+      ui.font = select(DOC_FONTS.map(([k, label]) => [k, label]), st.font); ui.font.title = 'Font';
       ui.size = el('input', { class: 'input', type: 'number', min: 6, max: 144, value: st.size, title: 'Text size' });
       ui.bold = btn('B', { class: 'tbtn boldbtn', title: 'Bold', onclick: () => { st.bold = !st.bold; applyProps(); } });
+      ui.italic = btn('I', { class: 'tbtn boldbtn italicbtn', title: 'Italic', onclick: () => { st.italic = !st.italic; applyProps(); } });
       ui.color = el('input', { class: 'input color', type: 'color', value: st.color, title: 'Colour' });
       for (const k of ['font', 'size', 'color']) ui[k].addEventListener('input', applyProps);
-      bar.append(el('div', { class: 'ed-props' }, ui.font, ui.size, ui.bold, ui.color));
+      bar.append(el('div', { class: 'ed-props' }, ui.font, ui.size, ui.bold, ui.italic, ui.color));
     }
     bar.append(el('div', { class: 'spacer' }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
@@ -60,6 +83,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       p.wrap = el('div', { class: 'ed-page' }, p.canvasBox, p.svg, p.ov); p.wrap._p = p;
       bindOverlay(p); st.pages.push(p); stage.append(p.wrap); maxW = Math.max(maxW, p.vw);
     }
+    if (!redact) { await Promise.all(st.pages.map(buildForms)); if (st.form.size) { ui.lock = el('input', { type: 'checkbox' }); hint.after(el('label', { class: 'check ed-lock' }, ui.lock, el('span', { text: 'Lock the form answers when saving, so they can no longer be changed' }))); hint.textContent = 'Type straight into the form fields on the page. ' + hint.textContent; }
+      else if (fill) toast('This PDF has no fillable fields. Use Check mark, Cross, Dot, Date and Add text to fill it in by hand.', 'info'); }
     st.scale = Math.max(0.3, Math.min(1.6, (stage.clientWidth - 4) / maxW));
     io = new IntersectionObserver((es) => { for (const e of es) { e.target._p.visible = e.isIntersecting; if (e.isIntersecting) paint(e.target._p); } }, { rootMargin: '500px' });
     layout(); st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool);
@@ -71,13 +96,14 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   function layout() {
     if (ui.zoom) ui.zoom.textContent = Math.round(st.scale * 100) + '%';
+    stage.style.setProperty('--s', st.scale);
     for (const p of st.pages) { p.wrap.style.width = p.vw * st.scale + 'px'; p.wrap.style.height = p.vh * st.scale + 'px'; if (p.visible) paint(p); }
     st.items.forEach(place);
   }
   async function paint(p) {
     if (p.rendered === st.scale || p.painting) return;
     p.painting = true; const s = st.scale;
-    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6 }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
+    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
   function zoom(k) { st.scale = Math.max(0.3, Math.min(4, st.scale * k)); layout(); }
@@ -97,7 +123,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     if (it.type === 'path' || it.type === 'arrow') return;
     const s = st.scale, n = it.node;
     n.style.left = it.x * s + 'px'; n.style.top = it.y * s + 'px';
-    if (it.type === 'text') { const t = it.txt; t.style.fontSize = it.size * s + 'px'; t.style.fontFamily = FONTS[it.font].css; t.style.fontWeight = it.bold ? '700' : '400'; t.style.color = it.color; t.style.padding = PADV * s + 'px'; t.style.lineHeight = LH; n.style.background = it.bg || ''; }
+    if (it.type === 'text') { const t = it.txt; t.style.fontSize = it.size * s + 'px'; t.style.fontFamily = FONTS[it.font].css; t.style.fontWeight = it.bold ? '700' : '400'; t.style.fontStyle = it.italic ? 'italic' : 'normal'; t.style.color = it.color; t.style.padding = PADV * s + 'px'; t.style.lineHeight = LH; n.style.background = it.bg || ''; }
     else { n.style.width = it.w * s + 'px'; n.style.height = it.h * s + 'px'; if (it.type === 'rect' || it.type === 'ellipse') { n.style.borderWidth = Math.max(1, it.stroke * s) + 'px'; n.style.borderColor = it.color; } }
   }
   function addItem(it) {
@@ -108,6 +134,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     it.node = el('div', { class: 'item ' + it.type });
     if (it.type === 'text') { it.txt = el('div', { class: 'txt', spellcheck: false }); it.txt.textContent = it.text || ''; it.node.append(it.txt); }
     if (it.type === 'image') it.node.append(el('img', { src: it.url, alt: '', draggable: false }));
+    if (it.type === 'stamp') it.node.append(stampSvg(it));
     it.node.append(el('button', { type: 'button', class: 'del', title: 'Delete', 'aria-label': 'Delete' }, icon('x', 12)));
     if (it.type !== 'text') it.node.append(el('div', { class: 'handle' }));
     bindItem(it); p.ov.append(it.node); st.items.push(it); place(it); return it;
@@ -127,11 +154,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function pick(it) {
     if (st.sel && st.sel !== it) { st.sel.node?.classList.remove('sel'); if (st.sel.editing) endEdit(st.sel); }
     st.sel = it; if (!it) return; it.node.classList.add('sel');
-    if (it.type === 'text' && ui.font) { ui.font.value = it.font; ui.size.value = it.size; ui.color.value = it.color; st.bold = it.bold; ui.bold.classList.toggle('on', it.bold); }
+    if (it.type === 'text' && ui.font) { ui.font.value = it.font; ui.size.value = it.size; ui.color.value = it.color; st.bold = it.bold; st.italic = !!it.italic; ui.bold.classList.toggle('on', it.bold); ui.italic.classList.toggle('on', st.italic); }
   }
   function applyProps() {
-    st.font = ui.font.value; st.size = Math.min(144, Math.max(6, +ui.size.value || 14)); st.color = ui.color.value; ui.bold.classList.toggle('on', st.bold);
-    const it = st.sel; if (it && it.type === 'text') { Object.assign(it, { font: st.font, size: st.size, color: st.color, bold: st.bold }); place(it); }
+    st.font = ui.font.value; st.size = Math.min(144, Math.max(6, +ui.size.value || 14)); st.color = ui.color.value; ui.bold.classList.toggle('on', st.bold); ui.italic.classList.toggle('on', st.italic);
+    const it = st.sel; if (it && it.type === 'text') { Object.assign(it, { font: st.font, size: st.size, color: st.color, bold: st.bold, italic: st.italic }); place(it); }
   }
   function startEdit(it) {
     it.editing = true; it.node.classList.add('editing');
@@ -191,9 +218,16 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       if (st.sel) { const had = st.sel.editing; pick(null); if (had || t === 'select') return; }
       if (t === 'text' || t === 'note') {
         e.preventDefault();
-        const it = t === 'note' ? addItem({ type: 'text', page, x: x - PADV, y: y - 8, text: '', font: 'Helvetica', size: 11, bold: false, color: '#1f2937', bg: '#fff3a3' })
-          : addItem({ type: 'text', page, x: x - PADV, y: y - st.size * 0.6, text: '', font: st.font, size: st.size, bold: st.bold, color: st.color });
+        const it = t === 'note' ? addItem({ type: 'text', page, x: x - PADV, y: y - 8, text: '', font: 'Arimo', size: 11, bold: false, italic: false, color: '#1f2937', bg: '#fff3a3' })
+          : addItem({ type: 'text', page, x: x - PADV, y: y - st.size * 0.6, text: '', font: st.font, size: st.size, bold: st.bold, italic: st.italic, color: st.color });
         pick(it); startEdit(it); return;
+      }
+      if (t === 'check' || t === 'cross' || t === 'dot') { // stays active so several boxes can be ticked in a row
+        e.preventDefault(); const z = Math.max(9, st.size * 1.1); addItem({ type: 'stamp', kind: t, page, x: x - z / 2, y: y - z / 2, w: z, h: z, color: st.color }); return;
+      }
+      if (t === 'date') {
+        e.preventDefault(); const it = addItem({ type: 'text', page, x: x - PADV, y: y - st.size * 0.6, text: new Date().toLocaleDateString(), font: st.font, size: st.size, bold: st.bold, italic: st.italic, color: st.color });
+        setTool('select'); pick(it); return;
       }
       if (['whiteout', 'redact', 'hl', 'rect', 'ellipse'].includes(t)) {
         e.preventDefault(); p.ov.setPointerCapture(e.pointerId);
@@ -224,6 +258,54 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     });
   }
 
+  /* ----- fill and sign ----- */
+  function stampSvg(it) {
+    const NS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+    const mk = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); svg.append(n); };
+    const stroke = { fill: 'none', stroke: it.color, 'stroke-width': 13, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    if (it.kind === 'check') mk('polyline', { points: STAMP.check.map(([x, y]) => `${x * 100},${y * 100}`).join(' '), ...stroke });
+    else if (it.kind === 'cross') { mk('line', { x1: 16, y1: 16, x2: 84, y2: 84, ...stroke }); mk('line', { x1: 84, y1: 16, x2: 16, y2: 84, ...stroke }); }
+    else mk('circle', { cx: 50, cy: 50, r: 30, fill: it.color });
+    return svg;
+  }
+  // Real form fields become live inputs sitting exactly on top of the page.
+  async function buildForms(p) {
+    try {
+      const page = await st.f.pdf.getPage(p.n); const vp = page.getViewport({ scale: 1 });
+      const widgets = (await page.getAnnotations()).filter((a) => a.subtype === 'Widget' && a.fieldName && !a.hidden && ['Tx', 'Btn', 'Ch'].includes(a.fieldType));
+      const host = el('div', { class: 'ed-form' });
+      for (const a of widgets) {
+        const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect); const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1); let c;
+        if (a.fieldType === 'Tx') { c = a.multiLine ? el('textarea', { class: 'ff' }) : el('input', { class: 'ff', type: 'text' }); c.value = a.fieldValue || ''; if (a.maxLen) c.maxLength = a.maxLen; }
+        else if (a.fieldType === 'Btn' && a.checkBox) c = el('input', { class: 'ff ffc', type: 'checkbox', checked: !!a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === a.exportValue });
+        else if (a.fieldType === 'Btn' && a.radioButton) c = el('input', { class: 'ff ffc', type: 'radio', name: 'ff-' + a.fieldName, value: a.buttonValue ?? '', checked: a.fieldValue != null && a.fieldValue === a.buttonValue });
+        else if (a.fieldType === 'Ch') { c = el('select', { class: 'ff', multiple: !!a.multiSelect }); if (a.combo && !a.multiSelect) c.append(el('option', { value: '', text: '' })); const cur = [a.fieldValue].flat(); for (const o of a.options || []) c.append(el('option', { value: o.displayValue, text: o.displayValue, selected: cur.includes(o.exportValue) || cur.includes(o.displayValue) })); }
+        else continue;
+        if (a.readOnly) c.disabled = true;
+        c.dataset.name = a.fieldName; c.title = a.alternativeText || a.fieldName; c.setAttribute('aria-label', a.alternativeText || a.fieldName);
+        Object.assign(c.style, { left: (x / p.vw) * 100 + '%', top: (y / p.vh) * 100 + '%', width: (w / p.vw) * 100 + '%', height: (h / p.vh) * 100 + '%', fontSize: `calc(${Math.max(6, Math.min(12, h * 0.62))}px * var(--s))` });
+        const list = st.form.get(a.fieldName) || []; list.push(c); st.form.set(a.fieldName, list);
+        const touched = () => { st.formDirty.add(a.fieldName); if (a.fieldType === 'Tx') for (const o of st.form.get(a.fieldName)) if (o !== c) o.value = c.value; };
+        c.addEventListener('input', touched); c.addEventListener('change', touched);
+        host.append(c);
+      }
+      if (host.children.length) { p.hasForm = true; p.ov.prepend(host); }
+    } catch { /* no form fields on this page */ }
+  }
+  async function applyForm(doc) {
+    if (!st.formDirty.size) return;
+    const L = PDFLib; const form = doc.getForm(); const hf = await doc.embedFont(L.StandardFonts.Helvetica);
+    for (const name of st.formDirty) {
+      const ctrls = st.form.get(name); let fd; try { fd = form.getField(name); } catch { continue; }
+      if (fd.isReadOnly()) continue;
+      if (fd instanceof L.PDFTextField) { const v = ctrls[0].value; if (!canEncode(hf, v)) throw new UserError(`The field "${name}" has characters this form's font does not support. Use plain Latin characters, or type onto the page with Add text.`); fd.setText(v || undefined); }
+      else if (fd instanceof L.PDFCheckBox) ctrls[0].checked ? fd.check() : fd.uncheck();
+      else if (fd instanceof L.PDFRadioGroup) { const on = ctrls.find((c) => c.checked); const opts = fd.getOptions(); if (on) { const v = opts.includes(on.value) ? on.value : opts[ctrls.indexOf(on)]; if (v != null) fd.select(v); } }
+      else if (fd instanceof L.PDFDropdown || fd instanceof L.PDFOptionList) { const v = [...ctrls[0].selectedOptions].map((o) => o.value).filter(Boolean); v.length ? fd.select(fd instanceof L.PDFDropdown ? v[0] : v) : fd.clear(); }
+    }
+    if (ui.lock?.checked) form.flatten();
+  }
+
   // Shaft from a to b, then the two strokes of the head.
   function arrowPoints(it) {
     const [ax, ay] = it.a, [bx, by] = it.b; const L = Math.hypot(bx - ax, by - ay) || 1; const ux = (bx - ax) / L, uy = (by - ay) / L; const hs = Math.max(7, it.width * 4);
@@ -252,7 +334,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       for (const ln of lines) {
         let name = ''; try { name = page.commonObjs.get(ln.font)?.name || ''; } catch { /* font not resolved */ }
         const fam = (tc.styles[ln.font]?.fontFamily || '') + ' ' + name;
-        ln.family = /courier|mono|consol/i.test(fam) ? 'Courier' : /times|serif|georgia|garamond|minion|roman|book|palatino|cambria/i.test(fam) && !/sans/i.test(fam) ? 'Times' : 'Helvetica';
+        ln.family = matchFont(name || fam); ln.italic = /italic|oblique/i.test(name);
         ln.bold = /bold|black|heavy|semibold|demi/i.test(name);
         const box = el('div', { class: 'hit', title: 'Edit this text', style: { left: ((ln.x - 1) / p.vw) * 100 + '%', top: ((ln.y - 0.9 * ln.fh) / p.vh) * 100 + '%', width: ((ln.w + 2) / p.vw) * 100 + '%', height: ((1.18 * ln.fh) / p.vh) * 100 + '%' } });
         box.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (st.sel) pick(null); editLine(p, ln, box); });
@@ -277,11 +359,12 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       return { bg: hex(bg), fg: n ? hex(fg.map((v) => v / n)) : '#111827' };
     } catch { return { bg: '#ffffff', fg: '#111827' }; }
   }
-  function editLine(p, ln, box) {
+  async function editLine(p, ln, box) {
     const page = st.pages.indexOf(p); const top = ln.y - 0.9 * ln.fh, h = 1.18 * ln.fh; const c = sampleColours(p, ln.x - 1, top, ln.w + 2, h);
     const cover = addItem({ type: 'cover', page, x: ln.x - 1, y: top, w: ln.w + 2, h, color: c.bg, hit: box });
-    const size = Math.round(ln.fh * 100) / 100;
-    const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - FONTS[ln.family].base * size, text: ln.str, font: ln.family, size, bold: ln.bold, color: c.fg, cover });
+    const size = Math.round(ln.fh * 100) / 100; const style = { font: ln.family, bold: ln.bold, italic: ln.italic };
+    const base = await fontBase(style);
+    const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - base * size, text: ln.str, ...style, size, color: c.fg, cover });
     box.hidden = true; pick(it); startEdit(it);
   }
 
@@ -308,13 +391,13 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   /* ----- save ----- */
   async function save() {
     pick(null);
-    if (!st.items.length) return toast(new UserError(redact ? 'Drag over at least one area to redact first.' : 'Add something to the page first.'));
+    if (!st.items.length && !st.formDirty.size) return toast(new UserError(redact ? 'Drag over at least one area to redact first.' : 'Fill in or add something first.'));
     for (const it of st.items) if (it.type === 'text') { it.bw = it.node.offsetWidth / st.scale; it.bh = it.node.offsetHeight / st.scale; }
     const view = [...body.childNodes]; const prog = progressView('Saving…'); body.replaceChildren(prog.node);
     try {
       const blob = redact ? await exportRedacted(prog.set) : await exportEdited(prog.set);
       const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });
-      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob }], { onReset: () => { root.replaceChildren(); editor(root, { mode }); },
+      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob }], { onReset: () => { [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
         note: redact ? 'Redacted pages were rebuilt as images. The covered content is permanently removed from them.' : null });
       res.lastChild.prepend(back); body.replaceChildren(res);
     } catch (e) { body.replaceChildren(...view); layout(); toast(e); }
@@ -322,13 +405,25 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function exportEdited(prog) {
     const { StandardFonts, degrees, rgb, LineCapStyle } = PDFLib;
     const doc = await libLoad(st.f); const fonts = {};
-    const font = async (it) => { const k = FONTS[it.font].std[it.bold ? 1 : 0]; return (fonts[k] ||= await doc.embedFont(StandardFonts[k])); };
+    const font = async (it) => {
+      const url = fontUrl(it);
+      if (!fonts[url]) { await loadScript(vendorUrl('fontkit.min.js')); doc.registerFontkit(window.fontkit); fonts[url] = await doc.embedFont(await fetch(url).then((r) => r.arrayBuffer()), { subset: false }); }
+      return fonts[url];
+    };
+    await applyForm(doc);
     for (const [i, it] of st.items.entries()) {
       prog(i / st.items.length);
       const pg = doc.getPage(it.page); const { R } = pageView(pg); const rot = degrees(R);
       if (it.type === 'cover') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: hexRgb(it.color), rotate: rot }); }
       else if (it.type === 'whiteout') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot }); }
       else if (it.type === 'image') { const img = it.jpg ? await doc.embedJpg(it.bytes) : await doc.embedPng(it.bytes); const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawImage(img, { x: a.x, y: a.y, width: it.w, height: it.h, rotate: rot }); }
+      else if (it.type === 'stamp') {
+        const P = (fx, fy) => viewToPdf(pg, it.x + fx * it.w, it.y + fy * it.h); const th = Math.max(0.8, Math.min(it.w, it.h) * 0.13); const col = hexRgb(it.color);
+        const seg = (a, b) => pg.drawLine({ start: P(...a), end: P(...b), thickness: th, color: col, lineCap: LineCapStyle.Round });
+        if (it.kind === 'check') { seg(STAMP.check[0], STAMP.check[1]); seg(STAMP.check[1], STAMP.check[2]); }
+        else if (it.kind === 'cross') { seg([0.16, 0.16], [0.84, 0.84]); seg([0.84, 0.16], [0.16, 0.84]); }
+        else { const c = P(0.5, 0.5), r = Math.min(it.w, it.h) * 0.3; pg.drawEllipse({ x: c.x, y: c.y, xScale: r, yScale: r, color: col }); }
+      }
       else if (it.type === 'hl') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: rgb(1, 0.88, 0.2), opacity: 0.45, blendMode: PDFLib.BlendMode.Multiply, rotate: rot }); }
       else if (it.type === 'rect') { const k = it.stroke / 2; const a = viewToPdf(pg, it.x + k, it.y + it.h - k); pg.drawRectangle({ x: a.x, y: a.y, width: Math.max(1, it.w - it.stroke), height: Math.max(1, it.h - it.stroke), borderColor: hexRgb(it.color), borderWidth: it.stroke, rotate: rot }); }
       else if (it.type === 'ellipse') { const c = viewToPdf(pg, it.x + it.w / 2, it.y + it.h / 2); const rx = Math.max(1, (it.w - it.stroke) / 2), ry = Math.max(1, (it.h - it.stroke) / 2); const flip = R === 90 || R === 270; pg.drawEllipse({ x: c.x, y: c.y, xScale: flip ? ry : rx, yScale: flip ? rx : ry, borderColor: hexRgb(it.color), borderWidth: it.stroke }); }
@@ -336,14 +431,14 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       else if (it.type === 'path') { for (let k = 1; k < it.pts.length; k++) pg.drawLine({ start: viewToPdf(pg, ...it.pts[k - 1]), end: viewToPdf(pg, ...it.pts[k]), thickness: it.width, color: hexRgb(it.color), lineCap: LineCapStyle.Round }); }
       else if (it.type === 'text') {
         if (it.bg) { const a = viewToPdf(pg, it.x, it.y + it.bh); pg.drawRectangle({ x: a.x, y: a.y, width: it.bw, height: it.bh, color: hexRgb(it.bg), rotate: rot }); }
-        const f = await font(it); const lines = it.text.split('\n'); const baseY = it.y + PADV + FONTS[it.font].base * it.size;
+        const f = await font(it); const base = await fontBase(it); const lines = it.text.split('\n'); const baseY = it.y + PADV + base * it.size;
         const ok = canEncode(f, it.text);
         if (ok) lines.forEach((l, k) => { const a = viewToPdf(pg, it.x + PADV, baseY + k * LH * it.size); pg.drawText(l, { x: a.x, y: a.y, size: it.size, font: f, color: hexRgb(it.color), rotate: rot }); });
         else {
           // Characters outside the standard PDF fonts (other scripts, emoji): place them as a sharp image instead.
           const K = 4, w = Math.max(4, it.bw), h = Math.max(4, it.bh); const c = document.createElement('canvas'); c.width = Math.ceil(w * K); c.height = Math.ceil(h * K);
-          const g = c.getContext('2d'); g.font = `${it.bold ? '700' : '400'} ${it.size * K}px ${FONTS[it.font].css}`; g.fillStyle = it.color; g.textBaseline = 'alphabetic';
-          lines.forEach((l, k) => g.fillText(l, PADV * K, (PADV + FONTS[it.font].base * it.size + k * LH * it.size) * K));
+          const g = c.getContext('2d'); g.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '400'} ${it.size * K}px ${FONTS[it.font].css}`; g.fillStyle = it.color; g.textBaseline = 'alphabetic';
+          lines.forEach((l, k) => g.fillText(l, PADV * K, (PADV + base * it.size + k * LH * it.size) * K));
           const img = await doc.embedPng(await blobBytes(await canvasBlob(c, 'image/png'))); const a = viewToPdf(pg, it.x, it.y + h); pg.drawImage(img, { x: a.x, y: a.y, width: w, height: h, rotate: rot });
         }
       }

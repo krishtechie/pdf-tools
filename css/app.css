@@ -229,3 +229,17 @@ h1,h2,h3,.brand,.card-name,.dz-title{font-family:var(--display);letter-spacing:-
 @media(max-width:860px){.ed-tools{display:flex;flex-wrap:nowrap;overflow-x:auto;width:100%;gap:2px;padding-bottom:4px;border-bottom:1px solid var(--line);scrollbar-width:none}.ed-tools::-webkit-scrollbar{display:none}.ed-tools .tbtn{flex:none}}
 
 .unlicensed h1{font-size:24px;margin-bottom:10px}.unlicensed p{margin-top:12px}
+
+/* fill and sign: stamps and live form fields */
+.item.stamp svg{width:100%;height:100%;display:block;pointer-events:none;overflow:visible}
+.ed-stage[data-tool=check] .ed-ov,.ed-stage[data-tool=cross] .ed-ov,.ed-stage[data-tool=dot] .ed-ov{cursor:crosshair}
+.ed-stage[data-tool=date] .ed-ov{cursor:copy}
+.ed-form{position:absolute;inset:0;pointer-events:none}
+.ff{position:absolute;pointer-events:auto;box-sizing:border-box;margin:0;border:1px solid rgba(27,94,69,.45);background:rgba(255,246,196,.55);color:#111;font-family:Helvetica,Arial,sans-serif;padding:0 calc(2px * var(--s));border-radius:1px;min-width:0}
+.ff:focus{outline:2px solid var(--accent);background:#fffbe0}
+textarea.ff{resize:none;padding:calc(2px * var(--s))}
+.ffc{appearance:auto;accent-color:var(--accent);padding:0;cursor:pointer}
+.ed-lock{margin:0 0 10px}
+.italicbtn span{font-style:italic;font-family:Georgia,serif}
+.ed-props select{width:170px}
+@media(max-width:860px){.ed-props select{width:128px}}

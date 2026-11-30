@@ -150,7 +150,7 @@ export async function libLoad(d) {
   }
 }
 
-export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6 } = {}) {
+export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6, hideForms = false } = {}) {
   const page = await pdf.getPage(n);
   const base = page.getViewport({ scale: 1 });
   let s = scale ?? width / base.width;
@@ -162,7 +162,7 @@ export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6 } = {})
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  await page.render({ canvasContext: ctx, viewport: vp, ...(hideForms ? { annotationMode: 2 } : {}) }).promise; // 2 = leave form fields to the page overlay
   page.cleanup();
   return { canvas: c, scale: s, vw: base.width, vh: base.height };
 }

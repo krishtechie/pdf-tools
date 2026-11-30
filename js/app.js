@@ -12,7 +12,7 @@ const TOOLS = [
   { id: 'crop', group: 'Organize', name: 'Crop PDF', icon: 'crop', blurb: 'Trim margins or keep just one area of each page.', mount: T.crop },
   { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Change existing text, add notes, highlights, shapes and images.', mount: (r) => editor(r) },
   { id: 'sign', group: 'Edit', name: 'Sign PDF', icon: 'signature', blurb: 'Draw, type or upload your signature and place it.', mount: (r) => editor(r, { startSign: true }) },
-  { id: 'forms', group: 'Edit', name: 'Fill forms', icon: 'text-cursor-input', blurb: 'Complete fillable PDF forms and lock the answers.', mount: T.forms },
+  { id: 'forms', group: 'Edit', name: 'Fill and sign', icon: 'text-cursor-input', blurb: 'Type into form fields on the page, tick boxes, add dates and sign.', mount: (r) => editor(r, { mode: 'fill' }) },
   { id: 'watermark', group: 'Edit', name: 'Watermark', icon: 'stamp', blurb: 'Stamp text or a logo across your pages.', mount: T.watermark },
   { id: 'numbers', group: 'Edit', name: 'Page numbers', icon: 'hash', blurb: 'Add page numbers in the position and style you pick.', mount: T.pageNumbers },
   { id: 'header-footer', group: 'Edit', name: 'Header and footer', icon: 'panel-top', blurb: 'Add text, dates and page counts to the top or bottom of pages.', mount: T.headerFooter },
@@ -94,7 +94,7 @@ function route() {
   window.scrollTo(0, 0);
   if (!tool) { document.title = SITE.name; main.append(home()); return; }
   document.title = `${tool.name} · ${SITE.name}`;
-  const host = el('div', { class: 'tool' + (['edit', 'sign', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
+  const host = el('div', { class: 'tool' + (['edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), el('p', { class: 'muted', text: tool.blurb }))));
   main.append(host);

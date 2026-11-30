@@ -7,7 +7,7 @@ A free, private set of PDF tools that runs entirely in the browser. Files are pr
 | Group | Tools |
 | --- | --- |
 | Organize | Merge, Split, Organize pages (reorder, rotate, duplicate, delete, blank pages), Rotate, Crop |
-| Edit | Edit (change existing text, notes, highlights, shapes, arrows, images, drawing, cover-up), Sign (draw, type in five styles, upload, saved signatures), Fill forms, Watermark, Page numbers, Header and footer, Redact |
+| Edit | Edit (change existing text, 15 embedded document fonts, notes, highlights, shapes, arrows, images, drawing, cover-up), Sign (draw, type in five styles, upload, saved signatures), Fill and sign (live form fields on the page, check, cross, dot and date stamps), Watermark, Page numbers, Header and footer, Redact |
 | Optimize | Compress, OCR (English, French, Spanish), Flatten |
 | Convert | Image to PDF, Scan to PDF (phone camera), PDF to image, PDF to text |
 | Security | Protect (AES-256), Unlock, Remove metadata |
@@ -35,7 +35,7 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 ## Limits worth knowing
 
 - Office conversions (PDF to Word, Excel, PowerPoint and back) are not included. Doing them well needs server software that shared hosting cannot run.
-- Editing existing text covers the original line and retypes it in the closest standard font (Helvetica, Times or Courier), matching size, colour and position. The original characters stay inside the file underneath, so use Redact for anything sensitive.
+- Editing existing text covers the original line and retypes it in the closest of the 15 bundled fonts, matching size, colour and position. The original characters stay inside the file underneath, so use Redact for anything sensitive.
 - Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
 - Very large files are limited by the memory of the visitor's device.
 
@@ -46,4 +46,4 @@ This code is published for review, not for reuse. All rights are reserved. Using
 ## Credits
 
 Built on open source libraries, all served locally from `vendor/`:
-pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Space Grotesk, Inter, Caveat, Dancing Script, Great Vibes and Sacramento fonts (OFL-1.1) and Homemade Apple (Apache-2.0).
+pdf-lib (Cantoo fork, MIT), fontkit (MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Space Grotesk, Inter, Caveat, Dancing Script, Great Vibes and Sacramento fonts (OFL-1.1) and Homemade Apple (Apache-2.0). Document fonts in `vendor/fonts/doc/` (Arimo, Tinos, Cousine, Carlito, Caladea, Gelasio, EB Garamond, Roboto, Open Sans, Lato, Montserrat, Source Sans 3, Noto Sans, Noto Serif, Merriweather) are under OFL-1.1 or Apache-2.0.

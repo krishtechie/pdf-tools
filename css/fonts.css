@@ -1,0 +1,61 @@
+/* Document fonts for the editor. Loaded only when used. */
+@font-face{font-family:"Doc Arimo";src:url(../vendor/fonts/doc/arimo-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Arimo";src:url(../vendor/fonts/doc/arimo-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Arimo";src:url(../vendor/fonts/doc/arimo-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Arimo";src:url(../vendor/fonts/doc/arimo-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Tinos";src:url(../vendor/fonts/doc/tinos-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Tinos";src:url(../vendor/fonts/doc/tinos-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Tinos";src:url(../vendor/fonts/doc/tinos-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Tinos";src:url(../vendor/fonts/doc/tinos-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Cousine";src:url(../vendor/fonts/doc/cousine-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Cousine";src:url(../vendor/fonts/doc/cousine-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Cousine";src:url(../vendor/fonts/doc/cousine-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Cousine";src:url(../vendor/fonts/doc/cousine-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Carlito";src:url(../vendor/fonts/doc/carlito-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Carlito";src:url(../vendor/fonts/doc/carlito-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Carlito";src:url(../vendor/fonts/doc/carlito-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Carlito";src:url(../vendor/fonts/doc/carlito-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Caladea";src:url(../vendor/fonts/doc/caladea-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Caladea";src:url(../vendor/fonts/doc/caladea-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Caladea";src:url(../vendor/fonts/doc/caladea-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Caladea";src:url(../vendor/fonts/doc/caladea-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Gelasio";src:url(../vendor/fonts/doc/gelasio-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Gelasio";src:url(../vendor/fonts/doc/gelasio-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Gelasio";src:url(../vendor/fonts/doc/gelasio-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Gelasio";src:url(../vendor/fonts/doc/gelasio-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc EB Garamond";src:url(../vendor/fonts/doc/eb-garamond-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc EB Garamond";src:url(../vendor/fonts/doc/eb-garamond-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc EB Garamond";src:url(../vendor/fonts/doc/eb-garamond-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc EB Garamond";src:url(../vendor/fonts/doc/eb-garamond-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Roboto";src:url(../vendor/fonts/doc/roboto-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Roboto";src:url(../vendor/fonts/doc/roboto-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Roboto";src:url(../vendor/fonts/doc/roboto-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Roboto";src:url(../vendor/fonts/doc/roboto-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Open Sans";src:url(../vendor/fonts/doc/open-sans-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Open Sans";src:url(../vendor/fonts/doc/open-sans-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Open Sans";src:url(../vendor/fonts/doc/open-sans-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Open Sans";src:url(../vendor/fonts/doc/open-sans-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Lato";src:url(../vendor/fonts/doc/lato-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Lato";src:url(../vendor/fonts/doc/lato-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Lato";src:url(../vendor/fonts/doc/lato-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Lato";src:url(../vendor/fonts/doc/lato-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Montserrat";src:url(../vendor/fonts/doc/montserrat-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Montserrat";src:url(../vendor/fonts/doc/montserrat-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Montserrat";src:url(../vendor/fonts/doc/montserrat-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Montserrat";src:url(../vendor/fonts/doc/montserrat-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Source Sans 3";src:url(../vendor/fonts/doc/source-sans-3-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Source Sans 3";src:url(../vendor/fonts/doc/source-sans-3-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Source Sans 3";src:url(../vendor/fonts/doc/source-sans-3-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Source Sans 3";src:url(../vendor/fonts/doc/source-sans-3-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Noto Sans";src:url(../vendor/fonts/doc/noto-sans-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Noto Sans";src:url(../vendor/fonts/doc/noto-sans-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Noto Sans";src:url(../vendor/fonts/doc/noto-sans-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Noto Sans";src:url(../vendor/fonts/doc/noto-sans-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Noto Serif";src:url(../vendor/fonts/doc/noto-serif-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Noto Serif";src:url(../vendor/fonts/doc/noto-serif-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Noto Serif";src:url(../vendor/fonts/doc/noto-serif-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Noto Serif";src:url(../vendor/fonts/doc/noto-serif-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Merriweather";src:url(../vendor/fonts/doc/merriweather-400.ttf) format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Merriweather";src:url(../vendor/fonts/doc/merriweather-400i.ttf) format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Doc Merriweather";src:url(../vendor/fonts/doc/merriweather-700.ttf) format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Doc Merriweather";src:url(../vendor/fonts/doc/merriweather-700i.ttf) format("truetype");font-weight:700;font-style:italic;font-display:block}

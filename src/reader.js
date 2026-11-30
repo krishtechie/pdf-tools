@@ -13,7 +13,7 @@ export function reader(root) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF to read', onFiles: async ([file]) => {
     body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
-    try { st.f = await readPdf(file); rememberPdf(file); lib = await pdfjs(); await build(); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
+    try { st.f = await readPdf(file); rememberPdf(file); lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
   } }));
 
   const posKey = () => 'pdftools.read.' + st.f.name + '.' + st.f.size;
@@ -54,7 +54,7 @@ export function reader(root) {
 
     for (let n = 1; n <= total(); n++) {
       const page = await pdf.getPage(n);
-      const p = { n, page, box: el('div', { class: 'rd-page', 'data-n': n, 'aria-label': 'Page ' + n }), thumb: el('button', { type: 'button', class: 'rd-thumb', title: 'Page ' + n, onclick: () => goTo(n) }, el('div', { class: 'rd-thumb-img' }), el('span', { text: n })) };
+      const p = { n, page, box: el('div', { class: 'rd-page', 'data-n': n, role: 'group', 'aria-label': 'Page ' + n }), thumb: el('button', { type: 'button', class: 'rd-thumb', title: 'Page ' + n, onclick: () => goTo(n) }, el('div', { class: 'rd-thumb-img' }), el('span', { text: n })) };
       p.box._p = p; p.thumb._p = p; st.pages.push(p); stage.append(p.box); thumbs.append(p.thumb);
     }
     io = new IntersectionObserver((es) => { for (const e of es) { const p = e.target._p; p.near = e.isIntersecting; if (p.near) paint(p); } }, { rootMargin: '900px 0px' });

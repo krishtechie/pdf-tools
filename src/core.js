@@ -261,6 +261,7 @@ export async function zipFiles(files) {
 }
 
 export function download(blob, name) {
+  window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: name });
   document.body.append(a);
@@ -281,7 +282,7 @@ export function loadScript(src) {
 // Language button: shows the other language's code and switches to it. The page reloads in the chosen language.
 export function langButton(cls = '') {
   const other = LANGS.find(([v]) => v !== lang()) || LANGS[0];
-  return el('button', { type: 'button', class: 'theme-btn lang-btn ' + cls, title: other[1], 'aria-label': other[1], lang: other[0], onclick: () => setLang(other[0]) }, document.createTextNode(other[0].toUpperCase()));
+  return el('button', { type: 'button', class: 'theme-btn lang-btn ' + cls, title: other[1], 'aria-label': other[0].toUpperCase() + ', ' + other[1], onclick: () => setLang(other[0]) }, document.createTextNode(other[0].toUpperCase()));
 }
 // A row of buttons where one is chosen, used on the settings page.
 export function segmented(options, value, onpick, label) {
@@ -335,10 +336,11 @@ export function forgetPdf() { current = null; }
 let saver = null;
 export function setSaver(fn) { saver = fn; }
 export const canShare = (blob, name) => { try { return !!navigator.canShare?.({ files: [new File([blob], name, { type: blob.type })] }); } catch { return false; } };
-export async function shareFile(blob, name) { try { await navigator.share({ files: [new File([blob], name, { type: blob.type })], title: name }); } catch (e) { if (e?.name !== 'AbortError') toast(new UserError('This file could not be shared from this browser. Download it instead.')); } }
+export async function shareFile(blob, name) { window.dispatchEvent(new CustomEvent('pdfmoosie:used')); try { await navigator.share({ files: [new File([blob], name, { type: blob.type })], title: name }); } catch (e) { if (e?.name !== 'AbortError') toast(new UserError('This file could not be shared from this browser. Download it instead.')); } }
 
 // Prints a PDF by drawing its pages, so it works the same in every browser.
 export async function printPdf(bytes, password) {
+  window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
   const note = el('div', { class: 'toast info', text: 'Preparing pages to print…' }); let host = null; (document.getElementById('toasts') || document.body).append(note);
   try {
     const pdf = await openPdfjs(bytes, password); const max = 150, n = Math.min(max, pdf.numPages);
@@ -362,7 +364,7 @@ export function setNextTools(list) { nextTools = list; }
 export function dropzone({ accept, multiple, onFiles, label, extra }) {
   if (!licensed()) return el('div', { class: 'notice', text: 'This copy of PDFMoosie is not licensed to run on this domain.' });
   const input = el('input', { type: 'file', accept, multiple, hidden: true, onchange: () => { const f = [...input.files]; input.value = ''; if (f.length) onFiles(f); } });
-  const zone = el('div', { class: 'dropzone', tabIndex: 0, role: 'button', 'aria-label': label },
+  const zone = el('div', { class: 'dropzone', tabIndex: 0, role: 'button' },
     input, el('div', { class: 'dz-icon' }, icon('upload', 28)),
     el('div', { class: 'dz-title', text: label }),
     el('div', { class: 'dz-sub', text: 'or drop ' + (multiple ? 'files' : 'a file') + ' here' }),

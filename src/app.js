@@ -6,6 +6,7 @@ import { editor } from './editor.js';
 import { reader } from './reader.js';
 import { initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage } from './pages.js';
+import * as trail from './trail.js';
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
@@ -97,55 +98,113 @@ function settingsPage(root) {
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), el('span', { class: 'muted', text: 'Light, dark, or whatever your device is set to.' })), theme),
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
+    toggle('trail', true, 'Show my trail and badges', 'A bit of fun on the home page that remembers which tools you have used. Kept on this device.'),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organisation.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' }))));
 }
 
 function home() {
   const { stage, look } = moosieStage();
+  const aic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
-  const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
   const navBtn = (label, id) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); scrollTo(id); } });
   const logo = (src) => el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src, alt: SITE.name }));
-  const hero = el('section', { class: 'hero', onpointermove: look }, el('div', { class: 'wrap' },
-    el('div', { class: 'hero-copy' },
-      el('h1', {}, 'Every PDF job, ', el('em', { text: 'handled by Moosie.' })),
-      el('p', { class: 'lede', text: SITE.tagline }),
-      el('div', { class: 'hero-cta' }, pick, readPick, btn('Edit a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'navy xl', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
-      el('div', { class: 'hero-facts' }, ['No uploads', 'No sign-up', 'No file limits'].map((b) => el('span', {}, icon('check', 16), el('span', { text: b }))))),
-    stage));
+  const tool = (id) => TOOLS.find((x) => x.id === id);
+
+  // Product showcase: real screens of the app, switched with tabs.
+  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw, type or upload a signature and place it anywhere, on any page.'], ['organize', 'Organise', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
+  const shotImg = el('img', { class: 'shot-img', src: 'assets/shots/edit.webp', alt: 'The PDFMoosie editor with a document open', width: 1600, height: 965 });
+  const shotNote = el('p', { class: 'shot-note', text: SHOTS[0][2] });
+  const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour' }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
+    onclick: (e) => { tabs.querySelectorAll('.shot-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); shotImg.src = `assets/shots/${id}.webp`; shotNote.textContent = t(note); } })));
+
+  const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
+    el('h1', { text: 'Every PDF task, in one private workspace' }),
+    el('p', { class: 'v2-lede', text: 'Edit, sign, organise, convert and protect documents with 23 tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.' }),
+    el('div', { class: 'v2-cta' }, pick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('See all tools', { class: 'xl v2-ghost', onclick: () => scrollTo('tools') })),
+    el('p', { class: 'v2-free', text: 'Free to use. No account needed.' }),
+    el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));
+
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
-  const tools = el('section', { class: 'section', id: 'tools' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Pick a tool' }), el('p', { class: 'sub', text: 'Every tool is free and runs on your own device.' }),
-    GROUPS.map((g) => [el('h3', { class: 'group-title', text: g }), el('div', { class: 'cards' }, TOOLS.filter((t) => t.group === g).map((t) =>
-      el('a', { class: 'card', href: '#/' + t.id }, el('div', { class: 'card-icon' }, icon(t.icon, 22)), el('div', {}, el('div', { class: 'card-name', text: t.name }), el('div', { class: 'card-blurb', text: t.blurb })))))])));
-  const why = el('section', { class: 'section tint', id: 'why' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Why people trust Moosie with their files' }),
-    el('div', { class: 'why' }, [['shield-check', 'Your files stay with you', 'Moosie does the work inside your browser. Your PDFs are not uploaded unless you choose to save one to your account.'],
-      ['check', 'Free, with no account', 'No sign-up, no trial that runs out, no page limits. Open a tool and get on with it.'],
-      ['download', 'Works without internet', 'After your first visit the tools keep working offline, and you can install PDFMoosie like an app.']].map(([ic, h, p]) => el('div', {}, el('div', { class: 'card-icon' }, icon(ic, 26)), el('h3', { text: h }), el('p', { text: p }))))));
-  const how = el('section', { class: 'section', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Three steps, start to finish' }),
-    el('div', { class: 'steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or tap to choose a file from your device.'], ['Download the result', 'Save it, or pass it straight to another tool.']].map(([h, p]) => el('div', {}, el('h3', { text: h }), el('p', { text: p }))))));
-  const faq = el('section', { class: 'section tint', id: 'faq' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Good questions' }),
+
+  // Your trail: which tools you have used, a level, and badges. Kept in this browser only.
+  const trailBox = el('div', { class: 'trail-info' });
+  const drawTrail = () => {
+    const set = trail.used(), n = [...set].filter((id) => tool(id)).length, total = TOOLS.length, lv = trail.level(n), have = new Set(trail.earned(set, total).map((b) => b.id));
+    const nextTool = TOOLS.find((x) => !set.has(x.id) && ['edit', 'sign', 'merge', 'compress', 'organize', 'read', 'protect'].includes(x.id)) || TOOLS.find((x) => !set.has(x.id));
+    trailBox.replaceChildren(
+      el('p', { class: 'trail-level' }, el('span', { class: 'trail-rank', text: lv.name }), el('span', { class: 'trail-count' }, document.createTextNode(`${n} / ${total}`))),
+      el('h2', { text: n ? 'Your trail so far' : 'Start your trail' }),
+      el('p', { class: 'v2-sub', text: n ? 'Every tool you use is marked on your trail. Collect them all to become a Full Moose.' : 'Use a tool and Moosie marks it on your trail. Collect badges as you go.' }),
+      el('div', { class: 'trail-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(n), 'aria-label': 'Tools used' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / total) * 100) + '%' } })),
+      el('ul', { class: 'badges' }, trail.BADGES.map((b) => el('li', { class: 'badge' + (have.has(b.id) ? ' got' : ''), title: b.hint }, el('span', { class: 'badge-ic' }, aic(have.has(b.id) ? b.icon : 'lock', 20)), el('strong', { text: b.name }), el('span', { text: b.hint })))),
+      nextTool ? el('p', { class: 'trail-next' }, el('span', { text: n ? 'Next stop:' : 'Good first stop:' }), ' ', el('a', { class: 'btn primary', href: '#/' + nextTool.id }, icon(nextTool.icon, 18), el('span', { text: nextTool.name }))) : el('p', { class: 'trail-next' }, el('strong', { text: 'You have used every tool. Moosie is impressed.' })));
+    document.querySelectorAll('.v2-link[data-tool]').forEach((a) => a.classList.toggle('used', set.has(a.dataset.tool)));
+  };
+  const trailSec = el('section', { class: 'v2-sec v2-trail', id: 'trail', hidden: !getSetting('trail', true), onpointermove: look }, el('div', { class: 'wrap v2-split' }, el('div', { class: 'trail-moosie' }, stage), trailBox));
+  window.addEventListener('pdfmoosie:trail', () => { if (trailBox.isConnected) drawTrail(); });
+
+  const features = el('section', { class: 'v2-sec', id: 'why' }, el('div', { class: 'wrap' },
+    el('h2', { text: 'Built for real paperwork' }), el('p', { class: 'v2-sub', text: 'The things people open Acrobat for, without the install, the subscription or the upload.' }),
+    el('div', { class: 'v2-grid' }, [
+      ['shield-check', 'Runs on your device', 'Files are opened and changed in your browser. There is no upload step and no waiting on a server.'],
+      ['square-pen', 'Edits keep the original font', 'Fix a typo or a date in existing text and it still looks like the rest of the document.'],
+      ['signature', 'Fill and sign like on paper', 'Type into forms, tick boxes, add dates and place a signature you can reuse.'],
+      ['lock', 'Strong protection', 'Lock a PDF with AES-256 encryption, redact for good, and strip hidden details before sharing.'],
+      ['download', 'Works offline', 'After the first visit the tools keep working without internet, and install like an app.'],
+      ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
+    ].map(([ic, h, p]) => el('div', { class: 'v2-feat' }, el('div', { class: 'v2-ic' }, aic(ic, 24)), el('h3', { text: h }), el('p', { text: p }))))));
+
+  const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
+    el('h2', { text: 'One workspace, 23 tools' }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }),
+    el('div', { class: 'v2-dir' }, GROUPS.map((g) => el('div', { class: 'v2-col' }, el('h3', { text: g }), TOOLS.filter((x) => x.group === g).map((x) => el('a', { class: 'card v2-link', href: '#/' + x.id, title: x.blurb, 'data-tool': x.id }, aic(x.icon, 20), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12)))))))));
+
+  const security = el('section', { class: 'v2-sec v2-ink', id: 'security' }, el('div', { class: 'wrap v2-split' },
+    el('div', {}, el('h2', { text: 'Private by design' }), el('p', { class: 'v2-sub', text: 'Most PDF sites work by taking your file. PDFMoosie does the work where the file already is.' }),
+      el('div', { class: 'v2-cta' }, el('a', { class: 'btn primary', href: '#/privacy', text: 'Read the privacy policy' }), el('a', { class: 'btn v2-ghost', href: '#/signup', text: 'Create a free account' }))),
+    el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'One cookie, only when you sign in, and it is not used to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
+
+  const how = el('section', { class: 'v2-sec', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { text: 'Three steps, start to finish' }),
+    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
+
+  const faq = el('section', { class: 'v2-sec v2-soft', id: 'faq' }, el('div', { class: 'wrap v2-split v2-faq' }, el('div', {}, el('h2', { text: 'Questions people ask first' }), el('p', { class: 'v2-sub' }, 'Something else? Write to ', el('a', { class: 'inline', href: 'mailto:' + SITE.contact }, document.createTextNode(SITE.contact)), '.')),
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
       ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
       ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text keeps the original font and works one line at a time.'],
       ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in Settings.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
-  // Phone menu: the section links, account buttons and settings in one sheet under the header.
+
+  const closer = el('section', { class: 'v2-close' }, el('div', { class: 'wrap' }, el('div', {}, el('h2', { text: 'Start with your next PDF' }), el('p', { text: 'Open a file and it is ready to edit in seconds.' }),
+    el('div', { class: 'v2-cta' }, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), el('a', { class: 'btn xl v2-ghost', href: '#/signup', text: 'Create a free account' }))), el('img', { src: 'assets/brand/moosie.webp', alt: '', class: 'v2-moosie' })));
+
   const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
-    [['Tools', 'tools'], ['Why Moosie', 'why'], ['How it works', 'how'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
+    [['Tools', 'tools'], ['Your trail', 'trail'], ['Features', 'why'], ['Security', 'security'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
     el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'menu-row' }, el('span', { text: 'Appearance' }), themeButton()),
     el('a', { class: 'btn primary big', href: '#/signup', text: 'Create a free account' })));
   const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); } }, icon('menu', 24));
   const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
-  const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },
-    el('div', {}, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'Friendly PDF tools that keep your files on your own device. Made in Canada.' })),
-    el('div', {}, el('h4', { text: 'Popular tools' }), ['read', 'edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
-    el('div', {}, el('h4', { text: 'PDFMoosie' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })),
-    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved. Files are processed on your own device unless you save one to your account.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
-  return el('div', { class: 'home' },
-    el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Why Moosie', 'why'), navBtn('How it works', 'how'), navBtn('Questions', 'faq')),
+
+  const foot = el('footer', { class: 'sitefoot v2-foot' }, el('div', { class: 'wrap' },
+    el('div', { class: 'v2-brandcol' }, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'PDF tools that keep your files on your own device. Made in Canada.' })),
+    el('div', {}, el('h4', { text: 'Tools' }), ['edit', 'sign', 'forms', 'merge', 'compress', 'read'].map((id) => el('a', { href: '#/' + id, text: tool(id).name }))),
+    el('div', {}, el('h4', { text: 'Account' }), el('a', { href: '#/login', text: 'Sign in' }), el('a', { href: '#/signup', text: 'Create an account' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/settings', text: 'Settings' })),
+    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: 'mailto:' + SITE.contact, text: 'Contact' })),
+    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
+
+  const page = el('div', { class: 'home v2' },
+    el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), navBtn('Security', 'security'), navBtn('Questions', 'faq')),
       langButton('site-lang'), themeButton('site-theme'), authButtons(), menuBtn), menu),
-    hero, recentHost, tools, why, how, faq, foot);
+    hero, recentHost, trailSec, features, tools, security, how, faq, closer, foot);
+  drawTrail(); queueMicrotask(() => { drawTrail(); watchIcons(page); });
+  return page;
+}
+
+// Icons draw themselves in the first time they scroll into view.
+function watchIcons(root) {
+  const list = root.querySelectorAll('.aic');
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('pre'); e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.4 });
+  list.forEach((n) => { n.classList.add('pre'); io.observe(n); });
 }
 
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
@@ -185,7 +244,7 @@ function route() {
   document.body.classList.toggle('landing', !tool); document.body.classList.toggle('bare', bare);
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
-  if (!tool) { document.title = SITE.name; main.append(home()); return; }
+  if (!tool) { document.title = t('PDFMoosie: free PDF editor, sign, merge and compress in your browser'); main.append(home()); return; }
   document.title = `${t(tool.name)} · ${SITE.name}`;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
@@ -194,6 +253,15 @@ function route() {
   main.append(host);
   try { tool.mount(host); } catch (e) { console.error(e); }
 }
+// A tool counts as used once it has produced something: a download, a share, a print, or a document opened to read.
+window.addEventListener('pdfmoosie:used', () => {
+  const id = location.hash.replace(/^#\/?/, '').split('?')[0]; if (!TOOLS.some((x) => x.id === id)) return;
+  const fresh = trail.mark(id, TOOLS.length); if (!getSetting('trail', true)) return;
+  fresh.forEach((b, n) => setTimeout(() => {
+    const card = el('div', { class: 'badge-pop', role: 'status' }, el('img', { src: 'assets/brand/moosie.webp', alt: '' }), el('div', {}, el('span', { text: 'Badge earned' }), el('strong', { text: b.name })), el('span', { class: 'badge-ic' }, icon(b.icon, 20)));
+    document.body.append(card); setTimeout(() => card.classList.add('bye'), 4600); setTimeout(() => card.remove(), 5200);
+  }, 600 + n * 900));
+});
 initAccount();
 document.querySelector('.side-foot').replaceChildren(t('Private by design.'), el('br'), t('Files stay on your device unless you save them.'));
 document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), langButton(), themeButton()));

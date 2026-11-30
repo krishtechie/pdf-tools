@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc } from './core.js';
 
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
 const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
@@ -311,7 +311,7 @@ export function protect(root) {
       doc.encrypt({ userPassword: p1.value, ownerPassword: owner, permissions: {
         printing: print.input.checked ? 'highResolution' : false, copying: copy.input.checked, contentAccessibility: true,
         modifying: edit.input.checked, annotating: edit.input.checked, fillingForms: edit.input.checked, documentAssembly: edit.input.checked } });
-      return [{ name: baseName(f.name) + '-protected.pdf', blob: new Blob([await doc.save({ useObjectStreams: false })], { type: 'application/pdf' }) }];
+      return [{ name: baseName(f.name) + '-protected.pdf', blob: new Blob([(signDoc(doc), await doc.save({ useObjectStreams: false }))], { type: 'application/pdf' }) }];
     },
   });
 }

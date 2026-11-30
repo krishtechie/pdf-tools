@@ -165,7 +165,8 @@ function route() {
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   main.replaceChildren();
-  document.body.classList.toggle('landing', !tool);
+  const bare = !!tool && ['login', 'signup', 'forgot', 'reset', 'verify'].includes(tool.id);
+  document.body.classList.toggle('landing', !tool); document.body.classList.toggle('bare', bare);
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   if (!tool) { document.title = SITE.name; main.append(home()); return; }
@@ -173,6 +174,7 @@ function route() {
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
+  if (bare) host.replaceChildren();
   main.append(host);
   try { tool.mount(host); } catch (e) { console.error(e); }
 }

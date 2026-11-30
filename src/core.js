@@ -182,8 +182,13 @@ export function stripMetadata(doc) {
   for (const p of doc.getPages()) { drop(p.node, 'Metadata'); p.node.delete(N('PieceInfo')); p.node.delete(N('LastModified')); }
 }
 
+// Files made here say so in their details. An author already on the document is kept; PDFMoosie is only filled in when there is none.
+export function signDoc(doc) {
+  try { doc.setProducer('PDFMoosie'); if (!doc.getCreator()) doc.setCreator('PDFMoosie'); if (!doc.getAuthor()) doc.setAuthor('PDFMoosie'); } catch { /* unusual info section, leave it */ }
+}
+
 export async function saveDoc(doc) {
-  if (getSetting('clean', false)) stripMetadata(doc);
+  if (getSetting('clean', false)) stripMetadata(doc); else signDoc(doc);
   const bytes = await doc.save({ useObjectStreams: true });
   return new Blob([bytes], { type: 'application/pdf' });
 }

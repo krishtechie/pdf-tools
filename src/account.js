@@ -63,37 +63,54 @@ function form(fields, label, onsubmit, extra) {
 }
 const link = (text, href) => el('a', { class: 'inline', href, text });
 const narrow = (root, ...kids) => { const b = el('div', { class: 'tool-body acct-narrow' }, kids); root.append(b); return b; };
+// An input with a leading icon. Password boxes also get a show or hide button.
+function boxed(name, inp) {
+  const kids = [icon(name, 18), inp];
+  if (inp.type === 'password') { const eye = el('button', { type: 'button', class: 'peek', title: 'Show password', 'aria-label': 'Show password', 'aria-pressed': 'false' }, icon('eye', 18)); eye.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; eye.title = show ? 'Hide password' : 'Show password'; eye.setAttribute('aria-label', eye.title); eye.setAttribute('aria-pressed', String(show)); eye.replaceChildren(icon(show ? 'eye-off' : 'eye', 18)); }; kids.push(eye); }
+  return el('span', { class: 'boxed' }, kids);
+}
+const PERKS = [['cloud-upload', 'Keep finished files', 'Save a result to your account and open it again on any device for 30 days.'], ['signature', 'Your signature, everywhere', 'Saved signatures and settings follow you from laptop to phone.'], ['history', 'See every sign-in', 'A dated history of sign-ins so you can spot anything that is not you.']];
+// Full-screen layout for the sign-in pages: the form on the left, Moosie and what an account gives you on the right.
+function shell(root, title, lead, ...kids) {
+  const box = el('div', { class: 'auth-box' }, el('h1', { text: title }), lead ? el('p', { class: 'muted auth-lead', text: lead }) : null, kids);
+  root.append(el('div', { class: 'auth' },
+    el('div', { class: 'auth-main' }, el('a', { class: 'brand', href: '#/', 'aria-label': 'PDFMoosie home' }, el('img', { src: 'assets/brand/logo.webp', alt: 'PDFMoosie' })), box,
+      el('p', { class: 'auth-foot muted' }, link('Privacy', '#/privacy'), link('Terms', '#/terms'), link('All tools', '#/'))),
+    el('aside', { class: 'auth-side' }, el('img', { class: 'auth-moosie', src: 'assets/brand/moosie.webp', alt: '' }), el('h2', { text: 'One account for every PDF job' }),
+      el('ul', { class: 'perks' }, PERKS.map(([i, t, d]) => el('li', {}, el('span', { class: 'perk-icon' }, icon(i, 20)), el('div', {}, el('strong', { text: t }), el('span', { text: d }))))),
+      el('p', { class: 'auth-note', text: 'Every tool still works without an account.' }))));
+  return box;
+}
 
 /* ----- pages ----- */
 export function loginPage(root) {
-  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password');
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password', 'Your password');
   const resend = el('p', { class: 'muted', hidden: true });
-  narrow(root, card(null, form([field('Email', email), field('Password', pass)], 'Sign in', async () => {
+  shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
     try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/account'; }
     catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { const j = await api('resend', { method: 'POST', body: { email: email.value } }); toast(j.message, 'info'); } catch (x) { toast(x); } } })); } throw e; }
-  }, resend), el('p', { class: 'muted acct-alt' }, link('Forgot password?', '#/forgot'), ' · New here? ', link('Create an account', '#/signup'))));
+  }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
 export function signupPage(root) {
-  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password'), agree = el('input', { type: 'checkbox' });
-  narrow(root, card(null, el('p', { class: 'muted', text: 'An account lets you save finished files to PDFMoosie for 30 days and keeps your signatures and settings on every device. The tools work without one.' }),
-    form([field('Email', email), field('Password', pass, 'At least 10 characters.'), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', link('Terms', '#/terms'), ' and have read the ', link('Privacy policy', '#/privacy'), '.'))], 'Create account', async () => {
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' });
+  shell(root, 'Create your account', 'Free, and it takes a minute.',
+    form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', link('Terms', '#/terms'), ' and have read the ', link('Privacy policy', '#/privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
       const j = await api('signup', { method: 'POST', body: { email: email.value, password: pass.value } }); pass.value = ''; return j.message + ' Open the link in it to finish, then sign in.';
-    }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login'))));
+    }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login')));
 }
 export function forgotPage(root) {
   const email = input('email', 'username', 'you@example.com');
-  narrow(root, card(null, el('p', { class: 'muted', text: 'Enter your email and we will send a link to choose a new password.' }), form([field('Email', email)], 'Send reset link', async () => (await api('forgot', { method: 'POST', body: { email: email.value } })).message), el('p', { class: 'muted acct-alt' }, link('Back to sign in', '#/login'))));
+  shell(root, 'Forgot your password?', 'Enter your email and we will send a link to choose a new one.', form([field('Email', boxed('mail', email))], 'Send reset link', async () => (await api('forgot', { method: 'POST', body: { email: email.value } })).message), el('p', { class: 'muted acct-alt' }, link('Back to sign in', '#/login')));
 }
 export function resetPage(root, params) {
-  const pass = input('password', 'new-password');
-  narrow(root, card(null, form([field('New password', pass, 'At least 10 characters.')], 'Save new password', async () => { await api('reset', { method: 'POST', body: { token: params.get('token') || '', password: pass.value } }); auth.user = null; announce(); setTimeout(() => { location.hash = '#/login'; }, 1200); return 'Password changed. Taking you to sign in…'; })));
+  const pass = input('password', 'new-password', 'At least 10 characters');
+  shell(root, 'Choose a new password', 'You will be signed out on your other devices.', form([field('New password', boxed('lock', pass))], 'Save new password', async () => { await api('reset', { method: 'POST', body: { token: params.get('token') || '', password: pass.value } }); auth.user = null; announce(); setTimeout(() => { location.hash = '#/login'; }, 1200); return 'Password changed. Taking you to sign in…'; }));
 }
 export function verifyPage(root, params) {
-  const box = card(null, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Confirming your email…' }))); narrow(root, box);
-  api('verify', { method: 'POST', body: { token: params.get('token') || '' } })
-    .then(() => box.replaceChildren(el('h2', { text: 'Email confirmed' }), el('p', { class: 'muted', text: 'Your account is ready.' }), el('p', {}, el('a', { class: 'btn primary', href: '#/login', text: 'Sign in' }))))
-    .catch((e) => box.replaceChildren(el('h2', { text: 'That link did not work' }), el('p', { class: 'muted', text: e.message }), el('p', {}, el('a', { class: 'btn primary', href: '#/login', text: 'Go to sign in' }))));
+  const box = shell(root, 'Confirming your email', null, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'One moment…' })));
+  const done = (title, text, label) => box.replaceChildren(el('h1', { text: title }), el('p', { class: 'muted auth-lead', text }), el('p', {}, el('a', { class: 'btn primary big', href: '#/login', text: label })));
+  api('verify', { method: 'POST', body: { token: params.get('token') || '' } }).then(() => done('Email confirmed', 'Your account is ready.', 'Sign in')).catch((e) => done('That link did not work', e.message, 'Go to sign in'));
 }
 
 export async function accountPage(root) {

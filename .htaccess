@@ -1,3 +1,9 @@
+# One address: the old address and the www form both forward to https://pdfmoosie.com, keeping the page asked for.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^(www\.pdfmoosie\.com|pdf\.krishdesigns\.com)$ [NC]
+  RewriteRule ^ https://pdfmoosie.com%{REQUEST_URI} [R=301,L]
+</IfModule>
 # Security headers. Everything is served from this site only; no third-party requests.
 <IfModule mod_headers.c>
   Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"

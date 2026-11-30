@@ -6,7 +6,7 @@ return [
     // Everything private (database, sessions, saved documents, encryption key) lives here, outside the website folder.
     'data_dir' => getenv('PDFMOOSIE_DATA') ?: dirname($root) . '/pdfmoosie-data',
     // Hosts this site answers on. Links in emails are only ever built for one of these.
-    'allowed_hosts' => ['pdf.krishdesigns.com', 'pdfmoosie.com', 'www.pdfmoosie.com', 'localhost', '127.0.0.1'],
+    'allowed_hosts' => ['pdfmoosie.com', 'www.pdfmoosie.com', 'pdf.krishdesigns.com', 'localhost', '127.0.0.1'],
     'site_name' => 'PDFMoosie',
     'mail_from' => '',                    // empty = no-reply@<host>
     'max_file_bytes' => 25 * 1024 * 1024, // largest single saved document

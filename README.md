@@ -6,13 +6,15 @@ A free, private set of PDF tools that runs entirely in the browser. Files are pr
 
 | Group | Tools |
 | --- | --- |
-| Organize | Merge, Split, Organize pages (reorder, rotate, delete), Rotate, Crop |
-| Edit | Edit (change existing text, add text, images, drawing, cover-up), Sign, Fill forms, Watermark, Page numbers, Redact |
-| Optimize | Compress, OCR (searchable text layer) |
+| Organize | Merge, Split, Organize pages (reorder, rotate, duplicate, delete, blank pages), Rotate, Crop |
+| Edit | Edit (change existing text, notes, highlights, shapes, arrows, images, drawing, cover-up), Sign (draw, type in five styles, upload, saved signatures), Fill forms, Watermark, Page numbers, Header and footer, Redact |
+| Optimize | Compress, OCR (English, French, Spanish), Flatten |
 | Convert | Image to PDF, Scan to PDF (phone camera), PDF to image, PDF to text |
-| Security | Protect (AES-256), Unlock |
+| Security | Protect (AES-256), Unlock, Remove metadata |
 
 Password-protected PDFs can be opened in any tool by entering the password.
+
+A finished file can be passed straight to another tool, recent files are kept in the visitor's own browser (this can be turned off), and the site can be installed as an app and used offline. Nothing is stored on the server.
 
 ## Deploy (cPanel)
 
@@ -39,4 +41,4 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 ## Credits
 
 Built on open source libraries, all served locally from `vendor/`:
-pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Caveat, Space Grotesk and Inter fonts (OFL-1.1).
+pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Space Grotesk, Inter, Caveat, Dancing Script, Great Vibes and Sacramento fonts (OFL-1.1) and Homemade Apple (Apache-2.0).

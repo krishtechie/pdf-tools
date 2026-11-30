@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast } from './core.js';
 
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
 const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
@@ -452,17 +452,18 @@ export function pdfToText(root) {
 
 /* ---------- OCR ---------- */
 export function ocr(root) {
-  let skip;
+  let skip, lang;
   fileTool(root, {
     action: 'Make searchable',
     options() {
       skip = check('Skip pages that already contain text', true);
-      return el('div', {}, skip.node, el('p', { class: 'muted', text: 'Recognises English text in scanned pages and adds an invisible text layer, so you can search, select and copy. The first run loads about 7 MB of recognition data. Allow a few seconds per page.' }));
+      lang = select([['eng', 'English'], ['fra', 'French'], ['spa', 'Spanish'], ['eng+fra', 'English and French'], ['eng+spa', 'English and Spanish']], 'eng');
+      return el('div', {}, grid(field('Language of the document', lang)), skip.node, el('p', { class: 'muted', text: 'Recognises text in scanned pages and adds an invisible text layer, so you can search, select and copy. The first run loads a few MB of recognition data. Allow a few seconds per page.' }));
     },
     async run([f], prog) {
       prog(0, 'Loading text recognition…');
       await loadScript(vendorUrl('tesseract/tesseract.min.js'));
-      const worker = await window.Tesseract.createWorker('eng', 1, {
+      const worker = await window.Tesseract.createWorker(lang.value.split('+'), 1, {
         workerPath: vendorUrl('tesseract/worker.min.js'), corePath: vendorUrl('tesseract/core'), langPath: vendorUrl('tesseract/lang'), workerBlobURL: false, gzip: true });
       try {
         const doc = await libLoad(f); const font = await doc.embedFont(StandardFonts.Helvetica); const texts = []; let found = 0;
@@ -490,6 +491,90 @@ export function ocr(root) {
         return { results: [await pdfResult(doc, base + '-searchable.pdf'), { name: base + '-text.txt', blob: new Blob([texts.join('\n\n') + '\n'], { type: 'text/plain' }) }],
           zipName: base + '-ocr.zip', note: found ? `Recognised ${found} words.` : 'No new text was recognised on the scanned pages.' };
       } finally { await worker.terminate(); }
+    },
+  });
+}
+
+/* ---------- Header and footer ---------- */
+export function headerFooter(root) {
+  const f = {}; let size, margin, col, range;
+  fileTool(root, {
+    action: 'Add header and footer',
+    options() {
+      for (const k of ['hl', 'hc', 'hr', 'fl', 'fc', 'fr']) f[k] = text('');
+      f.fc.value = 'Page {page} of {total}';
+      size = number(10, 6, 36); margin = number(28, 6, 150); col = color('#1f2937'); range = text('All pages');
+      return el('div', {},
+        el('p', { class: 'muted', text: 'Type what should appear in each position. You can use {page}, {total}, {date} and {file}. Leave a box empty to skip it.' }),
+        el('h3', { class: 'opt-title', text: 'Header' }), grid(field('Left', f.hl), field('Centre', f.hc), field('Right', f.hr)),
+        el('h3', { class: 'opt-title', text: 'Footer' }), grid(field('Left', f.fl), field('Centre', f.fc), field('Right', f.fr)),
+        el('h3', { class: 'opt-title', text: 'Style' }), grid(field('Font size', size), field('Margin from edge (pt)', margin), field('Colour', col), field('Pages', range, 'Leave empty for all. Use 2- to skip a cover page.')));
+    },
+    async run([file]) {
+      const doc = await libLoad(file); const font = await doc.embedFont(StandardFonts.Helvetica);
+      const pages = pagesFromInput(range.value, file.pages).sort((a, b) => a - b); const s = num(size, 10, 6, 36), m = num(margin, 28, 6, 150);
+      const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+      if (!Object.values(f).some((i) => i.value.trim())) throw new UserError('Type some text for the header or footer.');
+      for (const i of Object.values(f)) if (!canEncode(font, i.value)) throw new UserError('The header or footer has characters this font does not support. Use plain Latin characters.');
+      for (const pi of pages) {
+        const pg = doc.getPage(pi); const v = pageView(pg);
+        for (const [k, input] of Object.entries(f)) {
+          const label = input.value.trim().replace(/\{page\}/g, pi + 1).replace(/\{total\}/g, file.pages).replace(/\{date\}/g, today).replace(/\{file\}/g, baseName(file.name)); if (!label) continue;
+          const w = font.widthOfTextAtSize(label, s);
+          const vx = k[1] === 'l' ? m : k[1] === 'r' ? v.vw - m - w : (v.vw - w) / 2, vy = k[0] === 'h' ? m + s * 0.72 : v.vh - m;
+          const p = viewToPdf(pg, vx, vy); pg.drawText(label, { x: p.x, y: p.y, size: s, font, color: hexRgb(col.value), rotate: degrees(v.R) });
+        }
+      }
+      return [await pdfResult(doc, baseName(file.name) + '-header-footer.pdf')];
+    },
+  });
+}
+
+/* ---------- Remove metadata ---------- */
+export function metadata(root) {
+  fileTool(root, {
+    action: 'Remove metadata',
+    options([f]) {
+      const host = el('div', {}, el('p', { class: 'muted', text: 'Reading document details…' }));
+      f.pdf.getMetadata().then(({ info, metadata: xmp }) => {
+        const rows = Object.entries(info || {}).filter(([k, v]) => v && typeof v === 'string' && !/^PDFFormatVersion$/.test(k));
+        host.replaceChildren(el('p', { class: 'muted', text: rows.length || xmp ? 'These details are stored inside the file and will be removed:' : 'This file has no document details stored. Saving will still clear the file ID.' }),
+          el('dl', { class: 'meta' }, rows.map(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
+          xmp ? el('p', { class: 'muted', text: 'It also carries an embedded XMP metadata record, which will be removed.' }) : null,
+          el('p', { class: 'muted', text: 'Photos placed inside the PDF can carry their own camera details. Those are not changed.' }));
+      }).catch(() => host.replaceChildren(el('p', { class: 'muted', text: 'Author, title, software, dates and the file ID will be removed.' })));
+      return host;
+    },
+    async run([f]) {
+      const doc = await libLoad(f); stripMetadata(doc);
+      return { results: [{ name: baseName(f.name) + '-clean.pdf', blob: new Blob([await doc.save({ useObjectStreams: true })], { type: 'application/pdf' }) }], note: 'Author, title, software, dates and file ID removed.' };
+    },
+  });
+}
+
+/* ---------- Flatten ---------- */
+export function flatten(root) {
+  let mode;
+  fileTool(root, {
+    action: 'Flatten PDF',
+    options() {
+      mode = select([['forms', 'Form fields only: answers become part of the page, text stays selectable'], ['all', 'Everything: each page becomes an image, nothing can be edited or copied']], 'forms');
+      return grid(field('What to flatten', mode));
+    },
+    async run([f], prog) {
+      if (mode.value === 'forms') {
+        const doc = await libLoad(f); const form = doc.getForm(); const n = form.getFields().length;
+        if (n) form.flatten();
+        return { results: [await pdfResult(doc, baseName(f.name) + '-flattened.pdf')], note: n ? `${n} form field${n === 1 ? '' : 's'} flattened.` : 'This PDF had no form fields, so nothing needed flattening.' };
+      }
+      const out = await PDFDocument.create();
+      for (let n = 1; n <= f.pages; n++) {
+        prog(n / f.pages, `Page ${n} of ${f.pages}`);
+        const r = await renderPage(f.pdf, n, { scale: 150 / 72, maxPixels: 12e6 });
+        const img = await out.embedJpg(await blobBytes(await canvasBlob(r.canvas, 'image/jpeg', 0.88)));
+        out.addPage([r.vw, r.vh]).drawImage(img, { x: 0, y: 0, width: r.vw, height: r.vh }); r.canvas.width = 0;
+      }
+      return [await pdfResult(out, baseName(f.name) + '-flattened.pdf')];
     },
   });
 }

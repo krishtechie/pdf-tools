@@ -1,0 +1,23 @@
+// Offline support for PDF Tools. App files: network first, so updates show immediately.
+// Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
+const VERSION = 'v1';
+const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/core.js', 'js/tools.js', 'js/editor.js', 'js/organize.js', 'js/config.js', 'js/icons.js', 'assets/logo.svg', 'manifest.json'];
+const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/space-grotesk.woff2', 'vendor/fonts/caveat.woff2'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(SHELL)), caches.open(VENDOR).then((c) => c.addAll(LIBS))]).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('pdftools-') && k !== APP && k !== VENDOR).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const req = e.request; const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/vendor/')) {
+    e.respondWith(caches.open(VENDOR).then(async (c) => (await c.match(req, { ignoreSearch: true })) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
+    return;
+  }
+  e.respondWith(fetch(req).then((res) => { if (res.ok) caches.open(APP).then((c) => c.put(req, res.clone())); return res; })
+    .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())));
+});

@@ -65,7 +65,7 @@ export function toast(msg, kind = 'error') {
   setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
 }
 
-export function modal(title, content, actions) {
+export function modal(title, content, actions, bind) {
   return new Promise((resolve) => {
     const close = (v) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') close(null); };
@@ -75,6 +75,7 @@ export function modal(title, content, actions) {
     const back = el('div', { class: 'modal-back', onpointerdown: (e) => { if (e.target === back) close(null); } }, box);
     document.body.append(back);
     document.addEventListener('keydown', onKey);
+    if (bind) bind(close);
     const f = box.querySelector('input,textarea,select');
     if (f) f.focus();
   });
@@ -166,7 +167,18 @@ export const canvasBlob = (c, type = 'image/jpeg', q = 0.9) =>
 
 export async function blobBytes(blob) { return new Uint8Array(await blob.arrayBuffer()); }
 
+// Removes document information, XMP metadata and the file ID, including the old objects themselves.
+export function stripMetadata(doc) {
+  const { PDFName, PDFRef } = PDFLib; const ctx = doc.context; const N = (k) => PDFName.of(k);
+  const info = ctx.trailerInfo.Info; if (info instanceof PDFRef) ctx.delete(info);
+  ctx.trailerInfo.Info = undefined; ctx.trailerInfo.ID = undefined;
+  const drop = (dict, key) => { const v = dict.get(N(key)); if (v instanceof PDFRef) ctx.delete(v); dict.delete(N(key)); };
+  drop(doc.catalog, 'Metadata'); doc.catalog.delete(N('PieceInfo'));
+  for (const p of doc.getPages()) { drop(p.node, 'Metadata'); p.node.delete(N('PieceInfo')); p.node.delete(N('LastModified')); }
+}
+
 export async function saveDoc(doc) {
+  if (getSetting('clean', false)) stripMetadata(doc);
   const bytes = await doc.save({ useObjectStreams: true });
   return new Blob([bytes], { type: 'application/pdf' });
 }
@@ -251,6 +263,37 @@ export function loadScript(src) {
   }));
 }
 
+/* ---------- Settings and recent files (kept only in this browser) ---------- */
+export function getSetting(key, def) { try { const v = localStorage.getItem('pdftools.' + key); return v == null ? def : v === '1'; } catch { return def; } }
+export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); } catch { /* storage unavailable */ } }
+
+const RECENT_MAX = 15, RECENT_MAX_BYTES = 60 * 1048576;
+function recentDb() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('pdftools', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('recent', { keyPath: 'id', autoIncrement: true });
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+const tx = async (mode, fn) => { const db = await recentDb(); return new Promise((res, rej) => { const t = db.transaction('recent', mode); const out = fn(t.objectStore('recent')); t.oncomplete = () => { db.close(); res(out.result); }; t.onerror = () => { db.close(); rej(t.error); }; }); };
+export async function recentList() { try { return ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.when - a.when); } catch { return []; } }
+export async function recentAdd(name, blob, tool) {
+  if (!getSetting('recent', true) || blob.size > RECENT_MAX_BYTES || /\.zip$/i.test(name)) return;
+  try {
+    await tx('readwrite', (s) => s.add({ name, blob, tool, size: blob.size, when: Date.now() }));
+    const all = await recentList(); for (const old of all.slice(RECENT_MAX)) await recentDelete(old.id);
+  } catch { /* private mode or storage full: recent list is optional */ }
+}
+export async function recentDelete(id) { try { await tx('readwrite', (s) => s.delete(id)); } catch { /* ignore */ } }
+export async function recentClear() { try { await tx('readwrite', (s) => s.clear()); } catch { /* ignore */ } }
+
+// A file handed from one screen to the next tool (used by "Open in editor" on recent files).
+let pending = null;
+export function setPending(file) { pending = file; }
+// The app registers its tools here so a finished file can be passed straight to another tool.
+let nextTools = [];
+export function setNextTools(list) { nextTools = list; }
+
 /* ---------- Shared UI blocks ---------- */
 export function dropzone({ accept, multiple, onFiles, label, extra }) {
   const input = el('input', { type: 'file', accept, multiple, hidden: true, onchange: () => { const f = [...input.files]; input.value = ''; if (f.length) onFiles(f); } });
@@ -263,6 +306,7 @@ export function dropzone({ accept, multiple, onFiles, label, extra }) {
   zone.addEventListener('click', (e) => { if (!e.target.closest('.btn')) input.click(); });
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   bindDrop(zone, onFiles);
+  if (pending) { const f = pending; pending = null; queueMicrotask(() => onFiles([f])); }
   return zone;
 }
 export function bindDrop(node, onFiles) {
@@ -280,7 +324,9 @@ export function progressView(label = 'Working…') {
 
 export function resultsView(results, { note, onReset, zipName }) {
   const list = el('div', { class: 'results' });
+  const toolId = location.hash.replace(/^#\/?/, '');
   for (const r of results) {
+    recentAdd(r.name, r.blob, toolId);
     list.append(el('div', { class: 'result-row' },
       el('div', { class: 'result-icon' }, icon('file', 20)),
       el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
@@ -290,6 +336,13 @@ export function resultsView(results, { note, onReset, zipName }) {
     el('div', {}, el('h2', { text: results.length > 1 ? `${results.length} files are ready` : 'Your file is ready' }), note ? el('p', { class: 'muted', text: note }) : null));
   const foot = el('div', { class: 'row gap' });
   if (results.length > 1) foot.append(btn('Download all (.zip)', { class: 'primary dl-all', icon: 'download', onclick: async () => download(await zipFiles(results), zipName || 'files.zip') }));
+  const pdfs = results.filter((r) => /\.pdf$/i.test(r.name));
+  if (pdfs.length === 1 && nextTools.length) {
+    const pick = select([['', 'Continue with another tool…'], ...nextTools.filter((t) => t.id !== toolId).map((t) => [t.id, t.name])], '');
+    pick.classList.add('next-tool'); pick.setAttribute('aria-label', 'Continue with another tool');
+    pick.addEventListener('change', () => { if (!pick.value) return; setPending(new File([pdfs[0].blob], pdfs[0].name, { type: 'application/pdf' })); location.hash = '#/' + pick.value; });
+    foot.append(pick);
+  }
   foot.append(btn('Start over', { class: 'ghost reset', onclick: onReset }));
   return el('div', { class: 'done' }, head, list, foot);
 }

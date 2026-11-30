@@ -1,0 +1,370 @@
+// Shared helpers: DOM, PDF loading, rendering, downloads, page geometry.
+// Everything runs in the browser. No file is ever uploaded.
+import { ICONS } from './icons.js';
+
+export const PDFLib = window.PDFLib;
+const VENDOR = new URL('../vendor/', import.meta.url).href;
+export const vendorUrl = (p) => VENDOR + p;
+
+export class UserError extends Error {}
+
+/* ---------- DOM ---------- */
+export function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k === 'style') Object.assign(n.style, v);
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n && k !== 'list' && k !== 'form') n[k] = v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c);
+  return n;
+}
+
+export function icon(name, size = 20) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', size);
+  s.setAttribute('height', size);
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '2');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICONS[name] || ''; // static, bundled markup only
+  return s;
+}
+
+export function btn(label, opts = {}) {
+  return el('button', { type: 'button', class: 'btn ' + (opts.class || ''), onclick: opts.onclick, title: opts.title, disabled: opts.disabled, 'aria-label': opts.title },
+    opts.icon ? icon(opts.icon, opts.iconSize || 18) : null, label ? el('span', { text: label }) : null);
+}
+
+export function field(label, control, hint) {
+  return el('label', { class: 'field' }, el('span', { class: 'field-label', text: label }), control, hint ? el('span', { class: 'field-hint', text: hint }) : null);
+}
+
+export function select(options, value) {
+  const s = el('select', { class: 'input' });
+  for (const [v, t] of options) s.append(el('option', { value: v, text: t }));
+  if (value != null) s.value = value;
+  return s;
+}
+
+export function toast(msg, kind = 'error') {
+  const text = msg instanceof Error ? (msg instanceof UserError ? msg.message : 'Something went wrong: ' + msg.message) : String(msg);
+  if (msg instanceof Error && !(msg instanceof UserError)) console.error(msg);
+  let host = document.getElementById('toasts');
+  if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
+  const t = el('div', { class: 'toast ' + kind, text });
+  host.append(t);
+  setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
+}
+
+export function modal(title, content, actions) {
+  return new Promise((resolve) => {
+    const close = (v) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') close(null); };
+    const foot = el('div', { class: 'modal-foot' });
+    for (const a of actions) foot.append(btn(a.label, { class: a.primary ? 'primary' : 'ghost', onclick: () => { const v = a.value ? a.value() : null; if (v !== undefined) close(v); } }));
+    const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('h3', { text: title }), content, foot);
+    const back = el('div', { class: 'modal-back', onpointerdown: (e) => { if (e.target === back) close(null); } }, box);
+    document.body.append(back);
+    document.addEventListener('keydown', onKey);
+    const f = box.querySelector('input,textarea,select');
+    if (f) f.focus();
+  });
+}
+
+function askPassword(name, retry) {
+  const input = el('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: 'Password' });
+  const body = el('div', {},
+    el('p', { class: 'muted', text: (retry ? 'That password did not work. ' : '') + `"${name}" is password protected. Enter its password to open it. The password stays on this device.` }), input);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.parentElement.querySelector('.btn.primary').click(); });
+  return modal('Password required', body, [
+    { label: 'Cancel', value: () => null },
+    { label: 'Open', primary: true, value: () => input.value },
+  ]);
+}
+
+/* ---------- PDF.js (viewing / rendering) ---------- */
+let _pdfjs;
+export async function pdfjs() {
+  if (!_pdfjs) {
+    _pdfjs = await import('../vendor/pdfjs/pdf.min.js');
+    _pdfjs.GlobalWorkerOptions.workerSrc = vendorUrl('pdfjs/pdf.worker.min.js');
+  }
+  return _pdfjs;
+}
+
+export async function openPdfjs(bytes, password) {
+  const lib = await pdfjs();
+  return lib.getDocument({
+    data: bytes.slice(), password,
+    cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true,
+    standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'),
+    isEvalSupported: false,
+  }).promise;
+}
+
+// Reads a File into {name, bytes, password, pdf, pages}. Prompts for a password when needed.
+export async function readPdf(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let password;
+  for (;;) {
+    try {
+      const pdf = await openPdfjs(bytes, password);
+      return { file, name: file.name, bytes, password, pdf, pages: pdf.numPages, size: file.size };
+    } catch (e) {
+      if (e && e.name === 'PasswordException') {
+        password = await askPassword(file.name, password !== undefined);
+        if (password == null) throw new UserError(`A password is needed to open "${file.name}".`);
+      } else {
+        throw new UserError(`"${file.name}" could not be read. It may be damaged or not a PDF.`);
+      }
+    }
+  }
+}
+
+// Opens the same document with pdf-lib for editing.
+export async function libLoad(d) {
+  const { PDFDocument } = PDFLib;
+  try {
+    return await PDFDocument.load(d.bytes, d.password !== undefined ? { password: d.password } : {});
+  } catch (e) {
+    if (/encrypt/i.test(e.message || '')) {
+      try { return await PDFDocument.load(d.bytes, { password: '' }); } catch { /* fall through */ }
+      throw new UserError(`"${d.name}" is locked in a way this tool cannot open.`);
+    }
+    throw new UserError(`"${d.name}" could not be processed. It may be damaged.`);
+  }
+}
+
+export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6 } = {}) {
+  const page = await pdf.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  let s = scale ?? width / base.width;
+  if (base.width * base.height * s * s > maxPixels) s = Math.sqrt(maxPixels / (base.width * base.height));
+  const vp = page.getViewport({ scale: s });
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(vp.width));
+  c.height = Math.max(1, Math.round(vp.height));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  page.cleanup();
+  return { canvas: c, scale: s, vw: base.width, vh: base.height };
+}
+
+export const canvasBlob = (c, type = 'image/jpeg', q = 0.9) =>
+  new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Image export failed'))), type, q));
+
+export async function blobBytes(blob) { return new Uint8Array(await blob.arrayBuffer()); }
+
+export async function saveDoc(doc) {
+  const bytes = await doc.save({ useObjectStreams: true });
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+/* ---------- Page geometry ----------
+   "View" space = what the reader sees: origin top-left, y down, in PDF points,
+   after the page's own rotation is applied. These helpers map it to raw PDF space. */
+export function pageView(page) {
+  const b = page.getCropBox();
+  const R = ((page.getRotation().angle % 360) + 360) % 360;
+  const flip = R === 90 || R === 270;
+  return { x0: b.x, y0: b.y, w: b.width, h: b.height, R, vw: flip ? b.height : b.width, vh: flip ? b.width : b.height };
+}
+export function viewToPdf(page, vx, vy) {
+  const { x0, y0, w, h, R } = pageView(page);
+  if (R === 90) return { x: x0 + vy, y: y0 + vx };
+  if (R === 180) return { x: x0 + w - vx, y: y0 + vy };
+  if (R === 270) return { x: x0 + w - vy, y: y0 + h - vx };
+  return { x: x0 + vx, y: y0 + h - vy };
+}
+/* ---------- Misc ---------- */
+// True when every character can be written with this (standard) PDF font.
+const charsets = new WeakMap();
+export function canEncode(font, text) {
+  let set = charsets.get(font);
+  if (!set) { set = new Set(font.getCharacterSet()); charsets.set(font, set); }
+  for (const ch of text) { const c = ch.codePointAt(0); if (c !== 10 && c !== 13 && !set.has(c)) return false; }
+  return true;
+}
+export function hexRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
+export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_') || 'document';
+export function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + ' MB';
+}
+export const pad = (n, total) => String(n).padStart(String(total).length, '0');
+
+// "1-3, 5, 8-" -> [[0,1,2],[4],[7..n-1]]
+export function parseRanges(str, n) {
+  const out = [];
+  for (const part of String(str).split(/[,;]+/).map((s) => s.trim()).filter(Boolean)) {
+    const m = part.match(/^(\d+)?\s*(-|to)?\s*(\d+)?$/i);
+    if (!m || (!m[1] && !m[3])) throw new UserError(`"${part}" is not a valid page range. Try something like 1-3, 5, 8-10.`);
+    let a = m[1] ? +m[1] : 1;
+    let b = m[3] ? +m[3] : m[2] ? n : a;
+    if (a < 1 || b < 1 || a > n || b > n) throw new UserError(`"${part}" is outside this document (it has ${n} page${n === 1 ? '' : 's'}).`);
+    const g = [];
+    if (a <= b) for (let i = a; i <= b; i++) g.push(i - 1); else for (let i = a; i >= b; i--) g.push(i - 1);
+    out.push(g);
+  }
+  return out;
+}
+export function pagesFromInput(str, n) {
+  if (!String(str || '').trim()) return Array.from({ length: n }, (_, i) => i);
+  return [...new Set(parseRanges(str, n).flat())];
+}
+
+export async function zipFiles(files) {
+  const zip = new window.JSZip();
+  for (const f of files) zip.file(f.name, f.blob);
+  return zip.generateAsync({ type: 'blob' });
+}
+
+export function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+const scripts = {};
+export function loadScript(src) {
+  return (scripts[src] ||= new Promise((res, rej) => {
+    const s = el('script', { src, onload: res, onerror: () => rej(new Error('Could not load ' + src)) });
+    document.head.append(s);
+  }));
+}
+
+/* ---------- Shared UI blocks ---------- */
+export function dropzone({ accept, multiple, onFiles, label, extra }) {
+  const input = el('input', { type: 'file', accept, multiple, hidden: true, onchange: () => { const f = [...input.files]; input.value = ''; if (f.length) onFiles(f); } });
+  const zone = el('div', { class: 'dropzone', tabIndex: 0, role: 'button', 'aria-label': label },
+    input, el('div', { class: 'dz-icon' }, icon('upload', 28)),
+    el('div', { class: 'dz-title', text: label }),
+    el('div', { class: 'dz-sub', text: 'or drop ' + (multiple ? 'files' : 'a file') + ' here' }),
+    extra || null,
+    el('div', { class: 'dz-private' }, icon('shield-check', 14), el('span', { text: 'Files stay on your device. Nothing is uploaded.' })));
+  zone.addEventListener('click', (e) => { if (!e.target.closest('.btn')) input.click(); });
+  zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  bindDrop(zone, onFiles);
+  return zone;
+}
+export function bindDrop(node, onFiles) {
+  node.addEventListener('dragover', (e) => { e.preventDefault(); node.classList.add('over'); });
+  node.addEventListener('dragleave', () => node.classList.remove('over'));
+  node.addEventListener('drop', (e) => { e.preventDefault(); node.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
+}
+
+export function progressView(label = 'Working…') {
+  const bar = el('div', { class: 'bar' }, el('div', { class: 'bar-fill' }));
+  const text = el('div', { class: 'progress-text', text: label });
+  const node = el('div', { class: 'progress', role: 'status', 'aria-live': 'polite' }, el('div', { class: 'spinner' }), text, bar);
+  return { node, set(frac, msg) { if (frac != null) bar.firstChild.style.width = Math.round(Math.min(1, Math.max(0, frac)) * 100) + '%'; if (msg) text.textContent = msg; } };
+}
+
+export function resultsView(results, { note, onReset, zipName }) {
+  const list = el('div', { class: 'results' });
+  for (const r of results) {
+    list.append(el('div', { class: 'result-row' },
+      el('div', { class: 'result-icon' }, icon('file', 20)),
+      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
+      btn('Download', { class: 'primary dl', icon: 'download', onclick: () => download(r.blob, r.name) })));
+  }
+  const head = el('div', { class: 'done-head' }, el('div', { class: 'done-check' }, icon('check', 22)),
+    el('div', {}, el('h2', { text: results.length > 1 ? `${results.length} files are ready` : 'Your file is ready' }), note ? el('p', { class: 'muted', text: note }) : null));
+  const foot = el('div', { class: 'row gap' });
+  if (results.length > 1) foot.append(btn('Download all (.zip)', { class: 'primary dl-all', icon: 'download', onclick: async () => download(await zipFiles(results), zipName || 'files.zip') }));
+  foot.append(btn('Start over', { class: 'ghost reset', onclick: onReset }));
+  return el('div', { class: 'done' }, head, list, foot);
+}
+
+// Generic "pick files, set options, run, download" workspace used by most tools.
+export function fileTool(root, cfg) {
+  const st = { files: [], options: null };
+  const body = el('div', { class: 'tool-body' });
+  root.append(body);
+  const kind = cfg.kind || 'pdf';
+  const accept = cfg.accept || 'application/pdf,.pdf';
+  const morePicker = el('input', { type: 'file', accept, multiple: true, hidden: true, onchange: () => { const f = [...morePicker.files]; morePicker.value = ''; add(f); } });
+
+  async function add(list) {
+    if (!cfg.multiple) list = list.slice(0, 1);
+    const prog = progressView('Reading…');
+    body.replaceChildren(prog.node);
+    try {
+      const loaded = [];
+      for (const f of list) {
+        if (kind === 'pdf') loaded.push(await readPdf(f));
+        else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
+        else throw new UserError(`"${f.name}" is not an image.`);
+      }
+      if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);
+    } catch (e) { toast(e); }
+    render();
+  }
+  function reset() { st.files = []; st.options = null; render(); }
+
+  function fileRow(f, i) {
+    const thumb = el('div', { class: 'thumb' });
+    if (kind === 'pdf') renderPage(f.pdf, 1, { width: 96 }).then((r) => thumb.append(r.canvas)).catch(() => {});
+    else { const img = el('img', { alt: '' }); img.src = URL.createObjectURL(f.file); img.onload = () => URL.revokeObjectURL(img.src); thumb.append(img); }
+    return el('div', { class: 'file-row', 'data-i': i },
+      cfg.multiple ? el('div', { class: 'grip', title: 'Drag to reorder' }, icon('grip-vertical', 18)) : null,
+      thumb,
+      el('div', { class: 'file-meta' }, el('div', { class: 'file-name', text: f.name }),
+        el('div', { class: 'muted', text: fmtSize(f.size) + (f.pages ? ` · ${f.pages} page${f.pages === 1 ? '' : 's'}` : '') })),
+      btn('', { class: 'icon ghost', icon: 'x', title: 'Remove ' + f.name, onclick: () => { st.files.splice(st.files.indexOf(f), 1); if (!st.files.length) st.options = null; render(); } }));
+  }
+
+  function render() {
+    if (!st.files.length) {
+      body.replaceChildren(dropzone({ accept, multiple: cfg.multiple, onFiles: add, label: cfg.pickLabel || (cfg.multiple ? 'Select PDF files' : 'Select a PDF file'), extra: cfg.dropExtra?.(add) }));
+      return;
+    }
+    const list = el('div', { class: 'file-list' }, st.files.map(fileRow));
+    if (cfg.multiple && window.Sortable) {
+      window.Sortable.create(list, { handle: '.grip', animation: 150, onEnd: (e) => { const [m] = st.files.splice(e.oldIndex, 1); st.files.splice(e.newIndex, 0, m); } });
+    }
+    if (cfg.options && !st.options) st.options = cfg.options(st.files);
+    const go = btn(cfg.action || 'Process', { class: 'primary big run', onclick: run });
+    const panel = el('div', { class: 'panel' }, list,
+      cfg.multiple ? el('div', { class: 'row' }, morePicker, btn('Add more files', { class: 'ghost', icon: 'plus', onclick: () => morePicker.click() })) : null,
+      st.options ? el('div', { class: 'options' }, st.options) : null,
+      el('div', { class: 'row gap end' }, btn('Start over', { class: 'ghost', onclick: reset }), go));
+    bindDrop(panel, add);
+    body.replaceChildren(panel);
+  }
+
+  async function run() {
+    if (cfg.min && st.files.length < cfg.min) return toast(new UserError(`Add at least ${cfg.min} files.`));
+    const prog = progressView();
+    const panel = body.firstChild;
+    body.replaceChildren(prog.node);
+    try {
+      const out = await cfg.run(st.files, prog.set);
+      const results = Array.isArray(out) ? out : out.results;
+      body.replaceChildren(resultsView(results, { note: out.note, onReset: reset, zipName: out.zipName }));
+    } catch (e) {
+      body.replaceChildren(panel);
+      toast(e);
+    }
+  }
+  render();
+  return { add };
+}

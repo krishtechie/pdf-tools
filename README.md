@@ -1,0 +1,42 @@
+# PDF Tools
+
+A free, private set of PDF tools that runs entirely in the browser. Files are processed on the visitor's own device and are never uploaded, so the site is plain static files and works on any shared hosting.
+
+## Tools
+
+| Group | Tools |
+| --- | --- |
+| Organize | Merge, Split, Organize pages (reorder, rotate, delete), Rotate, Crop |
+| Edit | Edit (text, images, drawing, cover-up), Sign, Fill forms, Watermark, Page numbers, Redact |
+| Optimize | Compress, OCR (searchable text layer) |
+| Convert | Image to PDF, Scan to PDF (phone camera), PDF to image, PDF to text |
+| Security | Protect (AES-256), Unlock |
+
+Password-protected PDFs can be opened in any tool by entering the password.
+
+## Deploy (cPanel)
+
+1. Create a subdomain, for example `pdf.yourdomain.com`.
+2. In cPanel Git Version Control, clone this repository into the subdomain's document root (or upload the files there).
+3. Make sure HTTPS is on. The camera button and some browser features need it.
+
+There is no build step, database or server code. The `.htaccess` file sets a strict Content Security Policy that only allows requests to the site itself.
+
+## Customise
+
+- Site name and tagline: `js/config.js` (also the `<title>` in `index.html`).
+- Logo: replace `assets/logo.svg`.
+- Colours: the variables at the top of `css/app.css`.
+- More OCR languages: add `<lang>.traineddata.gz` files to `vendor/tesseract/lang/` and change `'eng'` in `js/tools.js`.
+
+## Limits worth knowing
+
+- Office conversions (PDF to Word, Excel, PowerPoint and back) are not included. Doing them well needs server software that shared hosting cannot run.
+- Edit PDF adds new content on top of pages. It does not rewrite the existing text of a PDF.
+- Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
+- Very large files are limited by the memory of the visitor's device.
+
+## Credits
+
+Built on open source libraries, all served locally from `vendor/`:
+pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), Caveat font (OFL-1.1).

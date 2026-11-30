@@ -1,0 +1,27 @@
+# Security headers. Everything is served from this site only; no third-party requests.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  <FilesMatch "\.(js|css|woff2|bcmap|pfb|ttf|gz|svg)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddType application/wasm .wasm
+  AddType font/woff2 .woff2
+</IfModule>
+# The OCR data file is already gzipped; serve it as-is.
+<FilesMatch "\.traineddata\.gz$">
+  <IfModule mod_headers.c>
+    Header unset Content-Encoding
+  </IfModule>
+  <IfModule mod_deflate.c>
+    SetEnv no-gzip 1
+  </IfModule>
+  ForceType application/octet-stream
+</FilesMatch>
+Options -Indexes

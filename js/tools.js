@@ -1,0 +1,495 @@
+// The file-in, file-out tools. Each export mounts itself into a container.
+import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+  pageView, viewToPdf, hexRgb, canEncode, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast } from './core.js';
+
+const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
+const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
+const num = (input, def, min, max) => { const v = parseFloat(input.value); return Math.min(max, Math.max(min, Number.isFinite(v) ? v : def)); };
+const text = (ph, val = '') => el('input', { class: 'input', type: 'text', placeholder: ph, value: val });
+const number = (val, min, max, step = 1) => el('input', { class: 'input', type: 'number', value: val, min, max, step, inputMode: 'decimal' });
+const color = (val) => el('input', { class: 'input color', type: 'color', value: val });
+const check = (label, on) => { const c = el('input', { type: 'checkbox', checked: on }); return { node: el('label', { class: 'check' }, c, el('span', { text: label })), input: c }; };
+const grid = (...kids) => el('div', { class: 'opt-grid' }, kids);
+
+/* ---------- Merge ---------- */
+export function merge(root) {
+  fileTool(root, {
+    multiple: true, min: 2, action: 'Merge PDFs',
+    async run(files, prog) {
+      const out = await PDFDocument.create();
+      for (let i = 0; i < files.length; i++) {
+        prog(i / files.length, `Adding ${files[i].name}`);
+        const src = await libLoad(files[i]);
+        (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+      }
+      return [await pdfResult(out, 'merged.pdf')];
+    },
+  });
+}
+
+/* ---------- Split ---------- */
+export function split(root) {
+  let mode, ranges, every;
+  fileTool(root, {
+    action: 'Split PDF',
+    options(files) {
+      const n = files[0].pages;
+      mode = select([['ranges', 'Custom ranges, one file per range'], ['extract', 'Extract pages into one file'], ['every', 'Split every N pages'], ['each', 'Every page as its own file']], 'ranges');
+      ranges = text('e.g. 1-3, 4-8, 9-' + n, n > 1 ? `1-${Math.ceil(n / 2)}, ${Math.min(n, Math.ceil(n / 2) + 1)}-${n}` : '1');
+      every = number(1, 1, n);
+      const fr = field('Pages', ranges, `This document has ${n} pages. Separate ranges with commas.`);
+      const fe = field('Pages per file', every);
+      const sync = () => { fr.hidden = !['ranges', 'extract'].includes(mode.value); fe.hidden = mode.value !== 'every'; };
+      mode.addEventListener('change', sync); sync();
+      return grid(field('How to split', mode), fr, fe);
+    },
+    async run([f], prog) {
+      const n = f.pages; let groups;
+      if (mode.value === 'ranges') groups = parseRanges(ranges.value, n);
+      else if (mode.value === 'extract') groups = [pagesFromInput(ranges.value, n)];
+      else { const k = mode.value === 'each' ? 1 : Math.round(num(every, 1, 1, n)); groups = []; for (let i = 0; i < n; i += k) groups.push(Array.from({ length: Math.min(k, n - i) }, (_, j) => i + j)); }
+      if (!groups.length) throw new UserError('Enter at least one page range.');
+      const src = await libLoad(f); const base = baseName(f.name); const results = [];
+      for (let i = 0; i < groups.length; i++) {
+        prog(i / groups.length, `Creating file ${i + 1} of ${groups.length}`);
+        const out = await PDFDocument.create();
+        (await out.copyPages(src, groups[i])).forEach((p) => out.addPage(p));
+        const g = groups[i]; const label = g.length === 1 ? `page-${pad(g[0] + 1, n)}` : `pages-${g[0] + 1}-${g[g.length - 1] + 1}`;
+        results.push(await pdfResult(out, groups.length === 1 && mode.value === 'extract' ? `${base}-extracted.pdf` : `${base}-${label}.pdf`));
+      }
+      return { results, zipName: base + '-split.zip' };
+    },
+  });
+}
+
+/* ---------- Rotate ---------- */
+export function rotate(root) {
+  let angle, range;
+  fileTool(root, {
+    multiple: true, action: 'Rotate',
+    options() {
+      angle = select([['90', 'Right 90°'], ['270', 'Left 90°'], ['180', 'Upside down 180°']], '90');
+      range = text('All pages');
+      return grid(field('Rotation', angle), field('Pages', range, 'Leave empty for all pages, or e.g. 1, 3-5.'));
+    },
+    async run(files, prog) {
+      const results = [];
+      for (const [i, f] of files.entries()) {
+        prog(i / files.length, f.name);
+        const doc = await libLoad(f);
+        for (const p of pagesFromInput(range.value, f.pages)) { const pg = doc.getPage(p); pg.setRotation(degrees((pg.getRotation().angle + +angle.value) % 360)); }
+        results.push(await pdfResult(doc, baseName(f.name) + '-rotated.pdf'));
+      }
+      return { results, zipName: 'rotated.zip' };
+    },
+  });
+}
+
+/* ---------- Crop ---------- */
+export function crop(root) {
+  let box, scope, pageSel;
+  fileTool(root, {
+    action: 'Crop PDF',
+    options([f]) {
+      box = { x0: 0.08, y0: 0.08, x1: 0.92, y1: 0.92 };
+      pageSel = number(1, 1, f.pages);
+      scope = select([['all', 'All pages'], ['one', 'Only the page shown']], 'all');
+      const stage = el('div', { class: 'crop-stage' });
+      const rect = el('div', { class: 'crop-rect' }, ['nw', 'ne', 'sw', 'se'].map((h) => el('div', { class: 'crop-h ' + h, 'data-h': h })));
+      const place = () => Object.assign(rect.style, { left: box.x0 * 100 + '%', top: box.y0 * 100 + '%', width: (box.x1 - box.x0) * 100 + '%', height: (box.y1 - box.y0) * 100 + '%' });
+      const show = async () => {
+        const n = Math.round(num(pageSel, 1, 1, f.pages));
+        const r = await renderPage(f.pdf, n, { width: 900 });
+        stage.replaceChildren(r.canvas, rect); place();
+      };
+      let drag = null;
+      rect.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); rect.setPointerCapture(e.pointerId);
+        drag = { h: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, b: { ...box } };
+      });
+      rect.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const r = stage.getBoundingClientRect(); const dx = (e.clientX - drag.sx) / r.width, dy = (e.clientY - drag.sy) / r.height; const b = drag.b; const m = 0.04;
+        const cl = (v) => Math.min(1, Math.max(0, v));
+        if (drag.h === 'move') { const w = b.x1 - b.x0, h = b.y1 - b.y0; box.x0 = Math.min(1 - w, cl(b.x0 + dx)); box.y0 = Math.min(1 - h, cl(b.y0 + dy)); box.x1 = box.x0 + w; box.y1 = box.y0 + h; }
+        else {
+          if (drag.h.includes('w')) box.x0 = Math.min(b.x1 - m, cl(b.x0 + dx)); if (drag.h.includes('e')) box.x1 = Math.max(b.x0 + m, cl(b.x1 + dx));
+          if (drag.h.includes('n')) box.y0 = Math.min(b.y1 - m, cl(b.y0 + dy)); if (drag.h.includes('s')) box.y1 = Math.max(b.y0 + m, cl(b.y1 + dy));
+        }
+        place();
+      });
+      rect.addEventListener('pointerup', () => { drag = null; });
+      pageSel.addEventListener('change', show); show();
+      return el('div', {}, grid(field('Preview page', pageSel), field('Apply to', scope)),
+        el('p', { class: 'muted', text: 'Drag the box or its corners to choose the area to keep.' }), stage);
+    },
+    async run([f]) {
+      const doc = await libLoad(f);
+      const idx = scope.value === 'all' ? doc.getPageIndices() : [Math.round(num(pageSel, 1, 1, f.pages)) - 1];
+      for (const i of idx) {
+        const pg = doc.getPage(i); const v = pageView(pg);
+        const a = viewToPdf(pg, box.x0 * v.vw, box.y0 * v.vh), b = viewToPdf(pg, box.x1 * v.vw, box.y1 * v.vh);
+        const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(a.x - b.x), h = Math.abs(a.y - b.y);
+        pg.setCropBox(x, y, w, h); pg.setTrimBox(x, y, w, h); pg.setBleedBox(x, y, w, h); pg.setArtBox(x, y, w, h);
+      }
+      return { results: [await pdfResult(doc, baseName(f.name) + '-cropped.pdf')], note: 'Cropping hides the area outside the box. To remove sensitive content for good, use Redact.' };
+    },
+  });
+}
+
+/* ---------- Watermark ---------- */
+export function watermark(root) {
+  let kind, txt, size, col, opacity, angle, layout, range, imgPick, imgScale, imgFile = null;
+  fileTool(root, {
+    action: 'Add watermark',
+    options() {
+      kind = select([['text', 'Text'], ['image', 'Image']], 'text');
+      txt = text('Watermark text', 'CONFIDENTIAL'); size = number(54, 6, 300); col = color('#c81e1e');
+      opacity = number(25, 5, 100, 5); angle = select([['45', 'Diagonal'], ['0', 'Horizontal'], ['90', 'Vertical']], '45');
+      layout = select([['center', 'Centre of page'], ['tile', 'Repeated across page']], 'center'); range = text('All pages');
+      imgPick = el('input', { class: 'input', type: 'file', accept: 'image/png,image/jpeg', onchange: () => { imgFile = imgPick.files[0] || null; } });
+      imgScale = number(40, 5, 100, 5);
+      const ft = field('Text', txt), fs = field('Font size', size), fc = field('Colour', col), fi = field('Image (PNG or JPG)', imgPick), fsc = field('Image width (% of page)', imgScale);
+      const sync = () => { const t = kind.value === 'text'; ft.hidden = fs.hidden = fc.hidden = !t; fi.hidden = fsc.hidden = t; };
+      kind.addEventListener('change', sync); sync();
+      return grid(field('Type', kind), ft, fs, fc, fi, fsc, field('Opacity (%)', opacity), field('Direction', angle), field('Placement', layout), field('Pages', range, 'Leave empty for all pages.'));
+    },
+    async run([f], prog) {
+      const doc = await libLoad(f); const isText = kind.value === 'text';
+      const a = +angle.value, rad = (a * Math.PI) / 180, op = num(opacity, 25, 5, 100) / 100;
+      let font, s, img, label;
+      if (isText) {
+        label = txt.value.trim(); if (!label) throw new UserError('Type the watermark text.');
+        font = await doc.embedFont(StandardFonts.HelveticaBold); s = num(size, 54, 6, 300);
+        if (!canEncode(font, label)) throw new UserError('The watermark text has characters this font does not support. Use an image watermark instead.');
+      } else {
+        if (!imgFile) throw new UserError('Choose an image for the watermark.');
+        const b = new Uint8Array(await imgFile.arrayBuffer());
+        img = /png$/i.test(imgFile.type) ? await doc.embedPng(b) : await doc.embedJpg(b);
+      }
+      const pages = pagesFromInput(range.value, f.pages);
+      pages.forEach((pi, k) => {
+        prog(k / pages.length);
+        const pg = doc.getPage(pi); const v = pageView(pg);
+        const w = isText ? font.widthOfTextAtSize(label, s) : (v.vw * num(imgScale, 40, 5, 100)) / 100;
+        const h = isText ? s * 0.72 : (w * img.height) / img.width;
+        const centres = [];
+        if (layout.value === 'center') centres.push([v.vw / 2, v.vh / 2]);
+        else { const stepX = Math.max(w * 0.9 + 60, v.vw / 3), stepY = Math.max(h + 110, v.vh / 5); for (let y = stepY / 2; y < v.vh + stepY / 2; y += stepY) for (let x = stepX / 2, r = 0; x < v.vw + stepX / 2; x += stepX, r++) centres.push([x, y]); }
+        const dir = [Math.cos(rad), -Math.sin(rad)], up = [-Math.sin(rad), -Math.cos(rad)];
+        for (const [cx, cy] of centres) {
+          const p = viewToPdf(pg, cx - (dir[0] * w) / 2 - (up[0] * h) / 2, cy - (dir[1] * w) / 2 - (up[1] * h) / 2);
+          if (isText) pg.drawText(label, { x: p.x, y: p.y, size: s, font, color: hexRgb(col.value), opacity: op, rotate: degrees(a + v.R) });
+          else pg.drawImage(img, { x: p.x, y: p.y, width: w, height: h, opacity: op, rotate: degrees(a + v.R) });
+        }
+      });
+      return [await pdfResult(doc, baseName(f.name) + '-watermarked.pdf')];
+    },
+  });
+}
+
+/* ---------- Page numbers ---------- */
+export function pageNumbers(root) {
+  let pos, fmt, start, size, margin, col, range;
+  fileTool(root, {
+    action: 'Add page numbers',
+    options() {
+      pos = select([['bc', 'Bottom centre'], ['br', 'Bottom right'], ['bl', 'Bottom left'], ['tc', 'Top centre'], ['tr', 'Top right'], ['tl', 'Top left']], 'bc');
+      fmt = select([['{n}', '1'], ['Page {n}', 'Page 1'], ['{n} / {t}', '1 / 10'], ['Page {n} of {t}', 'Page 1 of 10']], '{n}');
+      start = number(1, 0, 99999); size = number(11, 6, 48); margin = number(28, 6, 150); col = color('#1f2937'); range = text('All pages');
+      return grid(field('Position', pos), field('Format', fmt), field('First number', start), field('Font size', size), field('Margin from edge (pt)', margin), field('Colour', col),
+        field('Pages to number', range, 'Leave empty for all. Use 2- to skip a cover page.'));
+    },
+    async run([f]) {
+      const doc = await libLoad(f); const font = await doc.embedFont(StandardFonts.Helvetica);
+      const pages = pagesFromInput(range.value, f.pages).sort((a, b) => a - b);
+      const s = num(size, 11, 6, 48), m = num(margin, 28, 6, 150), first = Math.round(num(start, 1, 0, 99999)), total = first + pages.length - 1;
+      pages.forEach((pi, k) => {
+        const pg = doc.getPage(pi); const v = pageView(pg);
+        const label = fmt.value.replace('{n}', first + k).replace('{t}', total); const w = font.widthOfTextAtSize(label, s);
+        const vx = pos.value[1] === 'l' ? m : pos.value[1] === 'r' ? v.vw - m - w : (v.vw - w) / 2;
+        const vy = pos.value[0] === 't' ? m + s * 0.72 : v.vh - m;
+        const p = viewToPdf(pg, vx, vy);
+        pg.drawText(label, { x: p.x, y: p.y, size: s, font, color: hexRgb(col.value), rotate: degrees(v.R) });
+      });
+      return [await pdfResult(doc, baseName(f.name) + '-numbered.pdf')];
+    },
+  });
+}
+
+/* ---------- Compress ---------- */
+const LEVELS = { low: { q: 0.82, max: 2600 }, medium: { q: 0.66, max: 1700 }, high: { q: 0.45, max: 1150 } };
+async function recompressImages(doc, { q, max }, prog) {
+  const { PDFRawStream, PDFName, PDFArray, PDFNumber, decodePDFRawStream } = PDFLib;
+  const N = (s) => PDFName.of(s); const ctx = doc.context;
+  const imgs = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && o.dict.get(N('Subtype')) === N('Image'));
+  let done = 0;
+  for (const [ref, o] of imgs) {
+    prog(done++ / imgs.length, `Optimising image ${done} of ${imgs.length}`);
+    try {
+      const d = o.dict; const W = d.lookup(N('Width'))?.asNumber?.(), H = d.lookup(N('Height'))?.asNumber?.();
+      if (!W || !H || W * H < 10000) continue;
+      if (d.has(N('ImageMask')) || d.has(N('Decode')) || d.has(N('Mask'))) continue;
+      let filter = d.lookup(N('Filter')); if (filter instanceof PDFArray) { if (filter.size() !== 1) continue; filter = filter.lookup(0); }
+      let cs = d.lookup(N('ColorSpace')), comps = 0;
+      if (cs === N('DeviceRGB')) comps = 3; else if (cs === N('DeviceGray')) comps = 1;
+      else if (cs instanceof PDFArray && cs.lookup(0) === N('ICCBased')) comps = cs.lookup(1)?.dict?.lookup(N('N'))?.asNumber?.() || 0;
+      if (comps !== 1 && comps !== 3) continue;
+      const scale = Math.min(1, max / Math.max(W, H)); const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+      if (filter === N('DCTDecode')) {
+        const bmp = await createImageBitmap(new Blob([o.contents], { type: 'image/jpeg' }));
+        g.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+      } else if (filter === N('FlateDecode') && !d.has(N('DecodeParms')) && d.lookup(N('BitsPerComponent'))?.asNumber?.() === 8) {
+        const raw = decodePDFRawStream(o).decode(); if (raw.length < W * H * comps) continue;
+        const id = new ImageData(W, H); const px = id.data;
+        for (let i = 0, j = 0; i < W * H; i++, j += 4) { if (comps === 3) { px[j] = raw[i * 3]; px[j + 1] = raw[i * 3 + 1]; px[j + 2] = raw[i * 3 + 2]; } else px[j] = px[j + 1] = px[j + 2] = raw[i]; px[j + 3] = 255; }
+        const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(id, 0, 0); g.drawImage(t, 0, 0, w, h);
+      } else continue;
+      const bytes = await blobBytes(await canvasBlob(c, 'image/jpeg', q));
+      if (bytes.length >= o.contents.length * 0.92) continue;
+      d.set(N('Filter'), N('DCTDecode')); d.set(N('ColorSpace'), N('DeviceRGB')); d.set(N('BitsPerComponent'), PDFNumber.of(8));
+      d.set(N('Width'), PDFNumber.of(w)); d.set(N('Height'), PDFNumber.of(h)); d.delete(N('DecodeParms')); d.delete(N('Length'));
+      ctx.assign(ref, PDFRawStream.of(d, bytes));
+    } catch { /* leave this image untouched */ }
+  }
+}
+export function compress(root) {
+  let level;
+  fileTool(root, {
+    multiple: true, action: 'Compress',
+    options() {
+      level = select([['low', 'Light: best quality'], ['medium', 'Recommended: good quality, smaller file'], ['high', 'Strong: lower image quality'], ['flat', 'Maximum: pages become images (text no longer selectable)']], 'medium');
+      return grid(field('Compression level', level, 'Works best on scans and image-heavy PDFs. Text-only PDFs are already small.'));
+    },
+    async run(files, prog) {
+      const results = []; let before = 0, after = 0;
+      for (const [i, f] of files.entries()) {
+        const sub = (fr, msg) => prog((i + (fr || 0)) / files.length, msg);
+        let blob;
+        if (level.value === 'flat') {
+          const out = await PDFDocument.create();
+          for (let n = 1; n <= f.pages; n++) {
+            sub(n / f.pages, `Page ${n} of ${f.pages}`);
+            const r = await renderPage(f.pdf, n, { scale: 110 / 72, maxPixels: 9e6 });
+            const img = await out.embedJpg(await blobBytes(await canvasBlob(r.canvas, 'image/jpeg', 0.6)));
+            out.addPage([r.vw, r.vh]).drawImage(img, { x: 0, y: 0, width: r.vw, height: r.vh });
+          }
+          blob = await saveDoc(out);
+        } else {
+          const doc = await libLoad(f);
+          await recompressImages(doc, LEVELS[level.value], sub);
+          blob = await saveDoc(doc);
+        }
+        if (blob.size >= f.size) blob = new Blob([f.bytes], { type: 'application/pdf' });
+        before += f.size; after += blob.size;
+        results.push({ name: baseName(f.name) + '-compressed.pdf', blob });
+      }
+      const saved = Math.round((1 - after / before) * 100);
+      return { results, zipName: 'compressed.zip', note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimised, so it could not be made smaller at this level.' };
+    },
+  });
+}
+
+/* ---------- Protect / Unlock ---------- */
+export function protect(root) {
+  let p1, p2, print, copy, edit;
+  fileTool(root, {
+    action: 'Protect PDF',
+    options() {
+      p1 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Password' });
+      p2 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Repeat password' });
+      print = check('Allow printing', true); copy = check('Allow copying text', true); edit = check('Allow editing', false);
+      return el('div', {}, grid(field('Password', p1), field('Repeat password', p2)), el('div', { class: 'checks' }, print.node, copy.node, edit.node),
+        el('p', { class: 'muted', text: 'Uses AES-256 encryption. There is no way to recover a forgotten password, so keep it somewhere safe.' }));
+    },
+    async run([f]) {
+      if (!p1.value) throw new UserError('Enter a password.');
+      if (p1.value !== p2.value) throw new UserError('The two passwords do not match.');
+      const doc = await libLoad(f);
+      const owner = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(36)).join('');
+      doc.encrypt({ userPassword: p1.value, ownerPassword: owner, permissions: {
+        printing: print.input.checked ? 'highResolution' : false, copying: copy.input.checked, contentAccessibility: true,
+        modifying: edit.input.checked, annotating: edit.input.checked, fillingForms: edit.input.checked, documentAssembly: edit.input.checked } });
+      return [{ name: baseName(f.name) + '-protected.pdf', blob: new Blob([await doc.save({ useObjectStreams: false })], { type: 'application/pdf' }) }];
+    },
+  });
+}
+export function unlock(root) {
+  fileTool(root, {
+    action: 'Remove password',
+    options: () => el('p', { class: 'muted', text: 'You need to know the current password to open a locked file. This removes it so the PDF opens freely afterwards.' }),
+    async run([f]) {
+      const doc = await libLoad(f);
+      return { results: [await pdfResult(doc, baseName(f.name) + '-unlocked.pdf')], note: 'Password and restrictions removed.' };
+    },
+  });
+}
+
+/* ---------- Fill forms ---------- */
+export function forms(root) {
+  let controls, flatten;
+  fileTool(root, {
+    action: 'Save filled PDF',
+    options([f]) {
+      controls = []; flatten = check('Lock the answers (flatten the form so it can no longer be edited)', false);
+      const host = el('div', { class: 'form-fields' }, el('p', { class: 'muted', text: 'Reading form fields…' }));
+      libLoad(f).then((doc) => {
+        const L = PDFLib; host.replaceChildren();
+        for (const fd of doc.getForm().getFields()) {
+          const name = fd.getName(); let c, get;
+          try {
+            if (fd instanceof L.PDFTextField) { c = fd.isMultiline() ? el('textarea', { class: 'input', rows: 3 }) : el('input', { class: 'input', type: 'text' }); c.value = fd.getText() || ''; const mx = fd.getMaxLength(); if (mx) c.maxLength = mx; get = () => c.value; }
+            else if (fd instanceof L.PDFCheckBox) { c = el('input', { type: 'checkbox', checked: fd.isChecked() }); get = () => c.checked; }
+            else if (fd instanceof L.PDFDropdown || fd instanceof L.PDFRadioGroup) { c = select([['', 'None'], ...fd.getOptions().map((o) => [o, o])], [fd.getSelected()].flat()[0] || ''); get = () => c.value; }
+            else if (fd instanceof L.PDFOptionList) { c = select(fd.getOptions().map((o) => [o, o])); c.multiple = true; const sel = fd.getSelected(); [...c.options].forEach((o) => { o.selected = sel.includes(o.value); }); get = () => [...c.selectedOptions].map((o) => o.value); }
+            else continue;
+          } catch { continue; }
+          if (fd.isReadOnly()) c.disabled = true;
+          controls.push({ name, get, type: fd.constructor.name });
+          host.append(c.type === 'checkbox' ? el('label', { class: 'check' }, c, el('span', { text: name })) : field(name, c));
+        }
+        if (!controls.length) host.append(el('p', { class: 'notice', text: 'This PDF has no fillable form fields. Use Edit PDF to type directly onto the page instead.' }));
+        else host.append(flatten.node);
+      }).catch(toast);
+      return host;
+    },
+    async run([f]) {
+      if (!controls.length) throw new UserError('This PDF has no fillable form fields. Use Edit PDF to type onto the page.');
+      const doc = await libLoad(f); const form = doc.getForm(); const L = PDFLib; const hf = await doc.embedFont(StandardFonts.Helvetica);
+      for (const c of controls) { const v = c.get(); if (typeof v === 'string' && !canEncode(hf, v)) throw new UserError(`"${c.name}" has characters this form's font does not support. Use plain Latin characters, or type onto the page with Edit PDF.`); }
+      for (const c of controls) {
+        const fd = form.getField(c.name); const v = c.get();
+        if (fd.isReadOnly()) continue;
+        if (fd instanceof L.PDFTextField) fd.setText(v || undefined);
+        else if (fd instanceof L.PDFCheckBox) v ? fd.check() : fd.uncheck();
+        else if (fd instanceof L.PDFDropdown || fd instanceof L.PDFRadioGroup) v ? fd.select(v) : fd.clear();
+        else if (fd instanceof L.PDFOptionList) v.length ? fd.select(v) : fd.clear();
+      }
+      try { if (flatten.input.checked) form.flatten(); return [await pdfResult(doc, baseName(f.name) + '-filled.pdf')]; }
+      catch (e) { if (/encode|WinAnsi/i.test(e.message)) throw new UserError('One of your answers has characters this form\'s font does not support. Try plain Latin characters, or use Edit PDF.'); throw e; }
+    },
+  });
+}
+
+/* ---------- Images to PDF (also used for Scan) ---------- */
+export function imagesToPdf(root, { scan } = {}) {
+  let sizeSel, orient, margin;
+  const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+  fileTool(root, {
+    kind: 'image', multiple: true, accept: 'image/*', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : 'Select images',
+    dropExtra: (add) => { const cam = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => { const f = [...cam.files]; cam.value = ''; if (f.length) add(f); } }); return el('div', { class: 'dz-extra' }, cam, btn('Use camera', { class: scan ? 'primary' : 'ghost', icon: 'camera', onclick: () => cam.click() })); },
+    options() {
+      sizeSel = select([['fit', 'Same size as image'], ['a4', 'A4'], ['letter', 'US Letter']], scan ? 'a4' : 'fit');
+      orient = select([['auto', 'Automatic'], ['p', 'Portrait'], ['l', 'Landscape']], 'auto'); margin = select([['0', 'None'], ['18', 'Small'], ['40', 'Large']], scan ? '0' : '0');
+      return grid(field('Page size', sizeSel), field('Orientation', orient), field('Margin', margin));
+    },
+    async run(files, prog) {
+      const out = await PDFDocument.create();
+      for (const [i, f] of files.entries()) {
+        prog(i / files.length, f.name);
+        let bmp; try { bmp = await createImageBitmap(f.file); } catch { throw new UserError(`"${f.name}" is not an image this browser can open.`); }
+        let img;
+        if (f.file.type === 'image/png' && bmp.width * bmp.height < 16e6) img = await out.embedPng(new Uint8Array(await f.file.arrayBuffer()));
+        else {
+          const k = Math.min(1, 4200 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+          img = await out.embedJpg(await blobBytes(await canvasBlob(c, 'image/jpeg', 0.9)));
+        }
+        const m = +margin.value; let pw, ph;
+        if (sizeSel.value === 'fit') { const k = Math.min(1, 842 / Math.max(bmp.width, bmp.height)); pw = bmp.width * k + m * 2; ph = bmp.height * k + m * 2; }
+        else { [pw, ph] = SIZES[sizeSel.value]; const land = orient.value === 'l' || (orient.value === 'auto' && bmp.width > bmp.height); if (land) [pw, ph] = [ph, pw]; }
+        const k = Math.min((pw - m * 2) / bmp.width, (ph - m * 2) / bmp.height); const w = bmp.width * k, h = bmp.height * k;
+        out.addPage([pw, ph]).drawImage(img, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+        bmp.close?.();
+      }
+      return [await pdfResult(out, scan ? 'scan.pdf' : 'images.pdf')];
+    },
+  });
+}
+
+/* ---------- PDF to images ---------- */
+export function pdfToImages(root) {
+  let fmt, dpi, range;
+  fileTool(root, {
+    action: 'Convert to images',
+    options() {
+      fmt = select([['jpg', 'JPG'], ['png', 'PNG']], 'jpg'); dpi = select([['72', 'Screen (72 dpi)'], ['150', 'Good (150 dpi)'], ['300', 'Print (300 dpi)']], '150'); range = text('All pages');
+      return grid(field('Format', fmt), field('Quality', dpi), field('Pages', range, 'Leave empty for all pages.'));
+    },
+    async run([f], prog) {
+      const pages = pagesFromInput(range.value, f.pages); const results = []; const base = baseName(f.name);
+      for (const [k, pi] of pages.entries()) {
+        prog(k / pages.length, `Page ${pi + 1}`);
+        const r = await renderPage(f.pdf, pi + 1, { scale: +dpi.value / 72, maxPixels: 30e6 });
+        const blob = await canvasBlob(r.canvas, fmt.value === 'png' ? 'image/png' : 'image/jpeg', 0.92);
+        results.push({ name: `${base}-${pad(pi + 1, f.pages)}.${fmt.value}`, blob });
+        r.canvas.width = 0;
+      }
+      return { results, zipName: base + '-images.zip' };
+    },
+  });
+}
+
+/* ---------- PDF to text ---------- */
+async function pageText(pdf, n) {
+  const page = await pdf.getPage(n); const tc = await page.getTextContent(); let s = '';
+  for (const it of tc.items) { s += it.str; if (it.hasEOL) s += '\n'; }
+  return s;
+}
+export function pdfToText(root) {
+  fileTool(root, {
+    action: 'Extract text',
+    async run([f], prog) {
+      const parts = [];
+      for (let n = 1; n <= f.pages; n++) { prog(n / f.pages, `Page ${n}`); parts.push((await pageText(f.pdf, n)).trim()); }
+      const all = parts.join('\n\n').trim();
+      if (!all) throw new UserError('No text found. This looks like a scan, so run it through OCR first.');
+      return [{ name: baseName(f.name) + '.txt', blob: new Blob([all + '\n'], { type: 'text/plain' }) }];
+    },
+  });
+}
+
+/* ---------- OCR ---------- */
+export function ocr(root) {
+  let skip;
+  fileTool(root, {
+    action: 'Make searchable',
+    options() {
+      skip = check('Skip pages that already contain text', true);
+      return el('div', {}, skip.node, el('p', { class: 'muted', text: 'Recognises English text in scanned pages and adds an invisible text layer, so you can search, select and copy. The first run loads about 7 MB of recognition data. Allow a few seconds per page.' }));
+    },
+    async run([f], prog) {
+      prog(0, 'Loading text recognition…');
+      await loadScript(vendorUrl('tesseract/tesseract.min.js'));
+      const worker = await window.Tesseract.createWorker('eng', 1, {
+        workerPath: vendorUrl('tesseract/worker.min.js'), corePath: vendorUrl('tesseract/core'), langPath: vendorUrl('tesseract/lang'), workerBlobURL: false, gzip: true });
+      try {
+        const doc = await libLoad(f); const font = await doc.embedFont(StandardFonts.Helvetica); const texts = []; let found = 0;
+        for (let n = 1; n <= f.pages; n++) {
+          prog((n - 1) / f.pages, `Reading page ${n} of ${f.pages}`);
+          const existing = (await pageText(f.pdf, n)).trim();
+          if (skip.input.checked && existing.length > 20) { texts.push(existing); continue; }
+          const r = await renderPage(f.pdf, n, { scale: 200 / 72, maxPixels: 12e6 });
+          const { data } = await worker.recognize(await canvasBlob(r.canvas, 'image/png'), {}, { text: true, blocks: true });
+          texts.push((data.text || '').trim());
+          const pg = doc.getPage(n - 1); const v = pageView(pg);
+          pg.pushOperators(PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible));
+          for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const ln of p.lines || []) for (const w of ln.words || []) {
+            const t = [...w.text].filter((ch) => canEncode(font, ch)).join('');
+            if (!t.trim()) continue;
+            const bw = (w.bbox.x1 - w.bbox.x0) / r.scale, bh = (w.bbox.y1 - w.bbox.y0) / r.scale;
+            const size = Math.max(2, Math.min(bw / font.widthOfTextAtSize(t, 1), bh * 1.6));
+            const pt = viewToPdf(pg, w.bbox.x0 / r.scale, w.bbox.y1 / r.scale - bh * 0.15);
+            pg.drawText(t, { x: pt.x, y: pt.y, size, font, rotate: degrees(v.R) }); found++;
+          }
+          pg.pushOperators(PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Fill));
+          r.canvas.width = 0;
+        }
+        const base = baseName(f.name);
+        return { results: [await pdfResult(doc, base + '-searchable.pdf'), { name: base + '-text.txt', blob: new Blob([texts.join('\n\n') + '\n'], { type: 'text/plain' }) }],
+          zipName: base + '-ocr.zip', note: found ? `Recognised ${found} words.` : 'No new text was recognised on the scanned pages.' };
+      } finally { await worker.terminate(); }
+    },
+  });
+}

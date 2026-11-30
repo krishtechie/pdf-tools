@@ -88,9 +88,29 @@ function base_url(): string
     return (is_https() ? 'https' : 'http') . "://$h$port";
 }
 
+// True when $ip falls inside $cidr (IPv4 or IPv6).
+function ip_in(string $ip, string $cidr): bool
+{
+    [$net, $bits] = explode('/', $cidr) + [1 => '128'];
+    $a = @inet_pton($ip); $b = @inet_pton($net);
+    if ($a === false || $b === false || strlen($a) !== strlen($b)) return false;
+    $bits = (int) $bits; $full = intdiv($bits, 8); $rest = $bits % 8;
+    if ($full && substr($a, 0, $full) !== substr($b, 0, $full)) return false;
+    if (!$rest) return true;
+    $mask = chr((0xFF << (8 - $rest)) & 0xFF);
+    return ($a[$full] & $mask) === ($b[$full] & $mask);
+}
+
+// The visitor's address. Behind Cloudflare every request arrives from Cloudflare, which passes the real address in a header.
+// That header is only believed when the request truly came from one of the proxy ranges in the config, so nobody can fake it.
 function client_ip(): string
 {
-    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $remote = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $real = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP)) {
+        foreach ((array) cfg()['trusted_proxies'] as $range) if (ip_in($remote, $range)) return substr($real, 0, 45);
+    }
+    return $remote;
 }
 
 function start_session(): void

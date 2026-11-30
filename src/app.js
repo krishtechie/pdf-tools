@@ -1,5 +1,5 @@
 import { SITE, HOME_URL } from './config.js';
-import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed } from './core.js';
+import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed, themeButton, select } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
@@ -122,13 +122,13 @@ function home() {
   const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },
     el('div', {}, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'Friendly PDF tools that keep your files on your own device. Made in Canada.' })),
     el('div', {}, el('h4', { text: 'Popular tools' }), ['read', 'edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
-    el('div', { class: 'settings' }, el('h4', { text: 'Privacy settings' }),
+    el('div', { class: 'settings' }, el('h4', { text: 'Settings' }), (() => { const sel = select([['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']], window.PDFMoosieTheme.choice()); sel.onchange = () => window.PDFMoosieTheme.set(sel.value); window.addEventListener('pdfmoosie:theme', () => { sel.value = window.PDFMoosieTheme.choice(); }); return el('label', { class: 'appearance' }, el('span', { text: 'Appearance' }), sel); })(),
       toggle('recent', true, 'Keep my recent files in this browser', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
       toggle('clean', false, 'Remove author, software and date details from every file I save')),
     el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved. Files are processed on your own device unless you save one to your account.' }), el('span', { class: 'fine-links' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: '#/account', text: 'My account' })))));
   return el('div', { class: 'home' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Why Moosie', 'why'), navBtn('How it works', 'how'), navBtn('Questions', 'faq')),
-      accountLink('site-acct'), btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
+      themeButton(), accountLink('site-acct'), btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
     hero, recentHost, tools, why, how, faq, foot);
 }
 
@@ -179,7 +179,7 @@ function route() {
   try { tool.mount(host); } catch (e) { console.error(e); }
 }
 initAccount();
-document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink()));
+document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), themeButton()));
 document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
 window.addEventListener('hashchange', route);
 route();

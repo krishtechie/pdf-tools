@@ -274,6 +274,13 @@ export function loadScript(src) {
 }
 
 /* ---------- Settings and recent files (kept only in this browser) ---------- */
+// Button that switches between light and dark. The choice is remembered on this device.
+export function themeButton(cls = '') {
+  const T = window.PDFMoosieTheme; const b = el('button', { type: 'button', class: 'theme-btn ' + cls });
+  const draw = () => { const dark = T.isDark(); b.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title); b.replaceChildren(icon(dark ? 'sun' : 'moon', 18)); };
+  b.onclick = () => T.set(T.isDark() ? 'light' : 'dark'); window.addEventListener('pdfmoosie:theme', draw); draw(); return b;
+}
+
 export function getSetting(key, def) { try { const v = localStorage.getItem('pdftools.' + key); return v == null ? def : v === '1'; } catch { return def; } }
 export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); } catch { /* storage unavailable */ } changed(); }
 // Tells the account module that something worth syncing (settings, saved signatures) has changed on this device.

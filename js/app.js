@@ -3,8 +3,10 @@ import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, r
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
+import { reader } from './reader.js';
 
 const TOOLS = [
+  { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
   { id: 'merge', group: 'Organize', name: 'Merge PDF', icon: 'combine', blurb: 'Combine several PDFs into one, in the order you want.', mount: T.merge },
   { id: 'split', group: 'Organize', name: 'Split PDF', icon: 'scissors', blurb: 'Pull out page ranges or break a PDF into separate files.', mount: T.split },
   { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate, duplicate and delete pages. Add blank pages.', mount: organize },
@@ -28,7 +30,7 @@ const TOOLS = [
   { id: 'metadata', group: 'Security', name: 'Remove metadata', icon: 'file-x', blurb: 'Strip author, software, dates and other hidden details.', mount: T.metadata },
   { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: T.unlock },
 ];
-const GROUPS = ['Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
+const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
@@ -85,13 +87,14 @@ function moosieStage() {
 function home() {
   const { stage, look } = moosieStage();
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
+  const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
   const navBtn = (label, id) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); scrollTo(id); } });
   const logo = (src) => el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src, alt: SITE.name }));
   const hero = el('section', { class: 'hero', onpointermove: look }, el('div', { class: 'wrap' },
     el('div', { class: 'hero-copy' },
       el('h1', {}, 'Every PDF job, ', el('em', { text: 'handled by Moosie.' })),
       el('p', { class: 'lede', text: SITE.tagline }),
-      el('div', { class: 'hero-cta' }, pick, btn('Choose a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('See all ' + TOOLS.length + ' tools', { class: 'navy xl', onclick: () => scrollTo('tools') })),
+      el('div', { class: 'hero-cta' }, pick, readPick, btn('Edit a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'navy xl', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
       el('div', { class: 'hero-facts' }, ['No uploads', 'No sign-up', 'No file limits'].map((b) => el('span', {}, icon('check', 16), el('span', { text: b }))))),
     stage));
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
@@ -113,7 +116,7 @@ function home() {
   const toggle = (key, def, label, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check' }, c, el('span', { text: label })); };
   const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },
     el('div', {}, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'Friendly PDF tools that keep your files on your own device. Made in Canada.' })),
-    el('div', {}, el('h4', { text: 'Popular tools' }), ['edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
+    el('div', {}, el('h4', { text: 'Popular tools' }), ['read', 'edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
     el('div', { class: 'settings' }, el('h4', { text: 'Privacy settings' }),
       toggle('recent', true, 'Keep my recent files in this browser', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
       toggle('clean', false, 'Remove author, software and date details from every file I save')),
@@ -158,10 +161,11 @@ function route() {
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   main.replaceChildren();
   document.body.classList.toggle('landing', !tool);
+  document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   if (!tool) { document.title = SITE.name; main.append(home()); return; }
   document.title = `${tool.name} · ${SITE.name}`;
-  const host = el('div', { class: 'tool' + (['edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
+  const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), el('p', { class: 'muted', text: tool.blurb }))));
   main.append(host);
@@ -169,6 +173,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 route();
+{ const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

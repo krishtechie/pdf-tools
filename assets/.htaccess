@@ -1,0 +1,11 @@
+# App icons, launch screens, the logo and the app manifest must be readable without the site password:
+# phones and browsers fetch them without signing in when the site is added to a home screen.
+AuthType None
+Satisfy Any
+<IfModule mod_authz_core.c>
+  Require all granted
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Allow from all
+</IfModule>

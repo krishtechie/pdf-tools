@@ -1,0 +1,226 @@
+// Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
+// working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, UserError } from './core.js';
+
+const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
+const CSS_UNITS = 96 / 72;
+
+export function reader(root) {
+  const body = el('div', { class: 'tool-body' });
+  root.append(body);
+  const st = { f: null, pages: [], zoom: 'width', scale: 1, rot: 0, cur: 1, rendered: new Set(), find: { q: '', hits: [], at: -1, text: [] }, nav: 0, hold: 0, panel: window.innerWidth > 900 };
+  let ui = {}, stage, panel, io, thumbIo, lib;
+
+  body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF to read', onFiles: async ([file]) => {
+    body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
+    try { st.f = await readPdf(file); rememberPdf(file); lib = await pdfjs(); await build(); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
+  } }));
+
+  const posKey = () => 'pdftools.read.' + st.f.name + '.' + st.f.size;
+  const total = () => st.f.pages;
+
+  async function build() {
+    const pdf = st.f.pdf;
+    // toolbar
+    ui.page = el('input', { class: 'input rd-pageno', type: 'number', min: 1, max: total(), value: 1, title: 'Page number', 'aria-label': 'Page number', onchange: () => { goTo(+ui.page.value); ui.page.blur(); }, onblur: () => { ui.page.value = st.cur; } });
+    ui.zoom = select([['width', 'Fit width'], ['page', 'Fit page'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%'], ['2', '200%'], ['3', '300%']], 'width'); ui.zoom.title = 'Zoom'; ui.zoom.classList.add('rd-zoom');
+    ui.zoom.addEventListener('change', () => { st.zoom = ui.zoom.value; layout(true); });
+    ui.q = el('input', { class: 'input rd-q', type: 'search', placeholder: 'Find in document', 'aria-label': 'Find in document' });
+    ui.count = el('span', { class: 'rd-count' });
+    let typing; ui.q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => find(ui.q.value), 250); });
+    ui.q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } });
+    const bar = el('div', { class: 'toolbar rd-bar' },
+      btn('', { class: 'icon ghost', icon: 'panel-left', title: 'Pages and bookmarks', onclick: () => { st.panel = !st.panel; wrap.classList.toggle('with-panel', st.panel); layout(true); } }),
+      el('div', { class: 'rd-nav' }, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous page', onclick: () => goTo(st.cur - 1) }), ui.page, el('span', { class: 'rd-of', text: 'of ' + total() }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next page', onclick: () => goTo(st.cur + 1) })),
+      el('div', { class: 'rd-zoomgrp' }, btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => nudge(1 / 1.2) }), ui.zoom, btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => nudge(1.2) })),
+      el('div', { class: 'rd-find' }, icon('search', 16), ui.q, ui.count, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous match', onclick: () => step(-1) }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next match', onclick: () => step(1) })),
+      el('div', { class: 'spacer' }),
+      btn('', { class: 'icon ghost', icon: 'rotate-cw', title: 'Rotate view', onclick: () => { st.rot = (st.rot + 90) % 360; layout(true); } }),
+      btn('', { class: 'icon ghost', icon: 'moon', title: 'Night mode', onclick: () => stage.classList.toggle('night') }),
+      btn('', { class: 'icon ghost', icon: 'maximize', title: 'Focus mode', onclick: focus }),
+      btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: print }),
+      btn('', { class: 'icon ghost', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
+      btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
+      btn('Edit', { class: 'primary', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }));
+    // side panel: thumbnails and bookmarks
+    const thumbs = el('div', { class: 'rd-thumbs' }); const outlineBox = el('div', { class: 'rd-outline', hidden: true });
+    const tabs = el('div', { class: 'tabs rd-tabs' });
+    const showTab = (which) => { thumbs.hidden = which !== 'pages'; outlineBox.hidden = which !== 'marks'; [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.t === which)); };
+    panel = el('aside', { class: 'rd-panel', 'aria-label': 'Pages and bookmarks' }, tabs, thumbs, outlineBox);
+    stage = el('div', { class: 'rd-stage' });
+    const wrap = el('div', { class: 'rd' + (st.panel ? ' with-panel' : '') }, panel, stage);
+    body.replaceChildren(bar, wrap);
+
+    for (let n = 1; n <= total(); n++) {
+      const page = await pdf.getPage(n);
+      const p = { n, page, box: el('div', { class: 'rd-page', 'data-n': n, 'aria-label': 'Page ' + n }), thumb: el('button', { type: 'button', class: 'rd-thumb', title: 'Page ' + n, onclick: () => goTo(n) }, el('div', { class: 'rd-thumb-img' }), el('span', { text: n })) };
+      p.box._p = p; p.thumb._p = p; st.pages.push(p); stage.append(p.box); thumbs.append(p.thumb);
+    }
+    io = new IntersectionObserver((es) => { for (const e of es) { const p = e.target._p; p.near = e.isIntersecting; if (p.near) paint(p); } }, { rootMargin: '900px 0px' });
+    thumbIo = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { thumbIo.unobserve(e.target); paintThumb(e.target._p); } }, { root: panel, rootMargin: '300px' });
+
+    const b1 = btn('Pages', { class: 'tab', onclick: () => showTab('pages') }); b1.dataset.t = 'pages'; tabs.append(b1);
+    try { const outline = await pdf.getOutline(); if (outline && outline.length) { const b2 = btn('Bookmarks', { class: 'tab', onclick: () => showTab('marks') }); b2.dataset.t = 'marks'; tabs.append(b2); outlineBox.append(outlineList(outline)); } } catch { /* no bookmarks */ }
+    showTab('pages');
+
+    layout(false);
+    st.pages.forEach((p) => { io.observe(p.box); thumbIo.observe(p.thumb); }); // observe only once pages have their real size
+    window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onResize); document.addEventListener('keydown', onKey);
+    let saved = 0; try { saved = +localStorage.getItem(posKey()) || 0; } catch { /* storage unavailable */ }
+    if (saved > 1 && saved <= total()) { goTo(saved, true); toast(`Picked up where you left off, on page ${saved}.`, 'info'); }
+  }
+
+  const alive = () => stage && stage.isConnected;
+  function cleanup() { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); document.body.classList.remove('reading-focus'); io?.disconnect(); thumbIo?.disconnect(); }
+  function onKey(e) {
+    if (!alive()) return cleanup();
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); ui.q.focus(); ui.q.select(); }
+    else if (e.key === 'Escape' && document.body.classList.contains('reading-focus')) focus();
+    else if (!typing && (e.key === '+' || e.key === '=')) nudge(1.2);
+    else if (!typing && e.key === '-') nudge(1 / 1.2);
+    else if (!typing && (e.key === 'ArrowRight' || e.key === 'PageDown')) { e.preventDefault(); goTo(st.cur + 1); }
+    else if (!typing && (e.key === 'ArrowLeft' || e.key === 'PageUp')) { e.preventDefault(); goTo(st.cur - 1); }
+  }
+  let rz; function onResize() { if (!alive()) return cleanup(); clearTimeout(rz); rz = setTimeout(() => { if (st.zoom === 'width' || st.zoom === 'page') layout(true); }, 150); }
+  let ticking = false;
+  function onScroll() {
+    if (!alive()) return cleanup(); if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false; if (Date.now() < st.hold) return; // mid-glide: the target page is already the current one
+      const mid = window.innerHeight * 0.4; let cur = st.cur;
+      for (const p of st.pages) { const r = p.box.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) { cur = p.n; break; } }
+      if (cur !== st.cur) setCur(cur);
+    });
+  }
+  function setCur(n) {
+    st.cur = n; if (document.activeElement !== ui.page) ui.page.value = n; // never overwrite a page number while it is being typed
+    try { localStorage.setItem(posKey(), n); } catch { /* storage unavailable */ }
+    for (const p of st.pages) p.thumb.classList.toggle('on', p.n === n);
+    const t = st.pages[n - 1].thumb; if (st.panel && panel.offsetParent) { const pr = panel.getBoundingClientRect(), tr = t.getBoundingClientRect(); if (tr.top < pr.top + 40 || tr.bottom > pr.bottom) panel.scrollTop += tr.top - pr.top - pr.height / 2; }
+  }
+  function goTo(n, instant) {
+    st.nav++; n = Math.max(1, Math.min(total(), Math.round(n) || 1)); const p = st.pages[n - 1];
+    // Glide only to the neighbouring page. Longer jumps are instant, so pages in between are not drawn for nothing.
+    const smooth = !instant && Math.abs(n - st.cur) <= 1; st.hold = smooth ? Date.now() + 700 : 0;
+    const y = p.box.getBoundingClientRect().top + window.scrollY - barHeight() - 8; window.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' }); setCur(n);
+  }
+  const barHeight = () => { const b = body.querySelector('.rd-bar'); const r = b.getBoundingClientRect(); return r.bottom > 0 ? r.bottom : r.height; };
+  const vp = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + st.rot) % 360 });
+
+  function layout(keepPage) {
+    const tb = body.querySelector('.rd-bar'); body.style.setProperty('--rd-top', tb.offsetHeight + parseFloat(getComputedStyle(tb).top || 8) + 10 + 'px');
+    const here = st.cur; const first = vp(st.pages[0], 1); const avail = Math.max(200, stage.clientWidth - 20);
+    if (st.zoom === 'width') st.scale = avail / first.width;
+    else if (st.zoom === 'page') st.scale = Math.min(avail / first.width, (window.innerHeight - barHeight() - 30) / first.height);
+    else st.scale = +st.zoom * CSS_UNITS;
+    for (const p of st.pages) { const v = vp(p, st.scale); p.box.style.width = Math.floor(v.width) + 'px'; p.box.style.height = Math.floor(v.height) + 'px'; p.stale = true; }
+    for (const p of st.pages) if (p.near) paint(p);
+    if (keepPage) goTo(here, true);
+  }
+  function nudge(k) { const s = Math.max(0.25, Math.min(5, (st.scale / CSS_UNITS) * k)); st.zoom = String(s); if (![...ui.zoom.options].some((o) => o.value === st.zoom)) { let o = ui.zoom.querySelector('[data-custom]'); if (!o) { o = el('option', { 'data-custom': '1' }); ui.zoom.append(o); } o.value = st.zoom; o.textContent = Math.round(s * 100) + '%'; } ui.zoom.value = st.zoom; layout(true); }
+
+  async function paint(p) {
+    if (p.busy || (!p.stale && st.rendered.has(p))) return;
+    p.busy = true; p.stale = false; const scale = st.scale;
+    try {
+      const v = vp(p, scale); const dpr = Math.min(2.5, window.devicePixelRatio || 1); const k = Math.min(dpr, Math.sqrt(9e6 / (v.width * v.height)));
+      const canvas = el('canvas', { class: 'rd-canvas' }); canvas.width = Math.floor(v.width * k); canvas.height = Math.floor(v.height * k);
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await p.page.render({ canvasContext: ctx, viewport: vp(p, scale * k) }).promise;
+      const textBox = el('div', { class: 'textLayer' }); textBox.style.setProperty('--scale-factor', scale);
+      const tl = new lib.TextLayer({ textContentSource: p.page.streamTextContent({ includeMarkedContent: false }), container: textBox, viewport: v });
+      await tl.render(); p.divs = tl.textDivs; p.strs = tl.textContentItemsStr;
+      const links = el('div', { class: 'rd-links' });
+      for (const a of await p.page.getAnnotations()) {
+        if (a.subtype !== 'Link' || !a.rect || !(a.url || a.dest)) continue;
+        const [x1, y1, x2, y2] = v.convertToViewportRectangle(a.rect);
+        const link = el('a', { class: 'rd-link', title: a.url || 'Go to page', style: { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' } });
+        if (a.url && /^(https?:|mailto:)/i.test(a.url)) { link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; } else if (a.dest) { link.href = '#'; link.addEventListener('click', (e) => { e.preventDefault(); toDest(a.dest); }); } else continue;
+        links.append(link);
+      }
+      if (scale !== st.scale) { p.stale = true; } // zoom changed while drawing
+      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim();
+    } catch { p.stale = true; }
+    p.busy = false; if (p.stale && p.near) paint(p);
+  }
+  function trim() {
+    if (st.rendered.size <= KEEP) return;
+    const far = [...st.rendered].filter((p) => !p.near).sort((a, b) => Math.abs(b.n - st.cur) - Math.abs(a.n - st.cur));
+    for (const p of far.slice(0, st.rendered.size - KEEP)) { const c = p.box.querySelector('canvas'); if (c) c.width = 0; p.box.replaceChildren(); p.divs = null; st.rendered.delete(p); p.stale = true; }
+  }
+  async function paintThumb(p) {
+    try { const v = p.page.getViewport({ scale: 1 }); const s = 120 / v.width; const v2 = p.page.getViewport({ scale: s * 1.5 }); const c = el('canvas'); c.width = Math.floor(v2.width); c.height = Math.floor(v2.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await p.page.render({ canvasContext: g, viewport: v2 }).promise; p.thumb.firstChild.replaceChildren(c); } catch { /* thumbnail is optional */ }
+  }
+
+  /* ----- bookmarks and internal links ----- */
+  async function toDest(dest) {
+    try { const d = typeof dest === 'string' ? await st.f.pdf.getDestination(dest) : dest; if (!d) return; const ref = d[0]; const idx = typeof ref === 'object' ? await st.f.pdf.getPageIndex(ref) : ref; goTo(idx + 1); } catch { /* broken link in the document */ }
+  }
+  function outlineList(items) {
+    return el('ul', {}, items.map((it) => el('li', {}, el('button', { type: 'button', class: 'rd-mark', text: it.title, onclick: () => (it.dest ? toDest(it.dest) : it.url && /^https?:/i.test(it.url) ? window.open(it.url, '_blank', 'noopener') : null) }), it.items && it.items.length ? outlineList(it.items) : null)));
+  }
+
+  /* ----- search ----- */
+  async function pageText(i) {
+    if (!st.find.text[i]) {
+      const p = st.pages[i]; const items = (await p.page.getTextContent()).items.filter((x) => x.str !== undefined);
+      const strs = items.map((x) => x.str); const eol = items.map((x) => x.hasEOL);
+      // one string per page, remembering where each text piece starts so matches can be mapped back onto the page
+      let s = ''; const starts = []; strs.forEach((t, k) => { starts.push(s.length); s += t; if (eol[k] && !/\s$/.test(t)) s += ' '; });
+      st.find.text[i] = { s: s.toLowerCase(), starts, lens: strs.map((t) => t.length) };
+    }
+    return st.find.text[i];
+  }
+  async function find(q) {
+    q = q.trim().toLowerCase(); const f = st.find; f.q = q; f.hits = []; f.at = -1; const token = (f.token = {});
+    if (q.length < 2) { ui.count.textContent = ''; st.pages.forEach(markPage); return; }
+    ui.count.textContent = 'Searching…';
+    for (let i = 0; i < total(); i++) { const t = await pageText(i); if (f.token !== token) return; for (let at = t.s.indexOf(q); at >= 0; at = t.s.indexOf(q, at + q.length)) f.hits.push({ page: i, at }); }
+    if (!f.hits.length) { ui.count.textContent = 'No matches'; st.pages.forEach(markPage); return; }
+    const from = f.hits.findIndex((h) => h.page >= st.cur - 1); f.at = from < 0 ? 0 : from; show();
+  }
+  function step(d) { const f = st.find; if (!f.hits.length) { if (ui.q.value.trim().length >= 2 && f.q !== ui.q.value.trim().toLowerCase()) find(ui.q.value); return; } f.at = (f.at + d + f.hits.length) % f.hits.length; show(); }
+  function show() {
+    const f = st.find; const h = f.hits[f.at]; ui.count.textContent = `${f.at + 1} of ${f.hits.length}`; st.pages.forEach(markPage);
+    const p = st.pages[h.page]; const mine = ++st.nav; const reveal = (tries) => { if (st.nav !== mine) return; /* the reader has moved on since */ const m = p.box.querySelector('.rd-hit.cur'); if (m) { const r = m.getBoundingClientRect(); window.scrollTo({ top: r.top + window.scrollY - barHeight() - window.innerHeight * 0.25, behavior: 'smooth' }); } else if (tries > 0) setTimeout(() => reveal(tries - 1), 150); };
+    if (!p.divs) { goTo(h.page + 1, true); st.nav = mine; } reveal(20);
+  }
+  // Wrap the matched characters of a rendered page in highlight spans.
+  function markPage(p) {
+    if (!p.divs) return; const f = st.find; const t = st.find.text[p.n - 1];
+    p.divs.forEach((d, k) => { if (d.dataset.marked) { d.textContent = p.strs[k]; delete d.dataset.marked; } });
+    if (!f.q || !t || t.starts.length !== p.divs.length) return;
+    const cur = f.hits[f.at];
+    f.hits.forEach((h) => {
+      if (h.page !== p.n - 1) return; const a = h.at, b = h.at + f.q.length;
+      t.starts.forEach((s0, k) => { const s1 = s0 + t.lens[k]; if (s1 <= a || s0 >= b) return; (p.divs[k]._r ||= []).push([Math.max(a, s0) - s0, Math.min(b, s1) - s0, h === cur]); });
+    });
+    p.divs.forEach((d, k) => {
+      if (!d._r) return; const str = p.strs[k]; const parts = []; let at = 0;
+      for (const [a, b, c] of d._r.sort((x, y) => x[0] - y[0])) { if (a > at) parts.push(str.slice(at, a)); parts.push(el('span', { class: 'rd-hit' + (c ? ' cur' : ''), text: str.slice(a, b) })); at = b; }
+      if (at < str.length) parts.push(str.slice(at)); d.replaceChildren(...parts); d.dataset.marked = '1'; d._r = null;
+    });
+  }
+
+  /* ----- focus mode and print ----- */
+  function focus() {
+    const on = !document.body.classList.contains('reading-focus'); document.body.classList.toggle('reading-focus', on);
+    if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
+    setTimeout(() => layout(true), 200);
+  }
+  async function print() {
+    const max = 150; if (total() > max) toast(`Printing the first ${max} pages. For the whole file, download it and print from your PDF app.`, 'info');
+    const host = el('div', { id: 'print-host' }); const note = el('div', { class: 'toast info', text: 'Preparing pages to print…' }); document.body.append(note);
+    try {
+      for (const p of st.pages.slice(0, max)) {
+        note.textContent = `Preparing page ${p.n} of ${Math.min(max, total())} to print…`;
+        const v = p.page.getViewport({ scale: 150 / 72 }); const c = el('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await p.page.render({ canvasContext: g, viewport: v, intent: 'print' }).promise;
+        const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); c.width = 0; const img = el('img', { alt: 'Page ' + p.n }); img.src = URL.createObjectURL(blob); await img.decode().catch(() => {}); host.append(el('div', { class: 'print-page' }, img));
+      }
+      document.body.append(host); note.remove(); window.print();
+    } catch { toast(new UserError('The pages could not be prepared for printing.')); }
+    setTimeout(() => { note.remove(); [...host.querySelectorAll('img')].forEach((i) => URL.revokeObjectURL(i.src)); host.remove(); }, 1500);
+  }
+}

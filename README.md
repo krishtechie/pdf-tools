@@ -6,6 +6,7 @@ A free, private set of PDF tools that runs entirely in the browser. Files are pr
 
 | Group | Tools |
 | --- | --- |
+| Read | Reader with page thumbnails, bookmarks, search, selectable text, working links, zoom, rotation, night mode, focus mode, print, and it reopens at the page you left |
 | Organize | Merge, Split, Organize pages (reorder, rotate, duplicate, delete, blank pages), Rotate, Crop |
 | Edit | Edit (change existing text, 15 embedded document fonts, notes, highlights, shapes, arrows, images, drawing, cover-up), Sign (draw, type in five styles, upload, saved signatures), Fill and sign (live form fields on the page, check, cross, dot and date stamps), Watermark, Page numbers, Header and footer, Redact |
 | Optimize | Compress, OCR (English, French, Spanish), Flatten |
@@ -23,6 +24,10 @@ A finished file can be passed straight to another tool, recent files are kept in
 3. Make sure HTTPS is on. The camera button and some browser features need it.
 
 There is no build step, database or server code. The `.htaccess` file sets a strict Content Security Policy that only allows requests to the site itself.
+
+## Icons and launch screens
+
+Favicons, app icons, iOS launch screens, the link preview image and the app manifest live in `assets/`. The `assets/.htaccess` file keeps that folder readable without a password, because phones fetch icons without signing in when the site is added to a home screen.
 
 ## Customise
 

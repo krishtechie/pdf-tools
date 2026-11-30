@@ -42,3 +42,14 @@ export function termsPage(root) {
     sec('Changes', 'We may change the service or these terms. The date at the top shows when they were last updated. These terms are governed by the laws of Canada.'),
     sec('Contact', contact()));
 }
+
+export function aboutPage(root) {
+  page(root, 'About',
+    sec('What PDFMoosie is', `${SITE.name} is a set of PDF tools that run inside your web browser. You can edit text, sign, fill forms, merge, split, compress, convert and protect documents without installing anything.`,
+      'It started from a simple annoyance: most PDF sites ask you to upload your contract, your tax form or your ID to a server you know nothing about, and the desktop alternative costs a subscription. We wanted the convenience of the first without the trade-off.'),
+    sec('How it is different', list('Your files are opened and changed on your own device. Nothing is uploaded to use a tool.', 'Every tool is free, with no page limits and no account required.', 'Editing existing text keeps the document\'s own font, so a correction does not look pasted on.', 'It works offline after your first visit and can be installed like an app.', 'It is available in English and French.')),
+    sec('Who makes it', `${SITE.name} is designed and built in Canada by a small independent team with a background in product design. There are no investors asking us to sell your data, and no advertising.`),
+    sec('What it is built with', 'The app is written for the browser and uses well-known open-source libraries for reading and writing PDF files and for recognising text in scans. Those libraries are bundled with the site, so the tools do not call out to anyone else while you work.'),
+    sec('Accounts and your data', 'An account is optional. It lets you keep finished files for 30 days and carries your signatures and settings to your other devices. The details are in the privacy policy.'),
+    sec('Get in touch', contact(), el('p', {}, 'You can also find us on ', ...Object.entries(SITE.social).flatMap(([name, url], n, all) => [el('a', { class: 'inline', href: url, target: '_blank', rel: 'noopener noreferrer' }, document.createTextNode(name)), n < all.length - 1 ? ' and ' : '.']))));
+}

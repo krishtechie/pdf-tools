@@ -766,3 +766,56 @@ html[data-theme=dark] .v2-num{color:#ff8a8c}
 
 /* on phones the header shows Sign in only; Sign up lives in the menu */
 @media(max-width:900px){.sitebar .signup-btn{display:none}}
+
+
+/* ----- only the main actions are red; everything else is quiet ----- */
+.v2 .btn.v2-main2{background:var(--side-bg);color:#fff;border-color:var(--side-bg)}.v2 .btn.v2-main2:hover{background:#18233f}
+.sitebar .signup-btn{background:transparent;border-color:#cfd5e3;color:var(--navy);box-shadow:none}.sitebar .signup-btn:hover{background:#f1f3f8}
+.v2-free a.inline{font-weight:600}
+.v2-ink .btn.v2-ghost{color:#fff;border-color:#3a4664;background:transparent}
+.site-menu .btn.big{background:transparent;border-color:#cfd5e3;color:var(--navy)}
+/* trail: the label sits above its button */
+.trail-next{flex-direction:column;align-items:flex-start;gap:10px}.trail-next .btn{min-width:220px}
+/* ----- tools as cards with a filter ----- */
+.tool-filter{display:flex;flex-wrap:wrap;gap:8px;margin:34px 0 22px}
+.tf-chip{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid #d6dbe7;background:#fff;color:var(--navy);font:inherit;font-weight:600;font-size:14.5px;cursor:pointer}
+.tf-chip:hover{border-color:var(--navy)}.tf-chip.on{background:var(--side-bg);border-color:var(--side-bg);color:#fff}
+.tool-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.v2 .tool-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:0;padding:18px;border:1px solid #dfe3ee;border-radius:16px;background:#fff;box-shadow:none;text-align:left;transition:transform .18s,box-shadow .18s,border-color .18s}
+.v2 .tool-card[hidden]{display:none}
+.v2 .tool-card:hover{transform:translateY(-3px);border-color:#c4cbdd;box-shadow:0 14px 28px -14px rgba(12,26,60,.28);background:#fff}
+.tc-head{display:flex;align-items:center;gap:12px}.tc-head .card-name{font-size:17px;font-weight:600;color:var(--navy);letter-spacing:-.01em}
+.tc-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#fdeceb;color:#E52427}.v2 .tool-card .tc-ic svg{color:inherit}
+.v2 .tool-card .card-blurb{font-size:14.5px;line-height:1.5;color:var(--muted);font-weight:400}
+.tool-card[data-group=Read] .tc-ic{background:#e6eefc;color:#1f55c9}.tool-card[data-group=Organize] .tc-ic{background:#fdeceb;color:#E52427}.tool-card[data-group=Edit] .tc-ic{background:#efe9ff;color:#6b46e5}
+.tool-card[data-group=Optimize] .tc-ic{background:#e7f6ee;color:#12824a}.tool-card[data-group=Convert] .tc-ic{background:#fff1dc;color:#b96a12}.tool-card[data-group=Security] .tc-ic{background:#e2f5f7;color:#0c7f8c}
+.tool-card:hover .aic svg{animation:ic-nudge .6s ease-in-out}
+/* ----- steps and questions with more presence ----- */
+.v2-steps{gap:18px}
+.v2-steps li{position:relative;border:0;border-image:none;border-radius:18px;padding:26px 24px 24px;background:linear-gradient(160deg,#fff6ec,#fdeee0)}
+.v2-steps li:nth-child(2){background:linear-gradient(160deg,#f3eeff,#ebe3ff)}.v2-steps li:nth-child(3){background:linear-gradient(160deg,#e9f7ef,#dcf1e6)}
+.v2-stepic{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:#fff;color:#E52427;box-shadow:0 6px 16px -8px rgba(12,26,60,.3);margin-bottom:18px}
+.v2-steps li:nth-child(2) .v2-stepic{color:#6b46e5}.v2-steps li:nth-child(3) .v2-stepic{color:#12824a}
+.v2-steps .v2-num{position:absolute;right:22px;top:16px;font-size:54px;line-height:1;font-weight:800;letter-spacing:-.04em;color:rgba(16,43,96,.1)}
+.v2-steps h3{font-size:21px;margin:0 0 6px}.v2-steps p{color:#4a5672}
+.v2-faq{align-items:start}
+.v2 .faq{display:grid;gap:12px}
+.v2 .faq details{padding:0;border:1px solid #dfe3ee;border-radius:14px;background:#fff;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.v2 .faq details:hover{border-color:#c4cbdd}.v2 .faq details[open]{border-color:#f1b9b9;box-shadow:0 12px 26px -16px rgba(229,36,39,.45)}
+.v2 .faq summary{padding:18px 20px;font-size:18px;font-weight:600;align-items:center}
+.v2 .faq summary:after{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fdeceb;color:#E52427;font-size:20px;font-weight:500}
+.v2 .faq details[open] summary:after{background:#E52427;color:#fff}
+.v2 .faq details p{margin:0;padding:0 20px 20px;font-weight:400;color:#4a5672;line-height:1.6;max-width:none}
+.v2-foot .wrap{grid-template-columns:1.5fr 1fr 1fr 1fr .8fr}
+@media(max-width:1100px){.tool-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){
+  .tool-grid{grid-template-columns:1fr;gap:12px}.tool-filter{flex-wrap:nowrap;overflow-x:auto;margin:26px -18px 18px;padding:0 18px 4px;scrollbar-width:none}.tool-filter::-webkit-scrollbar{display:none}.tf-chip{flex:none}
+  .v2 .tool-card{flex-direction:column;padding:16px;margin:0}.tc-head .card-name{font-size:18px}
+  .trail-next{align-items:stretch;text-align:center}.trail-next .btn{width:100%;min-height:52px}
+  .v2-steps{gap:12px}.v2-foot .wrap{grid-template-columns:1fr 1fr}
+}
+html[data-theme=dark] .tf-chip{background:var(--card);border-color:var(--line);color:var(--ink)}html[data-theme=dark] .tf-chip.on{background:#e9edf6;border-color:#e9edf6;color:#0d1117}
+html[data-theme=dark] .v2 .tool-card{background:var(--card);border-color:var(--line)}html[data-theme=dark] .tc-ic{background:#1d2431!important}
+html[data-theme=dark] .v2-steps li,html[data-theme=dark] .v2-steps li:nth-child(2),html[data-theme=dark] .v2-steps li:nth-child(3){background:#161b24}html[data-theme=dark] .v2-stepic{background:#232b3a}html[data-theme=dark] .v2-steps .v2-num{color:rgba(255,255,255,.1)}html[data-theme=dark] .v2-steps p,html[data-theme=dark] .v2 .faq details p{color:var(--muted)}
+html[data-theme=dark] .v2 .faq summary:after{background:#2a1a1c}html[data-theme=dark] .v2 .faq details[open]{border-color:#7a2a2c}
+html[data-theme=dark] .sitebar .signup-btn,html[data-theme=dark] .site-menu .btn.big{border-color:#3a455c;color:var(--ink)}html[data-theme=dark] .v2 .btn.v2-main2{background:#e9edf6;color:#0d1117;border-color:#e9edf6}

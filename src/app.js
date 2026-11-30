@@ -5,7 +5,7 @@ import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
 import { initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
-import { privacyPage, termsPage } from './pages.js';
+import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
 const TOOLS = [
@@ -35,7 +35,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Manage accounts', adminPage, 'users'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
+  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Manage accounts', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
@@ -107,6 +107,7 @@ function home() {
   const { stage, look } = moosieStage();
   const aic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
+  const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
   const navBtn = (label, id) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); scrollTo(id); } });
   const logo = (src) => el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src, alt: SITE.name }));
   const tool = (id) => TOOLS.find((x) => x.id === id);
@@ -121,8 +122,8 @@ function home() {
   const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
     el('h1', { text: 'Every PDF task, in one private workspace' }),
     el('p', { class: 'v2-lede', text: 'Edit, sign, organise, convert and protect documents with 23 tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.' }),
-    el('div', { class: 'v2-cta' }, pick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('See all tools', { class: 'xl v2-ghost', onclick: () => scrollTo('tools') })),
-    el('p', { class: 'v2-free', text: 'Free to use. No account needed.' }),
+    el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
+    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: 'See all 23 tools', onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
     el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));
 
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
@@ -138,7 +139,7 @@ function home() {
       el('p', { class: 'v2-sub', text: n ? 'Every tool you use is marked on your trail. Collect them all to become a Full Moose.' : 'Use a tool and Moosie marks it on your trail. Collect badges as you go.' }),
       el('div', { class: 'trail-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(n), 'aria-label': 'Tools used' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / total) * 100) + '%' } })),
       el('ul', { class: 'badges' }, trail.BADGES.map((b) => el('li', { class: 'badge' + (have.has(b.id) ? ' got' : ''), title: b.hint }, el('span', { class: 'badge-ic' }, aic(have.has(b.id) ? b.icon : 'lock', 20)), el('strong', { text: b.name }), el('span', { text: b.hint })))),
-      nextTool ? el('p', { class: 'trail-next' }, el('span', { text: n ? 'Next stop:' : 'Good first stop:' }), ' ', el('a', { class: 'btn primary', href: '#/' + nextTool.id }, icon(nextTool.icon, 18), el('span', { text: nextTool.name }))) : el('p', { class: 'trail-next' }, el('strong', { text: 'You have used every tool. Moosie is impressed.' })));
+      nextTool ? el('p', { class: 'trail-next' }, el('span', { text: n ? 'Next stop:' : 'Good first stop:' }), ' ', el('a', { class: 'btn v2-ghost', href: '#/' + nextTool.id }, icon(nextTool.icon, 18), el('span', { text: nextTool.name }))) : el('p', { class: 'trail-next' }, el('strong', { text: 'You have used every tool. Moosie is impressed.' })));
     document.querySelectorAll('.v2-link[data-tool]').forEach((a) => a.classList.toggle('used', set.has(a.dataset.tool)));
   };
   const trailSec = el('section', { class: 'v2-sec v2-trail', id: 'trail', hidden: !getSetting('trail', true), onpointermove: look }, el('div', { class: 'wrap v2-split' }, el('div', { class: 'trail-moosie' }, stage), trailBox));
@@ -155,17 +156,23 @@ function home() {
       ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
     ].map(([ic, h, p]) => el('div', { class: 'v2-feat' }, el('div', { class: 'v2-ic' }, aic(ic, 24)), el('h3', { text: h }), el('p', { text: p }))))));
 
+  // Tools: one card per tool with what it does, and chips to narrow by kind.
+  const grid = el('div', { class: 'tool-grid' }, TOOLS.map((x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group },
+    el('span', { class: 'tc-head' }, el('span', { class: 'tc-ic' }, aic(x.icon, 22)), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12))),
+    el('span', { class: 'card-blurb', text: x.blurb }))));
+  const chips = el('div', { class: 'tool-filter', role: 'group', 'aria-label': 'Show tools for' }, ['All', ...GROUPS].map((g, n) => el('button', { type: 'button', class: 'tf-chip' + (n ? '' : ' on'), 'aria-pressed': String(!n), text: g, onclick: (e) => {
+    chips.querySelectorAll('.tf-chip').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+    grid.querySelectorAll('.tool-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
   const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
-    el('h2', { text: 'One workspace, 23 tools' }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }),
-    el('div', { class: 'v2-dir' }, GROUPS.map((g) => el('div', { class: 'v2-col' }, el('h3', { text: g }), TOOLS.filter((x) => x.group === g).map((x) => el('a', { class: 'card v2-link', href: '#/' + x.id, title: x.blurb, 'data-tool': x.id }, aic(x.icon, 20), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12)))))))));
+    el('h2', { text: 'One workspace, 23 tools' }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), chips, grid));
 
   const security = el('section', { class: 'v2-sec v2-ink', id: 'security' }, el('div', { class: 'wrap v2-split' },
     el('div', {}, el('h2', { text: 'Private by design' }), el('p', { class: 'v2-sub', text: 'Most PDF sites work by taking your file. PDFMoosie does the work where the file already is.' }),
-      el('div', { class: 'v2-cta' }, el('a', { class: 'btn primary', href: '#/privacy', text: 'Read the privacy policy' }), el('a', { class: 'btn v2-ghost', href: '#/signup', text: 'Create a free account' }))),
+      el('div', { class: 'v2-cta' }, el('a', { class: 'btn v2-ghost', href: '#/privacy', text: 'Read the privacy policy' }), el('a', { class: 'btn v2-ghost', href: '#/signup', text: 'Create a free account' }))),
     el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'One cookie, only when you sign in, and it is not used to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
 
   const how = el('section', { class: 'v2-sec', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { text: 'Three steps, start to finish' }),
-    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
+    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
 
   const faq = el('section', { class: 'v2-sec v2-soft', id: 'faq' }, el('div', { class: 'wrap v2-split v2-faq' }, el('div', {}, el('h2', { text: 'Questions people ask first' }), el('p', { class: 'v2-sub' }, 'Something else? Write to ', el('a', { class: 'inline', href: 'mailto:' + SITE.contact }, document.createTextNode(SITE.contact)), '.')),
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
@@ -179,8 +186,9 @@ function home() {
 
   const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
     [['Tools', 'tools'], ['Your trail', 'trail'], ['Features', 'why'], ['Security', 'security'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
+    el('a', { href: '#/about', text: 'About us' }),
     el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'menu-row' }, el('span', { text: 'Appearance' }), themeButton()),
-    el('a', { class: 'btn primary big', href: '#/signup', text: 'Create a free account' })));
+    el('a', { class: 'btn big', href: '#/signup', text: 'Create a free account' })));
   const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); } }, icon('menu', 24));
   const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
 
@@ -188,7 +196,8 @@ function home() {
     el('div', { class: 'v2-brandcol' }, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'PDF tools that keep your files on your own device. Made in Canada.' })),
     el('div', {}, el('h4', { text: 'Tools' }), ['edit', 'sign', 'forms', 'merge', 'compress', 'read'].map((id) => el('a', { href: '#/' + id, text: tool(id).name }))),
     el('div', {}, el('h4', { text: 'Account' }), el('a', { href: '#/login', text: 'Sign in' }), el('a', { href: '#/signup', text: 'Create an account' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/settings', text: 'Settings' })),
-    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: 'mailto:' + SITE.contact, text: 'Contact' })),
+    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: 'mailto:' + SITE.contact, text: 'Contact' })),
+    el('div', {}, el('h4', { text: 'Follow' }), Object.entries(SITE.social).map(([name, url]) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, document.createTextNode(name)))),
     el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 
   const page = el('div', { class: 'home v2' },
@@ -265,7 +274,7 @@ window.addEventListener('pdfmoosie:used', () => {
 initAccount();
 document.querySelector('.side-foot').replaceChildren(t('Private by design.'), el('br'), t('Files stay on your device unless you save them.'));
 document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), langButton(), themeButton()));
-document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
+document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
 window.addEventListener('hashchange', route);
 route();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }

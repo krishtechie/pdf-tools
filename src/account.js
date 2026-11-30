@@ -192,7 +192,7 @@ export async function adminPage(root) {
 export function authButtons(cls = '') {
   const box = el('span', { class: 'auth-btns ' + cls });
   const draw = () => box.replaceChildren(...(auth.user ? [el('a', { class: 'btn ghost acct-btn', href: '#/account' }, icon('user', 18), el('span', { text: 'My account' }))]
-    : [el('a', { class: 'btn ghost signin-btn', href: '#/login' }, el('span', { text: 'Sign in' })), el('a', { class: 'btn primary signup-btn', href: '#/signup' }, el('span', { text: 'Sign up' }))]));
+    : [el('a', { class: 'btn ghost signin-btn', href: '#/login' }, el('span', { text: 'Sign in' })), el('a', { class: 'btn signup-btn', href: '#/signup' }, el('span', { text: 'Sign up' }))]));
   draw(); window.addEventListener('pdfmoosie:auth', () => { if (box.isConnected) draw(); }); if (auth.ready) auth.ready.then(draw);
   return box;
 }

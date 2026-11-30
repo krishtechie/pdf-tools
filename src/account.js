@@ -5,7 +5,10 @@ import { SITE } from './config.js';
 import { privacyPage, termsPage } from './pages.js';
 
 export const auth = { user: null, usage: null, ready: null, google: false };
-const announce = () => window.dispatchEvent(new CustomEvent('pdfmoosie:auth'));
+const HINT = 'pdftools.signed';
+const announce = () => { try { if (auth.user) localStorage.setItem(HINT, '1'); else localStorage.removeItem(HINT); } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:auth')); };
+// Until the server answers, go by how the last visit ended, so signed-in people do not see the public page flash by.
+export function signedIn() { if (auth.user) return true; if (auth.settled) return false; try { return localStorage.getItem(HINT) === '1'; } catch { return false; } }
 
 async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
   let res;
@@ -19,7 +22,7 @@ async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
 }
 
 export function initAccount() {
-  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
+  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
   window.addEventListener('pdfmoosie:data', () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); });
   setSaver(async (r, tool) => {
     await auth.ready;
@@ -137,6 +140,17 @@ export function verifyPage(root, params) {
   api('verify', { method: 'POST', body: { token: params.get('token') || '' } }).then(() => done('Email confirmed', 'Your account is ready.', 'Sign in')).catch((e) => done('That link did not work', e.message, 'Go to sign in'));
 }
 
+// The newest saved documents as ready-made rows, for the dashboard.
+export async function savedRows(limit) {
+  const j = await api('docs'); const get = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
+  return j.docs.slice(0, limit).map((d) => { const isPdf = d.mime === 'application/pdf';
+    return el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('cloud-upload', 20)),
+      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}.` })),
+      el('div', { class: 'recent-actions' },
+        btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await get(d), d.name); } catch (e) { toast(e); } } }),
+        isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await get(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
+        isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await get(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null)); });
+}
 export async function accountPage(root) {
   const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading your account…' }))); root.append(body);
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }

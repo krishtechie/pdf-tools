@@ -819,3 +819,18 @@ html[data-theme=dark] .v2 .tool-card{background:var(--card);border-color:var(--l
 html[data-theme=dark] .v2-steps li,html[data-theme=dark] .v2-steps li:nth-child(2),html[data-theme=dark] .v2-steps li:nth-child(3){background:#161b24}html[data-theme=dark] .v2-stepic{background:#232b3a}html[data-theme=dark] .v2-steps .v2-num{color:rgba(255,255,255,.1)}html[data-theme=dark] .v2-steps p,html[data-theme=dark] .v2 .faq details p{color:var(--muted)}
 html[data-theme=dark] .v2 .faq summary:after{background:#2a1a1c}html[data-theme=dark] .v2 .faq details[open]{border-color:#7a2a2c}
 html[data-theme=dark] .sitebar .signup-btn,html[data-theme=dark] .site-menu .btn.big{border-color:#3a455c;color:var(--ink)}html[data-theme=dark] .v2 .btn.v2-main2{background:#e9edf6;color:#0d1117;border-color:#e9edf6}
+
+
+/* ----- signed-in home ----- */
+.dash{max-width:1180px}
+.dash-head{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:6px 0 30px}
+.dash-head h1{font-size:32px;letter-spacing:-.02em;margin:0 0 4px;color:var(--navy)}.dash-head p{margin:0}
+.dash-cta{display:flex;gap:12px;flex-wrap:wrap}.btn.dash-main2{background:var(--side-bg);color:#fff;border-color:var(--side-bg)}.btn.dash-main2:hover{background:#18233f}
+.dash-sec{margin-top:36px}.dash-recent:not(:empty){margin-top:8px}.dash .group-title{margin:0 0 12px}.dash .group-head .group-title{margin:0}
+.dash-trail{display:flex;align-items:center;gap:20px;padding:18px 22px;border:1px solid #dfe3ee;border-radius:18px;background:linear-gradient(120deg,#fff6ec,#f3eeff)}
+.dash-trail[hidden]{display:none}.dash-moosie{width:64px;height:64px;object-fit:contain;flex:none}.dash-trail-main{flex:1;min-width:0}.dash-trail .trail-level{margin:0 0 10px}.dash-trail .muted{margin:8px 0 0;font-size:14px}
+.dash .tool-filter{margin:6px 0 18px}
+@media(max-width:900px){.dash-head{margin-bottom:22px}.dash-head h1{font-size:26px}.dash-cta{width:100%}.dash-cta .btn{flex:1;min-width:0;padding-inline:10px}
+  .dash-trail{flex-wrap:wrap;gap:14px;padding:16px}.dash-moosie{width:48px;height:48px}.dash-trail>.btn{width:100%}.dash .tool-filter{margin:6px -18px 14px}}
+html[data-theme=dark] .dash-trail{background:#161b24;border-color:var(--line)}html[data-theme=dark] .btn.dash-main2{background:#e9edf6;color:#0d1117;border-color:#e9edf6}
+.dash .dash-sec.v2{background:none;min-height:0;padding:0}.dash .dash-sec.v2 h2.group-title{font-size:19px;font-weight:600;letter-spacing:0;line-height:1.3;margin:0 0 12px}

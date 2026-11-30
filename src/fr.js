@@ -238,11 +238,13 @@ const exact = {
   "What it is built with": "Avec quoi il est construit", "The app is written for the browser and uses well-known open-source libraries for reading and writing PDF files and for recognising text in scans. Those libraries are bundled with the site, so the tools do not call out to anyone else while you work.": "L'application est écrite pour le navigateur et utilise des bibliothèques à code source ouvert reconnues pour lire et écrire les fichiers PDF et reconnaître le texte des numérisations. Ces bibliothèques sont intégrées au site : les outils ne contactent personne d'autre pendant que vous travaillez.",
   "Accounts and your data": "Les comptes et vos données", "An account is optional. It lets you keep finished files for 30 days and carries your signatures and settings to your other devices. The details are in the privacy policy.": "Un compte est facultatif. Il permet de garder vos fichiers terminés 30 jours et transporte vos signatures et paramètres vers vos autres appareils. Les détails se trouvent dans la politique de confidentialité.",
   "Get in touch": "Nous joindre", "You can also find us on": "Vous pouvez aussi nous trouver sur", "and": "et",
+  "Welcome back": "Bon retour", "Home": "Accueil", "Manage": "Gérer", "All tools": "Tous les outils", "Loading your saved documents...": "Chargement de vos documents enregistrés...",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+    [/^(\d+) of (\d+) badges earned$/, (a, b) => `${a} badges obtenus sur ${b}`], [/^([^,]+), saved ([^.]+)\.$/, (a, b) => `${a}, enregistré le ${b}.`],
   [/^Page (\d+)$/, (a) => `Page ${a}`],
   [/^Page (\d+) of (\d+)$/, (a, b) => `Page ${a} sur ${b}`],
   [/^of (\d+)$/, (a) => `sur ${a}`],

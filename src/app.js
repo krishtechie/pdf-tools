@@ -4,7 +4,7 @@ import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedRows, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -103,9 +103,51 @@ function settingsPage(root) {
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' }))));
 }
 
+// One card per tool with what it does, and chips to narrow by kind. Used on the home page and the dashboard.
+function toolGrid(aic) {
+  const grid = el('div', { class: 'tool-grid' }, TOOLS.map((x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group },
+    el('span', { class: 'tc-head' }, el('span', { class: 'tc-ic' }, aic(x.icon, 22)), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12))),
+    el('span', { class: 'card-blurb', text: x.blurb }))));
+  const chips = el('div', { class: 'tool-filter', role: 'group', 'aria-label': 'Show tools for' }, ['All', ...GROUPS].map((g, n) => el('button', { type: 'button', class: 'tf-chip' + (n ? '' : ' on'), 'aria-pressed': String(!n), text: g, onclick: (e) => {
+    chips.querySelectorAll('.tf-chip').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+    grid.querySelectorAll('.tool-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
+  return [chips, grid];
+}
+
+const ic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
+// Signed-in home: quick actions, recent and saved files, the trail, then every tool.
+function dashboard() {
+  const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
+  const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
+  const recentHost = el('div', { class: 'dash-recent', 'data-flat': '1' }); renderRecent(recentHost);
+  const savedBox = el('div', { class: 'recent' }, el('p', { class: 'muted', text: 'Loading your saved documents...' }));
+  const saved = el('section', { class: 'dash-sec' }, el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Saved documents' }), el('a', { class: 'linkbtn', href: '#/account', text: 'Manage' })), savedBox);
+  savedRows(5).then((rows) => savedBox.replaceChildren(...(rows.length ? rows : [el('p', { class: 'muted', text: 'Nothing saved yet. After using any tool, press the cloud button next to Download to keep a copy here.' })]))).catch(() => saved.remove());
+  const trailBox = el('section', { class: 'dash-sec dash-trail', hidden: !getSetting('trail', true) });
+  const [chips, grid] = toolGrid(ic);
+  const drawTrail = () => {
+    const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, total = TOOLS.length, lv = trail.level(n), got = trail.earned(set, total).length;
+    const nextTool = TOOLS.find((x) => !set.has(x.id) && ['edit', 'sign', 'merge', 'compress', 'organize', 'read', 'protect'].includes(x.id)) || TOOLS.find((x) => !set.has(x.id));
+    trailBox.replaceChildren(el('img', { class: 'dash-moosie', src: 'assets/brand/moosie.webp', alt: '' }),
+      el('div', { class: 'dash-trail-main' }, el('p', { class: 'trail-level' }, el('span', { class: 'trail-rank', text: lv.name }), el('span', { class: 'trail-count' }, document.createTextNode(`${n} / ${total}`))),
+        el('div', { class: 'trail-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(n), 'aria-label': 'Tools used' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / total) * 100) + '%' } })),
+        el('p', { class: 'muted', text: `${got} of ${trail.BADGES.length} badges earned` })),
+      nextTool ? el('a', { class: 'btn ghost', href: '#/' + nextTool.id }, icon(nextTool.icon, 18), el('span', { text: 'Next stop:' }), ' ', el('span', { text: nextTool.name })) : null);
+    grid.querySelectorAll('.v2-link[data-tool]').forEach((a) => a.classList.toggle('used', set.has(a.dataset.tool)));
+  };
+  window.addEventListener('pdfmoosie:trail', () => { if (trailBox.isConnected) drawTrail(); });
+  const page = el('div', { class: 'tool wide dash' },
+    el('div', { class: 'dash-head' }, el('div', {}, el('h1', { text: 'Welcome back' }), el('p', { class: 'muted' }, document.createTextNode(auth.user ? auth.user.email : ''))),
+      el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
+    recentHost, saved, trailBox,
+    el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
+  drawTrail(); queueMicrotask(() => watchIcons(page));
+  return page;
+}
+
 function home() {
   const { stage, look } = moosieStage();
-  const aic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
+  const aic = ic;
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
   const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
   const navBtn = (label, id) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); scrollTo(id); } });
@@ -156,13 +198,7 @@ function home() {
       ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
     ].map(([ic, h, p]) => el('div', { class: 'v2-feat' }, el('div', { class: 'v2-ic' }, aic(ic, 24)), el('h3', { text: h }), el('p', { text: p }))))));
 
-  // Tools: one card per tool with what it does, and chips to narrow by kind.
-  const grid = el('div', { class: 'tool-grid' }, TOOLS.map((x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group },
-    el('span', { class: 'tc-head' }, el('span', { class: 'tc-ic' }, aic(x.icon, 22)), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12))),
-    el('span', { class: 'card-blurb', text: x.blurb }))));
-  const chips = el('div', { class: 'tool-filter', role: 'group', 'aria-label': 'Show tools for' }, ['All', ...GROUPS].map((g, n) => el('button', { type: 'button', class: 'tf-chip' + (n ? '' : ' on'), 'aria-pressed': String(!n), text: g, onclick: (e) => {
-    chips.querySelectorAll('.tf-chip').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
-    grid.querySelectorAll('.tool-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
+  const [chips, grid] = toolGrid(aic);
   const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
     el('h2', { text: 'One workspace, 23 tools' }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), chips, grid));
 
@@ -220,7 +256,7 @@ const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) 
 async function renderRecent(host) {
   const items = getSetting('recent', true) ? await recentList() : [];
   if (!items.length) { host.replaceChildren(); host.style.padding = ''; return; }
-  host.style.padding = '34px 28px 0';
+  host.style.padding = host.dataset.flat ? '0' : '34px 28px 0';
   host.replaceChildren(
     el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Recent files' }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear all', onclick: async () => { await recentClear(); renderRecent(host); } })),
@@ -236,6 +272,9 @@ async function renderRecent(host) {
     items.length > 4 && !host.dataset.all ? el('button', { type: 'button', class: 'linkbtn more', text: `Show all ${items.length} recent files`, onclick: () => { host.dataset.all = '1'; renderRecent(host); } }) : null);
 }
 
+let homeKind = '';
+// Signing in or out while on the home page swaps the landing page and the dashboard.
+window.addEventListener('pdfmoosie:auth', () => { if (homeKind && homeKind !== (signedIn() ? 'dash' : 'land')) route(); });
 function route() {
   closeMenu();
   if (!licensed()) {
@@ -250,9 +289,11 @@ function route() {
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   main.replaceChildren();
   const bare = !!tool && ['login', 'signup', 'forgot', 'reset', 'verify'].includes(tool.id);
-  document.body.classList.toggle('landing', !tool); document.body.classList.toggle('bare', bare);
+  const dash = !tool && signedIn(); homeKind = tool ? '' : dash ? 'dash' : 'land';
+  document.body.classList.toggle('landing', !tool && !dash); document.body.classList.toggle('bare', bare);
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
+  if (dash) { document.title = `${t('Home')} · ${SITE.name}`; main.append(dashboard()); return; }
   if (!tool) { document.title = t('PDFMoosie: free PDF editor, sign, merge and compress in your browser'); main.append(home()); return; }
   document.title = `${t(tool.name)} · ${SITE.name}`;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },

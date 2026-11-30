@@ -17,7 +17,7 @@ https://github.com/krishtechie/pdf-tools/issues or contact the repository owner
 through GitHub.
 
 Third-party software
-The files in the "vendor" directory, and the icons in "js/icons.js", belong to
+The files in the "vendor" directory, and the icons in "src/icons.js", belong to
 their respective authors and remain under their own licences (MIT, Apache-2.0,
 ISC and SIL OFL 1.1), as listed in README.md. This notice does not change those
 licences and applies only to the rest of the repository.

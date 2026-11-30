@@ -31,11 +31,11 @@ Favicons, app icons, iOS launch screens, the link preview image and the app mani
 
 ## Customise
 
-- Site name and tagline: `js/config.js` (also the `<title>` in `index.html`).
-- Licensed domains: `LICENSED_HOSTS` in `js/config.js`. The app only runs on the domains listed there.
+- Site name and tagline: `src/config.js` (also the `<title>` in `index.html`).
+- Licensed domains: `LICENSED_HOSTS` in `src/config.js`. The app only runs on the domains listed there.
 - Logo: replace `assets/logo.svg`.
-- Colours: the variables at the top of `css/app.css`.
-- More OCR languages: add `<lang>.traineddata.gz` files to `vendor/tesseract/lang/` and change `'eng'` in `js/tools.js`.
+- Colours: the variables at the top of `style/app.css`.
+- More OCR languages: add `<lang>.traineddata.gz` files to `vendor/tesseract/lang/` and change `'eng'` in `src/tools.js`.
 
 ## Limits worth knowing
 

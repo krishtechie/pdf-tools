@@ -395,4 +395,7 @@ body.reading-focus .rd-bar{top:6px}
 #splash{position:fixed;inset:0;z-index:200;background:var(--cream);display:grid;place-items:center;transition:opacity .25s}
 #splash img{width:min(60vw,270px);height:auto}
 #splash.gone{opacity:0;pointer-events:none}
+/* never leave the splash covering the page, even if the app fails to start */
+#splash{animation:splash-out .3s 5s forwards}
+@keyframes splash-out{to{opacity:0;visibility:hidden}}
 @media(max-width:860px){.rd-zoomgrp .btn,.rd-bar [title="Focus mode"],.rd-bar [title="Rotate view"]{display:none}.rd-find{flex:1}.rd-q{flex:1;width:auto}}

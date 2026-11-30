@@ -9,7 +9,9 @@ const DOC_FONTS = [['Arimo', 'Arial (Arimo)', 'arimo'], ['Tinos', 'Times New Rom
   ['Caladea', 'Cambria (Caladea)', 'caladea'], ['Gelasio', 'Georgia (Gelasio)', 'gelasio'], ['EB Garamond', 'Garamond (EB Garamond)', 'eb-garamond'], ['Roboto', 'Roboto', 'roboto'], ['Open Sans', 'Open Sans', 'open-sans'],
   ['Lato', 'Lato', 'lato'], ['Montserrat', 'Montserrat', 'montserrat'], ['Source Sans 3', 'Source Sans', 'source-sans-3'], ['Noto Sans', 'Noto Sans', 'noto-sans'], ['Noto Serif', 'Noto Serif', 'noto-serif'], ['Merriweather', 'Merriweather', 'merriweather']];
 const FONTS = Object.fromEntries(DOC_FONTS.map(([key, label, file]) => [key, { label, file, css: `"Doc ${key}", sans-serif` }]));
-const fontSpec = (it, px) => `${it.italic ? 'italic ' : ''}${it.bold ? 700 : 400} ${px}px "Doc ${it.font}"`;
+const fontSpec = (it, px) => (it.orig ? `${px}px "${it.orig.family}"` : `${it.italic ? 'italic ' : ''}${it.bold ? 700 : 400} ${px}px "Doc ${it.font}"`);
+// An edited line keeps the document's own font, and falls back to the closest bundled one for characters that font lacks.
+const cssFamily = (it) => (it.orig ? `"${it.orig.family}", ` : '') + FONTS[it.font].css;
 const fontUrl = (it) => vendorUrl(`fonts/doc/${FONTS[it.font].file}-${it.bold ? 700 : 400}${it.italic ? 'i' : ''}.ttf`);
 // Where the first baseline sits inside a line box, as a fraction of the font size, measured from the real font.
 const bases = new Map();
@@ -75,7 +77,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     stage = el('div', { class: 'ed-stage' });
     const hint = el('p', { class: 'muted', text: redact
       ? 'Drag over anything you want removed. Redacted pages are rebuilt as images, so the hidden content cannot be recovered or copied.'
-      : 'Edit text: tap any line on the page to change it. It is retyped in the closest standard font. Use the other tools to add text, notes, highlights, shapes, images or a signature, and drag items to move them.' });
+      : 'Edit text: tap any line on the page to change it. It keeps the document\'s own font. Use the other tools to add text, notes, highlights, shapes, images or a signature, and drag items to move them.' });
     body.replaceChildren(bar, hint, stage);
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
@@ -125,7 +127,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     if (it.type === 'path' || it.type === 'arrow') return;
     const s = st.scale, n = it.node;
     n.style.left = it.x * s + 'px'; n.style.top = it.y * s + 'px';
-    if (it.type === 'text') { const t = it.txt; t.style.fontSize = it.size * s + 'px'; t.style.fontFamily = FONTS[it.font].css; t.style.fontWeight = it.bold ? '700' : '400'; t.style.fontStyle = it.italic ? 'italic' : 'normal'; t.style.color = it.color; t.style.padding = PADV * s + 'px'; t.style.lineHeight = LH; n.style.background = it.bg || ''; }
+    if (it.type === 'text') { const t = it.txt; t.style.fontSize = it.size * s + 'px'; t.style.fontFamily = cssFamily(it); t.style.fontSynthesis = it.orig ? 'none' : ''; t.style.fontWeight = it.bold ? '700' : '400'; t.style.fontStyle = it.italic ? 'italic' : 'normal'; t.style.color = it.color; t.style.padding = PADV * s + 'px'; t.style.lineHeight = LH; n.style.background = it.bg || ''; }
     else { n.style.width = it.w * s + 'px'; n.style.height = it.h * s + 'px'; if (it.type === 'rect' || it.type === 'ellipse') { n.style.borderWidth = Math.max(1, it.stroke * s) + 'px'; n.style.borderColor = it.color; } }
   }
   function addItem(it) {
@@ -160,7 +162,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   function applyProps() {
     st.font = ui.font.value; st.size = Math.min(144, Math.max(6, +ui.size.value || 14)); st.color = ui.color.value; ui.bold.classList.toggle('on', st.bold); ui.italic.classList.toggle('on', st.italic);
-    const it = st.sel; if (it && it.type === 'text') { Object.assign(it, { font: st.font, size: st.size, color: st.color, bold: st.bold, italic: st.italic }); place(it); }
+    const it = st.sel; if (it && it.type === 'text') { if (it.orig && (ui.font.value !== it.font || st.bold !== it.bold || st.italic !== !!it.italic)) it.orig = null; // choosing a font or style replaces the original one
+      Object.assign(it, { font: st.font, size: st.size, color: st.color, bold: st.bold, italic: st.italic }); place(it); }
   }
   function startEdit(it) {
     it.editing = true; it.node.classList.add('editing');
@@ -334,11 +337,14 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       }
       const host = el('div', { class: 'ed-hits' });
       for (const ln of lines) {
-        let name = ''; try { name = page.commonObjs.get(ln.font)?.name || ''; } catch { /* font not resolved */ }
+        let name = '', fo = null; try { fo = page.commonObjs.get(ln.font); name = fo?.name || ''; } catch { /* font not resolved */ }
+        // The document's own font: pdf.js has already loaded it for display, and its data can be embedded again on save.
+        if (fo && fo.loadedName && fo.data && fo.data.length > 200 && !fo.isType3Font) ln.orig = { family: fo.loadedName, data: fo.data, name };
         const fam = (tc.styles[ln.font]?.fontFamily || '') + ' ' + name;
         ln.family = matchFont(name || fam); ln.italic = /italic|oblique/i.test(name);
         ln.bold = /bold|black|heavy|semibold|demi/i.test(name);
         const box = el('div', { class: 'hit', title: 'Edit this text', style: { left: ((ln.x - 1) / p.vw) * 100 + '%', top: ((ln.y - 0.9 * ln.fh) / p.vh) * 100 + '%', width: ((ln.w + 2) / p.vw) * 100 + '%', height: ((1.18 * ln.fh) / p.vh) * 100 + '%' } });
+        box.dataset.font = name; box.dataset.orig = ln.orig ? '1' : '0';
         box.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (st.sel) pick(null); editLine(p, ln, box); });
         host.append(box);
       }
@@ -364,7 +370,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function editLine(p, ln, box) {
     const page = st.pages.indexOf(p); const top = ln.y - 0.9 * ln.fh, h = 1.18 * ln.fh; const c = sampleColours(p, ln.x - 1, top, ln.w + 2, h);
     const cover = addItem({ type: 'cover', page, x: ln.x - 1, y: top, w: ln.w + 2, h, color: c.bg, hit: box });
-    const size = Math.round(ln.fh * 100) / 100; const style = { font: ln.family, bold: ln.bold, italic: ln.italic };
+    const size = Math.round(ln.fh * 100) / 100; const style = { font: ln.family, bold: ln.bold, italic: ln.italic, orig: ln.orig || null };
     const base = await fontBase(style);
     const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - base * size, text: ln.str, ...style, size, color: c.fg, cover });
     box.hidden = true; pick(it); startEdit(it);
@@ -412,6 +418,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       if (!fonts[url]) { await loadScript(vendorUrl('fontkit.min.js')); doc.registerFontkit(window.fontkit); fonts[url] = await doc.embedFont(await fetch(url).then((r) => r.arrayBuffer()), { subset: false }); }
       return fonts[url];
     };
+    const origs = new Map();
+    const origFont = async (o) => {
+      if (!origs.has(o.family)) { let ef = null; try { await loadScript(vendorUrl('fontkit.min.js')); doc.registerFontkit(window.fontkit); ef = await doc.embedFont(o.data.slice(), { subset: false }); ef.widthOfTextAtSize('a', 10); } catch { ef = null; } origs.set(o.family, ef); }
+      return origs.get(o.family);
+    };
     await applyForm(doc);
     for (const [i, it] of st.items.entries()) {
       prog(i / st.items.length);
@@ -434,12 +445,18 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       else if (it.type === 'text') {
         if (it.bg) { const a = viewToPdf(pg, it.x, it.y + it.bh); pg.drawRectangle({ x: a.x, y: a.y, width: it.bw, height: it.bh, color: hexRgb(it.bg), rotate: rot }); }
         const f = await font(it); const base = await fontBase(it); const lines = it.text.split('\n'); const baseY = it.y + PADV + base * it.size;
-        const ok = canEncode(f, it.text);
-        if (ok) lines.forEach((l, k) => { const a = viewToPdf(pg, it.x + PADV, baseY + k * LH * it.size); pg.drawText(l, { x: a.x, y: a.y, size: it.size, font: f, color: hexRgb(it.color), rotate: rot }); });
+        const of = it.orig ? await origFont(it.orig) : null;
+        // Split each line into runs: the document's own font where it has the character, the bundled font otherwise.
+        const runsOf = (l) => { const out = []; for (const ch of l) { const use = of && canEncode(of, ch) ? of : f; if (out.length && out[out.length - 1][0] === use) out[out.length - 1][1] += ch; else out.push([use, ch]); } return out; };
+        const ok = lines.every((l) => runsOf(l).every(([font, txt]) => canEncode(font, txt)));
+        if (ok) lines.forEach((l, k) => {
+          let dx = 0;
+          for (const [font, txt] of runsOf(l)) { const a = viewToPdf(pg, it.x + PADV + dx, baseY + k * LH * it.size); pg.drawText(txt, { x: a.x, y: a.y, size: it.size, font, color: hexRgb(it.color), rotate: rot }); dx += font.widthOfTextAtSize(txt, it.size); }
+        });
         else {
           // Characters outside the standard PDF fonts (other scripts, emoji): place them as a sharp image instead.
           const K = 4, w = Math.max(4, it.bw), h = Math.max(4, it.bh); const c = document.createElement('canvas'); c.width = Math.ceil(w * K); c.height = Math.ceil(h * K);
-          const g = c.getContext('2d'); g.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '400'} ${it.size * K}px ${FONTS[it.font].css}`; g.fillStyle = it.color; g.textBaseline = 'alphabetic';
+          const g = c.getContext('2d'); g.font = `${it.italic ? 'italic ' : ''}${it.bold ? '700' : '400'} ${it.size * K}px ${cssFamily(it)}`; g.fillStyle = it.color; g.textBaseline = 'alphabetic';
           lines.forEach((l, k) => g.fillText(l, PADV * K, (PADV + base * it.size + k * LH * it.size) * K));
           const img = await doc.embedPng(await blobBytes(await canvasBlob(c, 'image/png'))); const a = viewToPdf(pg, it.x, it.y + h); pg.drawImage(img, { x: a.x, y: a.y, width: w, height: h, rotate: rot });
         }

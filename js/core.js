@@ -113,7 +113,7 @@ export async function openPdfjs(bytes, password) {
     data: bytes.slice(), password,
     cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true,
     standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'),
-    isEvalSupported: false,
+    isEvalSupported: false, fontExtraProperties: true,
   }).promise;
 }
 

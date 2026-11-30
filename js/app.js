@@ -108,7 +108,7 @@ function home() {
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and saved on your own device. Nothing is sent to our server, and there are no ads or trackers.'],
       ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
-      ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text works line by line.'],
+      ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text keeps the original font and works one line at a time.'],
       ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in the settings below.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
   const toggle = (key, def, label, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check' }, c, el('span', { text: label })); };
   const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },

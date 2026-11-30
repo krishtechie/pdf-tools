@@ -35,7 +35,7 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 ## Limits worth knowing
 
 - Office conversions (PDF to Word, Excel, PowerPoint and back) are not included. Doing them well needs server software that shared hosting cannot run.
-- Editing existing text covers the original line and retypes it in the closest of the 15 bundled fonts, matching size, colour and position. The original characters stay inside the file underneath, so use Redact for anything sensitive.
+- Editing existing text covers the original line and retypes it in the document's own embedded font, matching size, colour and position. Characters that font does not contain (embedded fonts usually hold only the letters the document used) fall back to the closest of the 15 bundled fonts. Editing works line by line and does not reflow paragraphs. The original characters stay inside the file underneath, so use Redact for anything sensitive.
 - Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
 - Very large files are limited by the memory of the visitor's device.
 

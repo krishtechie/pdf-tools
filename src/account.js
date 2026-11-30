@@ -2,7 +2,7 @@
 // Files only reach the server when the person presses "Save to my account".
 import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton } from './core.js';
 
-export const auth = { user: null, usage: null, ready: null };
+export const auth = { user: null, usage: null, ready: null, google: false };
 const announce = () => window.dispatchEvent(new CustomEvent('pdfmoosie:auth'));
 
 async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
@@ -17,7 +17,7 @@ async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
 }
 
 export function initAccount() {
-  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
+  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
   window.addEventListener('pdfmoosie:data', () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); });
   setSaver(async (r, tool) => {
     await auth.ready;
@@ -82,18 +82,26 @@ function shell(root, title, lead, ...kids) {
   return box;
 }
 
+// "Continue with Google", shown only when the server has Google sign-in switched on.
+const NOTICES = { google_failed: 'Google sign-in did not finish. Please try again.', google_cancelled: 'Google sign-in was cancelled.', google_unverified: 'Google has not confirmed that email address yet, so it cannot be used to sign in.', google_off: 'Google sign-in is not switched on for this site.' };
+function googleBlock() {
+  const box = el('div', { class: 'alt-signin', hidden: true }, el('a', { class: 'btn big google-btn', href: 'api/google.php' }, el('span', { class: 'g-mark', 'aria-hidden': 'true', text: 'G' }), el('span', { text: 'Continue with Google' })), el('div', { class: 'or', text: 'or use your email' }));
+  const show = () => { box.hidden = !auth.google; }; show(); if (auth.ready) auth.ready.then(show);
+  return box;
+}
+
 /* ----- pages ----- */
-export function loginPage(root) {
+export function loginPage(root, params) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password', 'Your password');
-  const resend = el('p', { class: 'muted', hidden: true });
-  shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
+  const resend = el('p', { class: 'muted', hidden: true }); const why = NOTICES[params?.get('notice')];
+  shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', why ? el('p', { class: 'form-note bad auth-notice', role: 'alert', text: why }) : null, googleBlock(), form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
     try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/account'; }
     catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { const j = await api('resend', { method: 'POST', body: { email: email.value } }); toast(j.message, 'info'); } catch (x) { toast(x); } } })); } throw e; }
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
 export function signupPage(root) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' });
-  shell(root, 'Create your account', 'Free, and it takes a minute.',
+  shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
     form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', link('Terms', '#/terms'), ' and have read the ', link('Privacy policy', '#/privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
       const j = await api('signup', { method: 'POST', body: { email: email.value, password: pass.value } }); pass.value = ''; return j.message + ' Open the link in it to finish, then sign in.';
@@ -141,12 +149,13 @@ export async function accountPage(root) {
     card('Saved documents', el('p', { class: 'muted', text: u.keeps_files ? 'Your saved documents are kept until you delete them.' : `Saved documents are deleted automatically ${u.retention_days} days after you save them. They are encrypted on the server.` }), usageLine, docsBox),
     card('Sign-in history', el('p', { class: 'muted', text: `Recent activity on your account, kept for ${act.kept_days} days. If you see something you do not recognise, change your password.` }),
       el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['When', 'What happened', 'Device', 'Network address'].map((h) => el('th', { text: h })))), el('tbody', {}, act.activity.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', { text: a.kind }), el('td', { text: device(a.ua || '') }), el('td', { text: a.ip || '' }))))))),
-    card('Password', form([field('Current password', cur), field('New password', neu, 'At least 10 characters. Changing it signs you out on your other devices.')], 'Change password', async () => { await api('password', { method: 'POST', body: { current: cur.value, password: neu.value } }); cur.value = neu.value = ''; return 'Password changed.'; })),
+    u.has_password ? card('Password', form([field('Current password', cur), field('New password', neu, 'At least 10 characters. Changing it signs you out on your other devices.')], 'Change password', async () => { await api('password', { method: 'POST', body: { current: cur.value, password: neu.value } }); cur.value = neu.value = ''; return 'Password changed.'; }))
+      : card('Password', el('p', { class: 'muted', text: 'You sign in with Google, so this account has no password. Add one if you also want to sign in with your email.' }), form([field('New password', neu, 'At least 10 characters.')], 'Add a password', async () => { await api('password', { method: 'POST', body: { current: '', password: neu.value } }); neu.value = ''; u.has_password = true; return 'Password added. You can now sign in with your email too.'; })),
     card('Your data', el('p', { class: 'muted', text: 'Download everything PDFMoosie holds about your account, or delete the account and all of its saved documents.' }),
       el('div', { class: 'row gap' }, btn('Download my data', { class: 'ghost', icon: 'download', onclick: async () => { try { const r = await fetch('api/?a=export', { credentials: 'same-origin', cache: 'no-store' }); download(await r.blob(), 'pdfmoosie-account-data.json'); } catch { toast(new UserError('Your data could not be downloaded right now.')); } } }),
         btn('Delete my account', { class: 'ghost danger-btn', icon: 'trash-2', onclick: async () => {
-          const pw = input('password', 'current-password'); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field('Enter your password to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', primary: true, value: () => pw.value || undefined }]);
-          if (!ok) return; try { await api('delete_account', { method: 'POST', body: { password: ok } }); auth.user = null; announce(); toast('Your account and everything in it has been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
+          const pw = u.has_password ? input('password', 'current-password') : input('email', 'off', u.email); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field(u.has_password ? 'Enter your password to confirm' : 'Type your email address to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', primary: true, value: () => pw.value || undefined }]);
+          if (!ok) return; try { await api('delete_account', { method: 'POST', body: u.has_password ? { password: ok } : { confirm: ok } }); auth.user = null; announce(); toast('Your account and everything in it has been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
         } }))));
 }
 

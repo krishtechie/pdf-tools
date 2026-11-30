@@ -495,3 +495,11 @@ html[data-theme=dark] .btn.navy:hover{background:#2d3d62}
 html[data-theme=dark] .btn.navy:hover{background:#2d3d62;color:#fff}
 html[data-theme=dark] .sig-style.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
 html[data-theme=dark] .hero .btn.navy{background:#243251}
+
+/* Continue with Google */
+.alt-signin{margin-bottom:18px}.alt-signin[hidden]{display:none}
+.auth-box .google-btn{background:#fff;color:#1f1f1f;border:1px solid #c9ced9;gap:12px;font-weight:600}.auth-box .google-btn:hover{background:#f4f6fb}
+.g-mark{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;font-weight:700;font-size:14px}
+.or{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--muted);font-size:13.5px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.auth-notice{margin:0 0 16px}
+html[data-theme=dark] .auth-box .google-btn{background:var(--card);color:var(--ink);border-color:#3a455c}html[data-theme=dark] .auth-box .google-btn:hover{background:#1f2836}

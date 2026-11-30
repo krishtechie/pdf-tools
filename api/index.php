@@ -18,11 +18,11 @@ switch ("$method $a") {
     case 'GET health':
         $dir = cfg()['data_dir'];
         out(['ok' => true, 'sqlite' => in_array('sqlite', PDO::getAvailableDrivers(), true), 'openssl' => function_exists('openssl_encrypt'), 'mail' => function_exists('mail'),
-            'storage' => (is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir), 'admin_set' => count((array) cfg()['admin_emails']) > 0]);
+            'storage' => (is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir), 'admin_set' => count((array) cfg()['admin_emails']) > 0, 'google' => google_on()]);
 
     case 'GET me':
         $u = current_user();
-        out(['ok' => true, 'user' => $u ? public_user($u) : null, 'usage' => $u ? usage((int) $u['id']) : null]);
+        out(['ok' => true, 'user' => $u ? public_user($u) : null, 'usage' => $u ? usage((int) $u['id']) : null, 'google' => google_on()]);
 
     case 'POST signup':
         $in = body(); $email = clean_email($in['email'] ?? ''); $pass = clean_password($in['password'] ?? '');
@@ -94,7 +94,8 @@ switch ("$method $a") {
     case 'POST password':
         $u = need_user(); $in = body();
         limit('pwchange', (string) $u['id'], 8, 3600);
-        if (!password_verify((string) ($in['current'] ?? ''), $u['pass'])) fail('Your current password is not right.', 403, 'bad_login');
+        // An account made with Google has no password yet, so there is no current one to check.
+        if ($u['pass'] !== '' && !password_verify((string) ($in['current'] ?? ''), $u['pass'])) fail('Your current password is not right.', 403, 'bad_login');
         $new = clean_password($in['password'] ?? '');
         q('UPDATE users SET pass = ?, epoch = epoch + 1 WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
         $_SESSION['epoch'] = (int) $u['epoch'] + 1; // stay signed in here, sign out everywhere else
@@ -172,7 +173,9 @@ switch ("$method $a") {
 
     case 'POST delete_account':
         $u = need_user();
-        if (!password_verify((string) (body()['password'] ?? ''), $u['pass'])) fail('Your password is not right, so the account was not deleted.', 403, 'bad_login');
+        $in = body();
+        if ($u['pass'] === '') { if (strcasecmp(trim((string) ($in['confirm'] ?? '')), $u['email']) !== 0) fail('Type your email address exactly to confirm, so the account was not deleted.', 403, 'bad_login'); }
+        elseif (!password_verify((string) ($in['password'] ?? ''), $u['pass'])) fail('Your password is not right, so the account was not deleted.', 403, 'bad_login');
         remove_docs((int) $u['id']); q('DELETE FROM users WHERE id = ?', [$u['id']]);
         $_SESSION = []; session_destroy();
         out(['ok' => true]);

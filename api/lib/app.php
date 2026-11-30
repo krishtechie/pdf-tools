@@ -235,9 +235,15 @@ function keeps_files(array $u): bool
     return is_admin($u) || (int) $u['keep_files'] === 1;
 }
 
+function google_on(): bool
+{
+    $c = cfg();
+    return ($c['google_client_id'] ?? '') !== '' && ($c['google_client_secret'] ?? '') !== '';
+}
+
 function public_user(array $u): array
 {
-    return ['email' => $u['email'], 'created' => (int) $u['created'], 'admin' => is_admin($u), 'keeps_files' => keeps_files($u), 'retention_days' => cfg()['retention_days']];
+    return ['email' => $u['email'], 'has_password' => $u['pass'] !== '', 'created' => (int) $u['created'], 'admin' => is_admin($u), 'keeps_files' => keeps_files($u), 'retention_days' => cfg()['retention_days']];
 }
 
 // Deletes saved documents that have passed their keep-until date.

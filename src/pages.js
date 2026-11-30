@@ -16,6 +16,7 @@ export function privacyPage(root) {
     sec('What an account stores', 'An account is optional. If you create one, we store:',
       list('Your email address, used to sign in and to send account emails such as confirmation and password reset links.',
         'Your password, stored only as a one-way hash. We cannot read it.',
+        'If you choose Continue with Google, Google tells us your email address and that it is confirmed. We receive nothing else from your Google account, and we never see your Google password.',
         'Sign-in history: the date and time, network (IP) address and browser of sign-ins, failed attempts, sign-outs and password changes. It is kept for 90 days so you can spot activity that is not yours.',
         'Documents you choose to save. They are encrypted on the server and deleted automatically 30 days after you save them, unless your account has been given permission to keep files. You can delete any of them sooner.',
         'Your saved signatures and settings, so they are the same on each device you sign in on.')),

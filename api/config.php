@@ -14,6 +14,8 @@ return [
     'server_quota_bytes' => 4 * 1024 * 1024 * 1024, // all accounts together, to protect the hosting plan
     'max_docs' => 200,
     'retention_days' => 30,               // saved documents are deleted after this, unless the account may keep files
+    'google_client_id' => '',             // set both in config.local.php to switch on "Continue with Google"
+    'google_client_secret' => '',         // never put the secret in this file
     'admin_emails' => [],                 // set in config.local.php in the data folder, never here
     'activity_days' => 90,                // how long sign-in history is kept
     'session_days' => 30,

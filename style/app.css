@@ -542,3 +542,10 @@ html[data-theme=dark] .menu-btn{color:var(--ink)}
 .seg-btn{min-width:44px;height:38px;padding:0 12px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700;font-size:13.5px;cursor:pointer}
 .seg-btn:hover{color:var(--ink)}.seg-btn.on{background:var(--card);color:var(--red);box-shadow:0 1px 4px rgba(12,26,60,.16)}
 html[data-theme=dark] .seg-btn.on{background:#243251;color:#fff}
+/* sign-in side panel: keep Moosie and the text together in one centred column on wide screens */
+.auth-side{align-items:center}
+.auth-side>*{width:100%;max-width:440px}
+.auth-side .auth-moosie{width:min(240px,60%);max-width:240px;align-self:center;margin:0 auto 18px}
+.auth-side h2{max-width:440px}
+.auth-main{align-items:stretch}.auth-top{width:100%}
+@media(min-width:1500px){.auth-box{max-width:440px}.auth-box h1{font-size:34px}.auth-side>*{max-width:480px}.auth-side h2{font-size:30px;max-width:480px}.auth-side .auth-moosie{max-width:280px;width:280px}.perks span{font-size:15.5px}}

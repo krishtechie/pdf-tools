@@ -1,0 +1,27 @@
+PDF Tools
+Copyright (c) 2026 krishtechie (https://github.com/krishtechie). All rights reserved.
+
+This source code is published so that it can be read and reviewed. It is not
+open source.
+
+You may view this code and run it locally for the sole purpose of evaluating it.
+
+Without prior written permission from the copyright holder, you may not:
+
+  1. use this code, or any part of it, in another website, product or service;
+  2. copy, modify, merge, publish, distribute, sublicense or sell it;
+  3. host or deploy it, in original or modified form, for yourself or anyone else.
+
+Permission and paid licences are available on request. To ask, open an issue at
+https://github.com/krishtechie/pdf-tools/issues or contact the repository owner
+through GitHub.
+
+Third-party software
+The files in the "vendor" directory, and the icons in "js/icons.js", belong to
+their respective authors and remain under their own licences (MIT, Apache-2.0,
+ISC and SIL OFL 1.1), as listed in README.md. This notice does not change those
+licences and applies only to the rest of the repository.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.

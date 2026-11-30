@@ -38,6 +38,10 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 - Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
 - Very large files are limited by the memory of the visitor's device.
 
+## Licence
+
+This code is published for review, not for reuse. All rights are reserved. Using, copying, modifying or hosting it needs written permission, and paid licences are available on request. See `LICENSE` for the terms and how to ask.
+
 ## Credits
 
 Built on open source libraries, all served locally from `vendor/`:

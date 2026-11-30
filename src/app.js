@@ -1,10 +1,10 @@
 import { SITE, HOME_URL } from './config.js';
-import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed, themeButton, select } from './core.js';
+import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { initAccount, accountLink, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage } from './pages.js';
 
 const TOOLS = [
@@ -34,7 +34,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], admin: ['Manage accounts', adminPage, 'users'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
+  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Manage accounts', adminPage, 'users'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
@@ -89,6 +89,18 @@ function moosieStage() {
   return { stage, look };
 }
 
+// Settings: appearance, language and the two privacy switches. Kept on this device.
+function settingsPage(root) {
+  const T = window.PDFMoosieTheme; const theme = segmented([['auto', 'Match my device', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']], T.choice(), (v) => T.set(v), 'Appearance'); window.addEventListener('pdfmoosie:theme', () => theme.set(T.choice()));
+  const toggle = (key, def, label, hint, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check set-row' }, c, el('span', {}, el('strong', { text: label }), el('span', { class: 'muted', text: hint }))); };
+  root.append(el('div', { class: 'tool-body' }, el('section', { class: 'panel set-card' },
+    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), el('span', { class: 'muted', text: 'Light, dark, or whatever your device is set to.' })), theme),
+    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
+    toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
+    toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organisation.'),
+    el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' }))));
+}
+
 function home() {
   const { stage, look } = moosieStage();
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
@@ -117,18 +129,22 @@ function home() {
       ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
       ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text keeps the original font and works one line at a time.'],
-      ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in the settings below.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
-  const toggle = (key, def, label, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check' }, c, el('span', { text: label })); };
+      ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in Settings.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
+  // Phone menu: the section links, account buttons and settings in one sheet under the header.
+  const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
+    [['Tools', 'tools'], ['Why Moosie', 'why'], ['How it works', 'how'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
+    el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'menu-row' }, el('span', { text: 'Appearance' }), themeButton()),
+    el('a', { class: 'btn primary big', href: '#/signup', text: 'Create a free account' })));
+  const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); } }, icon('menu', 24));
+  const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
   const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },
     el('div', {}, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'Friendly PDF tools that keep your files on your own device. Made in Canada.' })),
     el('div', {}, el('h4', { text: 'Popular tools' }), ['read', 'edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
-    el('div', { class: 'settings' }, el('h4', { text: 'Settings' }), (() => { const sel = select([['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']], window.PDFMoosieTheme.choice()); sel.onchange = () => window.PDFMoosieTheme.set(sel.value); window.addEventListener('pdfmoosie:theme', () => { sel.value = window.PDFMoosieTheme.choice(); }); return el('label', { class: 'appearance' }, el('span', { text: 'Appearance' }), sel); })(),
-      toggle('recent', true, 'Keep my recent files in this browser', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
-      toggle('clean', false, 'Remove author, software and date details from every file I save')),
-    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved. Files are processed on your own device unless you save one to your account.' }), el('span', { class: 'fine-links' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: '#/account', text: 'My account' })))));
+    el('div', {}, el('h4', { text: 'PDFMoosie' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })),
+    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved. Files are processed on your own device unless you save one to your account.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
   return el('div', { class: 'home' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Why Moosie', 'why'), navBtn('How it works', 'how'), navBtn('Questions', 'faq')),
-      themeButton(), accountLink('site-acct'), btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
+      langButton('site-lang'), themeButton('site-theme'), authButtons(), menuBtn), menu),
     hero, recentHost, tools, why, how, faq, foot);
 }
 
@@ -170,7 +186,7 @@ function route() {
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   if (!tool) { document.title = SITE.name; main.append(home()); return; }
-  document.title = `${tool.name} · ${SITE.name}`;
+  document.title = `${t(tool.name)} · ${SITE.name}`;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
@@ -179,8 +195,9 @@ function route() {
   try { tool.mount(host); } catch (e) { console.error(e); }
 }
 initAccount();
+document.querySelector('.side-foot').replaceChildren(t('Private by design.'), el('br'), t('Files stay on your device unless you save them.'));
 document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), themeButton()));
-document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
+document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
 window.addEventListener('hashchange', route);
 route();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }

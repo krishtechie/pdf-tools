@@ -2,6 +2,8 @@
 // Everything runs in the browser. No file is ever uploaded.
 import { ICONS } from './icons.js';
 import { LICENSED_HOSTS, BUILD_MARK } from './config.js';
+import { t, lang, setLang, LANGS } from './i18n.js';
+export { t, lang };
 
 // True when this copy is running on a domain it is licensed for (see LICENSE).
 export const licensed = () => { const h = location.hostname; return LICENSED_HOSTS.some((d) => h === d || h.endsWith('.' + d)); };
@@ -14,10 +16,12 @@ export const vendorUrl = (p) => VENDOR + p;
 export class UserError extends Error {}
 
 /* ---------- DOM ---------- */
+const WORDS = new Set(['text', 'title', 'placeholder', 'aria-label', 'alt']);
 export function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
+  for (let [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
+    if (WORDS.has(k)) v = t(v);
     if (k === 'class') n.className = v;
     else if (k === 'text') n.textContent = v;
     else if (k === 'style') Object.assign(n.style, v);
@@ -25,7 +29,7 @@ export function el(tag, attrs, ...kids) {
     else if (k in n && k !== 'list' && k !== 'form') n[k] = v;
     else n.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c);
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(typeof c === 'string' ? t(c) : c);
   return n;
 }
 
@@ -61,13 +65,13 @@ export function select(options, value) {
 }
 
 export function toast(msg, kind = 'error') {
-  const text = msg instanceof Error ? (msg instanceof UserError ? msg.message : 'Something went wrong: ' + msg.message) : String(msg);
+  const text = msg instanceof Error ? (msg instanceof UserError ? t(msg.message) : t('Something went wrong:') + ' ' + msg.message) : t(String(msg));
   if (msg instanceof Error && !(msg instanceof UserError)) console.error(msg);
   let host = document.getElementById('toasts');
   if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
-  const t = el('div', { class: 'toast ' + kind, text });
-  host.append(t);
-  setTimeout(() => t.remove(), kind === 'error' ? 7000 : 3500);
+  const note = el('div', { class: 'toast ' + kind, text });
+  host.append(note);
+  setTimeout(() => note.remove(), kind === 'error' ? 7000 : 3500);
 }
 
 export function modal(title, content, actions, bind) {
@@ -274,6 +278,19 @@ export function loadScript(src) {
 }
 
 /* ---------- Settings and recent files (kept only in this browser) ---------- */
+// Language button: shows the other language's code and switches to it. The page reloads in the chosen language.
+export function langButton(cls = '') {
+  const other = LANGS.find(([v]) => v !== lang()) || LANGS[0];
+  return el('button', { type: 'button', class: 'theme-btn lang-btn ' + cls, title: other[1], 'aria-label': other[1], lang: other[0], onclick: () => setLang(other[0]) }, document.createTextNode(other[0].toUpperCase()));
+}
+// A row of buttons where one is chosen, used on the settings page.
+export function segmented(options, value, onpick, label) {
+  const box = el('div', { class: 'seg', role: 'group', 'aria-label': label });
+  const draw = (v) => box.replaceChildren(...options.map(([val, name, ic, raw]) => { const b = el('button', { type: 'button', class: 'seg-btn' + (val === v ? ' on' : ''), title: raw ? undefined : name, 'aria-label': raw ? name : undefined, 'aria-pressed': String(val === v), onclick: () => { draw(val); onpick(val); } }, ic ? icon(ic, 18) : document.createTextNode(name)); if (raw) b.title = name; return b; }));
+  draw(value); box.set = draw; return box;
+}
+export const setLanguage = setLang; export const LANGUAGES = LANGS;
+
 // Button that switches between light and dark. The choice is remembered on this device.
 export function themeButton(cls = '') {
   const T = window.PDFMoosieTheme; const b = el('button', { type: 'button', class: 'theme-btn ' + cls });

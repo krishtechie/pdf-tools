@@ -1,6 +1,7 @@
 // Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
 // Files only reach the server when the person presses "Save to my account".
-import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton } from './core.js';
+import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton, t, lang } from './core.js';
+import { SITE } from './config.js';
 
 export const auth = { user: null, usage: null, ready: null, google: false };
 const announce = () => window.dispatchEvent(new CustomEvent('pdfmoosie:auth'));
@@ -46,8 +47,8 @@ async function sync() {
 }
 
 /* ----- small helpers ----- */
-const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-const when = (t) => new Date(t * 1000).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const day = (t) => new Date(t * 1000).toLocaleDateString(lang() === 'fr' ? 'fr-CA' : undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+const when = (t) => new Date(t * 1000).toLocaleString(lang() === 'fr' ? 'fr-CA' : undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function device(ua) {
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   const o = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
@@ -58,7 +59,7 @@ const input = (type, auto, ph) => el('input', { class: 'input', type, autocomple
 function form(fields, label, onsubmit, extra) {
   const go = btn(label, { class: 'primary big' }); go.type = 'submit'; const note = el('p', { class: 'form-note', role: 'status' });
   const f = el('form', { class: 'acct-form', novalidate: true }, fields, go, note, extra || null);
-  f.addEventListener('submit', async (e) => { e.preventDefault(); go.disabled = true; note.textContent = ''; note.className = 'form-note'; try { const msg = await onsubmit(); if (msg) { note.textContent = msg; note.classList.add('good'); } } catch (err) { note.textContent = err instanceof UserError ? err.message : 'Something went wrong. Please try again.'; note.classList.add('bad'); if (!(err instanceof UserError)) console.error(err); } go.disabled = false; });
+  f.addEventListener('submit', async (e) => { e.preventDefault(); go.disabled = true; note.textContent = ''; note.className = 'form-note'; try { const msg = await onsubmit(); if (msg) { note.textContent = t(msg); note.classList.add('good'); } } catch (err) { note.textContent = t(err instanceof UserError ? err.message : 'Something went wrong. Please try again.'); note.classList.add('bad'); if (!(err instanceof UserError)) console.error(err); } go.disabled = false; });
   return f;
 }
 const link = (text, href) => el('a', { class: 'inline', href, text });
@@ -85,7 +86,7 @@ function shell(root, title, lead, ...kids) {
 // "Continue with Google", shown only when the server has Google sign-in switched on.
 const NOTICES = { google_failed: 'Google sign-in did not finish. Please try again.', google_cancelled: 'Google sign-in was cancelled.', google_unverified: 'Google has not confirmed that email address yet, so it cannot be used to sign in.', google_off: 'Google sign-in is not switched on for this site.' };
 function googleBlock() {
-  const box = el('div', { class: 'alt-signin', hidden: true }, el('a', { class: 'btn big google-btn', href: 'api/google.php' }, el('span', { class: 'g-mark', 'aria-hidden': 'true', text: 'G' }), el('span', { text: 'Continue with Google' })), el('div', { class: 'or', text: 'or use your email' }));
+  const box = el('div', { class: 'alt-signin', hidden: true }, el('a', { class: 'btn big google-btn', href: 'api/google.php' }, SITE.googleIcon ? el('img', { class: 'g-icon', src: SITE.googleIcon, alt: '', width: 20, height: 20 }) : null, el('span', { text: 'Continue with Google' })), el('div', { class: 'or', text: 'or use your email' }));
   const show = () => { box.hidden = !auth.google; }; show(); if (auth.ready) auth.ready.then(show);
   return box;
 }
@@ -172,6 +173,14 @@ export async function adminPage(root) {
 }
 
 // The button shown in the page header and sidebar: "Sign in" or the account.
+// Header buttons: Sign in and Sign up for visitors, My account once signed in.
+export function authButtons(cls = '') {
+  const box = el('span', { class: 'auth-btns ' + cls });
+  const draw = () => box.replaceChildren(...(auth.user ? [el('a', { class: 'btn ghost acct-btn', href: '#/account' }, icon('user', 18), el('span', { text: 'My account' }))]
+    : [el('a', { class: 'btn ghost signin-btn', href: '#/login' }, el('span', { text: 'Sign in' })), el('a', { class: 'btn primary signup-btn', href: '#/signup' }, el('span', { text: 'Sign up' }))]));
+  draw(); window.addEventListener('pdfmoosie:auth', () => { if (box.isConnected) draw(); }); if (auth.ready) auth.ready.then(draw);
+  return box;
+}
 export function accountLink(cls = '') {
   const a = el('a', { class: 'btn ghost acct-link ' + cls });
   const draw = () => { a.href = auth.user ? '#/account' : '#/login'; a.replaceChildren(icon('user', 18), el('span', { text: auth.user ? 'My account' : 'Sign in' })); };

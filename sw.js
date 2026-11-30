@@ -1,9 +1,9 @@
 // Offline support for PDFMoosie. App files: network first, so updates show immediately.
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
-const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/nunito.woff2', 'vendor/fonts/fredoka.woff2', 'vendor/fonts/caveat.woff2'];
+const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(SHELL)), caches.open(VENDOR).then((c) => c.addAll(LIBS))]).then(() => self.skipWaiting()));

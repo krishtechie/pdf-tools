@@ -1,5 +1,5 @@
-import { SITE } from './config.js';
-import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools } from './core.js';
+import { SITE, HOME_URL } from './config.js';
+import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
@@ -80,6 +80,13 @@ async function renderRecent(host) {
 
 function route() {
   closeMenu();
+  if (!licensed()) {
+    document.title = 'Unlicensed copy';
+    main.replaceChildren(el('div', { class: 'tool' }, el('div', { class: 'panel unlicensed' }, el('h1', { text: 'This is an unlicensed copy' }),
+      el('p', { class: 'muted', text: 'This site is running a copy of PDF Tools without permission from its owner. The original, free version is here:' }),
+      el('p', {}, el('a', { class: 'btn primary', href: HOME_URL, text: HOME_URL.replace('https://', '') })))));
+    return;
+  }
   const id = location.hash.replace(/^#\/?/, '');
   const tool = TOOLS.find((t) => t.id === id);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
@@ -97,6 +104,6 @@ window.addEventListener('hashchange', route);
 route();
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

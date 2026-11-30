@@ -1,3 +1,4 @@
+/* PDF Tools pdt-1774e80d23f7. All rights reserved, see LICENSE. */
 @font-face{font-family:Caveat;src:url(../vendor/fonts/caveat.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Dancing Script";src:url(../vendor/fonts/dancing-script.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Great Vibes";src:url(../vendor/fonts/great-vibes.woff2) format("woff2");font-display:swap}
@@ -226,3 +227,5 @@ h1,h2,h3,.brand,.card-name,.dz-title{font-family:var(--display);letter-spacing:-
 
 .ed-tools{display:contents}
 @media(max-width:860px){.ed-tools{display:flex;flex-wrap:nowrap;overflow-x:auto;width:100%;gap:2px;padding-bottom:4px;border-bottom:1px solid var(--line);scrollbar-width:none}.ed-tools::-webkit-scrollbar{display:none}.ed-tools .tbtn{flex:none}}
+
+.unlicensed h1{font-size:24px;margin-bottom:10px}.unlicensed p{margin-top:12px}

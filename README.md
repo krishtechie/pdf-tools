@@ -27,6 +27,7 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 ## Customise
 
 - Site name and tagline: `js/config.js` (also the `<title>` in `index.html`).
+- Licensed domains: `LICENSED_HOSTS` in `js/config.js`. The app only runs on the domains listed there.
 - Logo: replace `assets/logo.svg`.
 - Colours: the variables at the top of `css/app.css`.
 - More OCR languages: add `<lang>.traineddata.gz` files to `vendor/tesseract/lang/` and change `'eng'` in `js/tools.js`.

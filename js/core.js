@@ -1,6 +1,11 @@
 // Shared helpers: DOM, PDF loading, rendering, downloads, page geometry.
 // Everything runs in the browser. No file is ever uploaded.
 import { ICONS } from './icons.js';
+import { LICENSED_HOSTS, BUILD_MARK } from './config.js';
+
+// True when this copy is running on a domain it is licensed for (see LICENSE).
+export const licensed = () => { const h = location.hostname; return LICENSED_HOSTS.some((d) => h === d || h.endsWith('.' + d)); };
+document.documentElement.dataset.build = BUILD_MARK;
 
 export const PDFLib = window.PDFLib;
 const VENDOR = new URL('../vendor/', import.meta.url).href;
@@ -296,6 +301,7 @@ export function setNextTools(list) { nextTools = list; }
 
 /* ---------- Shared UI blocks ---------- */
 export function dropzone({ accept, multiple, onFiles, label, extra }) {
+  if (!licensed()) return el('div', { class: 'notice', text: 'This copy of PDF Tools is not licensed to run on this domain.' });
   const input = el('input', { type: 'file', accept, multiple, hidden: true, onchange: () => { const f = [...input.files]; input.value = ''; if (f.length) onFiles(f); } });
   const zone = el('div', { class: 'dropzone', tabIndex: 0, role: 'button', 'aria-label': label },
     input, el('div', { class: 'dz-icon' }, icon('upload', 28)),

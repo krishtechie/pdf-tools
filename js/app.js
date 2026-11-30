@@ -10,7 +10,7 @@ const TOOLS = [
   { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate and delete pages. Mix pages from several PDFs.', mount: organize },
   { id: 'rotate', group: 'Organize', name: 'Rotate PDF', icon: 'rotate-cw', blurb: 'Turn all pages, or just the ones you choose.', mount: T.rotate },
   { id: 'crop', group: 'Organize', name: 'Crop PDF', icon: 'crop', blurb: 'Trim margins or keep just one area of each page.', mount: T.crop },
-  { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Add text, images, drawings and cover-up boxes.', mount: (r) => editor(r) },
+  { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Change existing text, and add text, images and drawings.', mount: (r) => editor(r) },
   { id: 'sign', group: 'Edit', name: 'Sign PDF', icon: 'signature', blurb: 'Draw, type or upload your signature and place it.', mount: (r) => editor(r, { startSign: true }) },
   { id: 'forms', group: 'Edit', name: 'Fill forms', icon: 'text-cursor-input', blurb: 'Complete fillable PDF forms and lock the answers.', mount: T.forms },
   { id: 'watermark', group: 'Edit', name: 'Watermark', icon: 'stamp', blurb: 'Stamp text or a logo across your pages.', mount: T.watermark },
@@ -41,8 +41,8 @@ for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.prev
 
 function home() {
   const wrap = el('div', { class: 'home' },
-    el('div', { class: 'hero' }, el('h1', { text: SITE.name }), el('p', { text: SITE.tagline }),
-      el('div', { class: 'hero-badges' }, ['No uploads', 'No sign-up', 'No limits', 'Works offline once loaded'].map((b) => el('span', { class: 'badge' }, icon('check', 13), el('span', { text: b }))))));
+    el('div', { class: 'hero' }, el('h1', {}, 'Fix any PDF. ', el('mark', { text: 'Nothing leaves your device.' })), el('p', { text: SITE.tagline }),
+      el('div', { class: 'hero-facts' }, ['No uploads', 'No sign-up', 'No file limits'].map((b) => el('span', {}, icon('check', 15), el('span', { text: b }))))));
   for (const g of GROUPS) {
     wrap.append(el('h2', { class: 'group-title', text: g }), el('div', { class: 'cards' }, TOOLS.filter((t) => t.group === g).map((t) =>
       el('a', { class: 'card', href: '#/' + t.id }, el('div', { class: 'card-icon' }, icon(t.icon, 22)), el('div', { class: 'card-name', text: t.name }), el('div', { class: 'card-blurb', text: t.blurb })))));

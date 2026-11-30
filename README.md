@@ -7,7 +7,7 @@ A free, private set of PDF tools that runs entirely in the browser. Files are pr
 | Group | Tools |
 | --- | --- |
 | Organize | Merge, Split, Organize pages (reorder, rotate, delete), Rotate, Crop |
-| Edit | Edit (text, images, drawing, cover-up), Sign, Fill forms, Watermark, Page numbers, Redact |
+| Edit | Edit (change existing text, add text, images, drawing, cover-up), Sign, Fill forms, Watermark, Page numbers, Redact |
 | Optimize | Compress, OCR (searchable text layer) |
 | Convert | Image to PDF, Scan to PDF (phone camera), PDF to image, PDF to text |
 | Security | Protect (AES-256), Unlock |
@@ -32,11 +32,11 @@ There is no build step, database or server code. The `.htaccess` file sets a str
 ## Limits worth knowing
 
 - Office conversions (PDF to Word, Excel, PowerPoint and back) are not included. Doing them well needs server software that shared hosting cannot run.
-- Edit PDF adds new content on top of pages. It does not rewrite the existing text of a PDF.
+- Editing existing text covers the original line and retypes it in the closest standard font (Helvetica, Times or Courier), matching size, colour and position. The original characters stay inside the file underneath, so use Redact for anything sensitive.
 - Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
 - Very large files are limited by the memory of the visitor's device.
 
 ## Credits
 
 Built on open source libraries, all served locally from `vendor/`:
-pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), Caveat font (OFL-1.1).
+pdf-lib (Cantoo fork, MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Caveat, Space Grotesk and Inter fonts (OFL-1.1).

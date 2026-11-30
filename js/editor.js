@@ -1,6 +1,6 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
-import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, readPdf, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, baseName, progressView, resultsView } from './core.js';
 
 const FONTS = {
@@ -14,7 +14,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   const redact = mode === 'redact';
   const body = el('div', { class: 'tool-body' });
   root.append(body);
-  const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : 'select', font: 'Helvetica', size: 14, bold: false, color: '#111827', stroke: 2.5 };
+  const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : startSign ? 'select' : 'edittext', font: 'Helvetica', size: 14, bold: false, color: '#111827', stroke: 2.5 };
   let stage, toolBtns = {}, ui = {}, io;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
@@ -25,7 +25,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   /* ----- layout ----- */
   async function build() {
     const tools = redact ? [['select', 'mouse-pointer-2', 'Select'], ['redact', 'square', 'Redact area']]
-      : [['select', 'mouse-pointer-2', 'Select'], ['text', 'type', 'Text'], ['image', 'image', 'Image'], ['sign', 'signature', 'Sign'], ['draw', 'pencil', 'Draw'], ['whiteout', 'eraser', 'Cover up']];
+      : [['select', 'mouse-pointer-2', 'Select'], ['edittext', 'text-cursor-input', 'Edit text'], ['text', 'type', 'Add text'], ['image', 'image', 'Image'], ['sign', 'signature', 'Sign'], ['draw', 'pencil', 'Draw'], ['whiteout', 'eraser', 'Cover up']];
     const bar = el('div', { class: 'toolbar ed-bar' });
     for (const [id, ic, label] of tools) {
       const b = btn(label, { class: 'tbtn', icon: ic, title: label, onclick: () => (id === 'image' ? addImage() : id === 'sign' ? addSignature() : setTool(id)) });
@@ -47,7 +47,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     stage = el('div', { class: 'ed-stage' });
     const hint = el('p', { class: 'muted', text: redact
       ? 'Drag over anything you want removed. Redacted pages are rebuilt as images, so the hidden content cannot be recovered or copied.'
-      : 'Pick a tool, then tap the page. Drag items to move them, use the corner to resize, and tap text again to edit it.' });
+      : 'Edit text: tap any line on the page to change it. It is retyped in the closest standard font. Use the other tools to add text, images, a signature or drawings, and drag items to move them.' });
     body.replaceChildren(bar, hint, stage);
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
@@ -73,13 +73,14 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function paint(p) {
     if (p.rendered === st.scale || p.painting) return;
     p.painting = true; const s = st.scale;
-    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6 }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; } catch { /* ignore */ }
+    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6 }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
   function zoom(k) { st.scale = Math.max(0.3, Math.min(4, st.scale * k)); layout(); }
   function setTool(t) {
     st.tool = t; for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === t);
     stage.dataset.tool = t; if (t !== 'select') pick(null);
+    if (t === 'edittext') st.pages.forEach((p) => { if (p.rendered) buildHits(p); });
   }
   function currentPage() {
     const mid = window.innerHeight / 2; let best = st.pages[0], d = Infinity;
@@ -98,6 +99,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function addItem(it) {
     const p = st.pages[it.page];
     if (it.type === 'path') { st.items.push(it); return it; }
+    if (it.type === 'cover') { it.node = el('div', { class: 'item cover', style: { background: it.color } }); p.ov.append(it.node); st.items.push(it); place(it); return it; }
     it.node = el('div', { class: 'item ' + it.type });
     if (it.type === 'text') { it.txt = el('div', { class: 'txt', spellcheck: false }); it.txt.textContent = it.text || ''; it.node.append(it.txt); }
     if (it.type === 'image') it.node.append(el('img', { src: it.url, alt: '', draggable: false }));
@@ -105,7 +107,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     if (it.type !== 'text') it.node.append(el('div', { class: 'handle' }));
     bindItem(it); p.ov.append(it.node); st.items.push(it); place(it); return it;
   }
-  function remove(it) { const i = st.items.indexOf(it); if (i >= 0) st.items.splice(i, 1); (it.node || it.el)?.remove(); if (st.sel === it) st.sel = null; }
+  function remove(it) {
+    const i = st.items.indexOf(it); if (i >= 0) st.items.splice(i, 1); (it.node || it.el)?.remove(); if (st.sel === it) st.sel = null;
+    if (it.hit) it.hit.hidden = false;
+    if (it.cover) remove(it.cover);
+  }
   function undo() { const it = st.items[st.items.length - 1]; if (it) remove(it); }
   function pick(it) {
     if (st.sel && st.sel !== it) { st.sel.node?.classList.remove('sel'); if (st.sel.editing) endEdit(st.sel); }
@@ -126,7 +132,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function endEdit(it) {
     if (!it.editing) return; it.editing = false; it.node.classList.remove('editing'); it.txt.contentEditable = 'false';
     it.text = it.txt.innerText.replace(/ /g, ' ').replace(/\n+$/, '');
-    if (!it.text.trim()) remove(it);
+    if (!it.text.trim()) { it.cover = null; remove(it); } // emptying an existing line deletes it: the cover stays
   }
   function bindItem(it) {
     const n = it.node;
@@ -190,6 +196,61 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     });
   }
 
+  /* ----- edit existing text -----
+     Each line of real text on the page becomes a tap target. Editing a line covers the original with the
+     page's own background colour and retypes it at the same position, size and colour. */
+  async function buildHits(p) {
+    if (p.hitsBuilt) return; p.hitsBuilt = true;
+    try {
+      const lib = await pdfjs(); const page = await st.f.pdf.getPage(p.n); const vp = page.getViewport({ scale: 1 }); const tc = await page.getTextContent();
+      const lines = []; let cur = null;
+      for (const it of tc.items) {
+        if (!it.str || !it.str.trim()) continue;
+        const m = lib.Util.transform(vp.transform, it.transform); const fh = Math.hypot(m[2], m[3]);
+        if (fh < 3 || m[0] <= 0 || Math.abs(m[1]) > 0.02 * Math.abs(m[0])) { cur = null; continue; } // skip tiny or rotated text
+        const r = { x: m[4], y: m[5], w: it.width, fh, str: it.str, font: it.fontName, eol: it.hasEOL };
+        const gap = cur ? r.x - (cur.x + cur.w) : 0;
+        if (cur && !cur.eol && cur.font === r.font && Math.abs(cur.y - r.y) < 0.3 * fh && Math.abs(cur.fh - fh) < 0.5 && gap > -0.3 * fh && gap < 1.2 * fh) {
+          cur.str += (gap > 0.18 * fh && !/\s$/.test(cur.str) && !/^\s/.test(r.str) ? ' ' : '') + r.str; cur.w = r.x + r.w - cur.x; cur.eol = r.eol;
+        } else { cur = r; lines.push(r); }
+      }
+      const host = el('div', { class: 'ed-hits' });
+      for (const ln of lines) {
+        let name = ''; try { name = page.commonObjs.get(ln.font)?.name || ''; } catch { /* font not resolved */ }
+        const fam = (tc.styles[ln.font]?.fontFamily || '') + ' ' + name;
+        ln.family = /courier|mono|consol/i.test(fam) ? 'Courier' : /times|serif|georgia|garamond|minion|roman|book|palatino|cambria/i.test(fam) && !/sans/i.test(fam) ? 'Times' : 'Helvetica';
+        ln.bold = /bold|black|heavy|semibold|demi/i.test(name);
+        const box = el('div', { class: 'hit', title: 'Edit this text', style: { left: ((ln.x - 1) / p.vw) * 100 + '%', top: ((ln.y - 0.9 * ln.fh) / p.vh) * 100 + '%', width: ((ln.w + 2) / p.vw) * 100 + '%', height: ((1.18 * ln.fh) / p.vh) * 100 + '%' } });
+        box.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (st.sel) pick(null); editLine(p, ln, box); });
+        host.append(box);
+      }
+      p.ov.prepend(host);
+      if (!lines.length && p === currentPage() && !st.warnedNoText) { st.warnedNoText = true; toast('This page has no text to edit. It may be a scan or an image. You can still add new text on top.', 'info'); }
+    } catch { p.hitsBuilt = false; }
+  }
+  function sampleColours(p, x, y, w, h) {
+    const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    try {
+      const cv = p.canvasBox.querySelector('canvas'); const k = cv.width / p.vw;
+      const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), W = Math.max(1, Math.min(cv.width - X, Math.ceil(w * k))), H = Math.max(1, Math.min(cv.height - Y, Math.ceil(h * k)));
+      const d = cv.getContext('2d').getImageData(X, Y, W, H).data; const bins = new Map();
+      for (let i = 0; i < d.length; i += 4) { const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4); const b = bins.get(key) || [0, 0, 0, 0]; b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++; bins.set(key, b); }
+      const top = [...bins.values()].sort((a, b) => b[3] - a[3])[0]; const bg = [top[0] / top[3], top[1] / top[3], top[2] / top[3]];
+      const dist = (i) => Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
+      let max = 0; for (let i = 0; i < d.length; i += 4) max = Math.max(max, dist(i));
+      const fg = [0, 0, 0]; let n = 0;
+      if (max > 60) for (let i = 0; i < d.length; i += 4) if (dist(i) > 0.85 * max) { fg[0] += d[i]; fg[1] += d[i + 1]; fg[2] += d[i + 2]; n++; }
+      return { bg: hex(bg), fg: n ? hex(fg.map((v) => v / n)) : '#111827' };
+    } catch { return { bg: '#ffffff', fg: '#111827' }; }
+  }
+  function editLine(p, ln, box) {
+    const page = st.pages.indexOf(p); const top = ln.y - 0.9 * ln.fh, h = 1.18 * ln.fh; const c = sampleColours(p, ln.x - 1, top, ln.w + 2, h);
+    const cover = addItem({ type: 'cover', page, x: ln.x - 1, y: top, w: ln.w + 2, h, color: c.bg, hit: box });
+    const size = Math.round(ln.fh * 100) / 100;
+    const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - FONTS[ln.family].base * size, text: ln.str, font: ln.family, size, bold: ln.bold, color: c.fg, cover });
+    box.hidden = true; pick(it); startEdit(it);
+  }
+
   /* ----- images and signatures ----- */
   async function normaliseImage(blob) {
     const bmp = await createImageBitmap(blob); const jpg = /jpe?g/i.test(blob.type);
@@ -231,7 +292,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     for (const [i, it] of st.items.entries()) {
       prog(i / st.items.length);
       const pg = doc.getPage(it.page); const { R } = pageView(pg); const rot = degrees(R);
-      if (it.type === 'whiteout') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot }); }
+      if (it.type === 'cover') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: hexRgb(it.color), rotate: rot }); }
+      else if (it.type === 'whiteout') { const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawRectangle({ x: a.x, y: a.y, width: it.w, height: it.h, color: rgb(1, 1, 1), rotate: rot }); }
       else if (it.type === 'image') { const img = it.jpg ? await doc.embedJpg(it.bytes) : await doc.embedPng(it.bytes); const a = viewToPdf(pg, it.x, it.y + it.h); pg.drawImage(img, { x: a.x, y: a.y, width: it.w, height: it.h, rotate: rot }); }
       else if (it.type === 'path') { for (let k = 1; k < it.pts.length; k++) pg.drawLine({ start: viewToPdf(pg, ...it.pts[k - 1]), end: viewToPdf(pg, ...it.pts[k]), thickness: it.width, color: hexRgb(it.color), lineCap: LineCapStyle.Round }); }
       else if (it.type === 'text') {

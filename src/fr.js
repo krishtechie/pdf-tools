@@ -193,6 +193,9 @@ const exact = {
   "Changes": "Modifications", "We may change the service or these terms. The date at the top shows when they were last updated. These terms are governed by the laws of Canada.": "Nous pouvons modifier le service ou ces conditions. La date en haut indique leur dernière mise à jour. Ces conditions sont régies par les lois du Canada.", "Contact": "Contact",
   "Add at least 2 files.": "Ajoutez au moins 2 fichiers.", "Drag over at least one area to redact first.": "Glissez d'abord sur au moins une zone à caviarder.", "Fill in or add something first.": "Remplissez ou ajoutez d'abord quelque chose.", "just now": "à l'instant",
   "Français": "Français", "English": "Anglais", "EN": "EN", "FR": "FR",
+  "Check your inbox": "Vérifiez votre boîte de réception", "We sent a confirmation link to": "Nous avons envoyé un lien de confirmation à", "Open it to finish creating your account. The link works for 48 hours.": "Ouvrez-le pour terminer la création de votre compte. Le lien est valide pendant 48 heures.",
+  "We sent an email to": "Nous avons envoyé un courriel à", "It has a link to choose a new password, which works for one hour.": "Il contient un lien pour choisir un nouveau mot de passe, valide pendant une heure.", "Send it again": "Renvoyer", "Sent again. It can take a minute to arrive.": "Renvoyé. Il peut mettre une minute à arriver.",
+  "Nothing after a few minutes? Check your spam or junk folder, and that the address above is spelled correctly.": "Rien après quelques minutes? Vérifiez vos pourriels, et que l'adresse ci-dessus est bien écrite.", "We sent the confirmation link again. Check your inbox and spam folder.": "Nous avons renvoyé le lien de confirmation. Vérifiez votre boîte de réception et vos pourriels.", "Close": "Fermer",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

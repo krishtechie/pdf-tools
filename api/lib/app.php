@@ -202,18 +202,83 @@ function take_token(mixed $t, string $kind): ?array
     return $row['expires'] >= time() ? $row : null;
 }
 
-function send_mail(string $to, string $subject, string $text): bool
+// The wording of each account email, in English and French.
+const MAILS = [
+    'confirm' => [
+        'en' => ['Confirm your PDFMoosie account', 'Confirm your email', 'Welcome to PDFMoosie. Press the button to confirm this address and finish creating your account.', 'Confirm my email', 'The link works for 48 hours. If you did not create a PDFMoosie account, you can ignore this email and nothing will happen.'],
+        'fr' => ['Confirmez votre compte PDFMoosie', 'Confirmez votre courriel', 'Bienvenue sur PDFMoosie. Appuyez sur le bouton pour confirmer cette adresse et terminer la création de votre compte.', 'Confirmer mon courriel', "Le lien est valide pendant 48 heures. Si vous n'avez pas créé de compte PDFMoosie, vous pouvez ignorer ce courriel et rien ne se passera."],
+    ],
+    'exists' => [
+        'en' => ['You already have a PDFMoosie account', 'You already have an account', 'Someone tried to create a PDFMoosie account with this address, but one already exists. You can sign in with it.', 'Sign in', 'If you forgot your password, use "Forgot your password?" on the sign-in page. If this was not you, no action is needed.'],
+        'fr' => ['Vous avez déjà un compte PDFMoosie', 'Vous avez déjà un compte', "Quelqu'un a tenté de créer un compte PDFMoosie avec cette adresse, mais il en existe déjà un. Vous pouvez vous y connecter.", 'Connexion', "Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié? » sur la page de connexion. Si ce n'était pas vous, aucune action n'est requise."],
+    ],
+    'noaccount' => [
+        'en' => ['Your PDFMoosie password request', 'No account uses this address', 'Someone asked to reset a PDFMoosie password for this address, but there is no account for it. If that was you, you may have signed up with a different email, or you can create an account now.', 'Create an account', 'If this was not you, no action is needed.'],
+        'fr' => ['Votre demande de mot de passe PDFMoosie', "Aucun compte n'utilise cette adresse", "Quelqu'un a demandé la réinitialisation d'un mot de passe PDFMoosie pour cette adresse, mais aucun compte n'y est associé. Si c'était vous, vous vous êtes peut-être inscrit avec un autre courriel, ou vous pouvez créer un compte maintenant.", 'Créer un compte', "Si ce n'était pas vous, aucune action n'est requise."],
+    ],
+    'reset' => [
+        'en' => ['Reset your PDFMoosie password', 'Choose a new password', 'We received a request to reset the password for your PDFMoosie account. Press the button to choose a new one.', 'Choose a new password', 'The link works for one hour. If you did not ask for this, you can ignore this email and your password stays the same.'],
+        'fr' => ['Réinitialisez votre mot de passe PDFMoosie', 'Choisissez un nouveau mot de passe', 'Nous avons reçu une demande de réinitialisation du mot de passe de votre compte PDFMoosie. Appuyez sur le bouton pour en choisir un nouveau.', 'Choisir un nouveau mot de passe', "Le lien est valide pendant une heure. Si vous n'avez pas fait cette demande, vous pouvez ignorer ce courriel et votre mot de passe reste le même."],
+    ],
+];
+const MAIL_FOOT = [
+    'en' => ['If the button does not work, copy this link into your browser:', 'You are receiving this because this address was used at', 'Friendly PDF tools that keep your files on your own device. Made in Canada.'],
+    'fr' => ['Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :', 'Vous recevez ce courriel parce que cette adresse a été utilisée sur', 'Des outils PDF sympathiques qui gardent vos fichiers sur votre appareil. Fait au Canada.'],
+];
+
+function mail_lang(mixed $v): string { return $v === 'fr' ? 'fr' : 'en'; }
+
+// The designed version of an account email: logo, heading, a short message, one button and a plain footer.
+function mail_html(string $title, string $lead, string $button, string $link, string $note, string $lang): string
+{
+    $e = fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $f = MAIL_FOOT[$lang]; $site = base_url(); $host = preg_replace('~^https?://~', '', $site);
+    $font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+    $tbl = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"'; $pad = 'padding-left:36px;padding-right:36px;';
+    return "<!DOCTYPE html>\r\n<html lang=\"$lang\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" . $e($title) . "</title></head>\r\n"
+        . "<body style=\"margin:0;padding:0;background:#f4f5f8;\">\r\n"
+        . "<table $tbl style=\"background:#f4f5f8;\"><tr><td align=\"center\" style=\"padding:28px 12px;\">\r\n"
+        . "<table $tbl bgcolor=\"#ffffff\" style=\"max-width:540px;background:#ffffff;border-radius:14px;\">\r\n"
+        . "<tr><td style=\"padding-top:32px;$pad\"><a href=\"" . $e($site) . "\" style=\"text-decoration:none;\"><img src=\"" . $e($site) . "/assets/brand/logo-email.png\" width=\"170\" alt=\"PDFMoosie\" style=\"display:block;border:0;width:170px;height:auto;{$font}font-size:22px;font-weight:700;color:#102B60;\"></a></td></tr>\r\n"
+        . "<tr><td style=\"{$font}font-size:27px;line-height:34px;font-weight:700;color:#102B60;padding-top:28px;$pad\">" . $e($title) . "</td></tr>\r\n"
+        . "<tr><td style=\"padding-top:16px;$pad\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td width=\"56\" height=\"4\" bgcolor=\"#E52427\" style=\"background:#E52427;font-size:0;line-height:0;border-radius:2px;\">&nbsp;</td></tr></table></td></tr>\r\n"
+        . "<tr><td style=\"{$font}font-size:16px;line-height:25px;color:#33405c;padding-top:22px;$pad\">" . $e($lead) . "</td></tr>\r\n"
+        . "<tr><td style=\"padding-top:26px;$pad\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td bgcolor=\"#E52427\" style=\"background:#E52427;border-radius:10px;\">"
+        . "<a href=\"" . $e($link) . "\" style=\"display:inline-block;padding:14px 26px;{$font}font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;\">" . $e($button) . "</a></td></tr></table></td></tr>\r\n"
+        . "<tr><td style=\"{$font}font-size:14px;line-height:22px;color:#56607a;padding-top:22px;$pad\">" . $e($note) . "</td></tr>\r\n"
+        . "<tr><td style=\"{$font}font-size:12.5px;line-height:19px;color:#7a849b;padding-top:18px;$pad\">" . $e($f[0]) . "<br><a href=\"" . $e($link) . "\" style=\"color:#102B60;word-break:break-all;\">" . $e($link) . "</a></td></tr>\r\n"
+        . "<tr><td style=\"padding-top:28px;$pad\"><table $tbl><tr><td height=\"1\" bgcolor=\"#e1e5ef\" style=\"background:#e1e5ef;font-size:0;line-height:0;\">&nbsp;</td></tr></table></td></tr>\r\n"
+        . "<tr><td style=\"{$font}font-size:12.5px;line-height:19px;color:#7a849b;padding-top:18px;padding-bottom:30px;$pad\">" . $e($f[1]) . " <a href=\"" . $e($site) . "\" style=\"color:#102B60;\">" . $e($host) . "</a>.<br>" . $e($f[2]) . "</td></tr>\r\n"
+        . "</table>\r\n</td></tr></table>\r\n</body></html>";
+}
+
+// Sends one of the account emails ($kind is a key of MAILS) with its link, in the visitor's language.
+function notify(string $to, string $kind, string $link, string $lang): bool
+{
+    [$subject, $title, $lead, $button, $note] = MAILS[$kind][$lang];
+    $text = "$title\n\n$lead\n\n$button:\n$link\n\n$note";
+    return send_mail($to, $subject, $text, mail_html($title, $lead, $button, $link, $note, $lang));
+}
+
+function send_mail(string $to, string $subject, string $text, ?string $html = null): bool
 {
     $c = cfg();
     $text .= "\n\n" . $c['site_name'] . "\n" . base_url() . "\n";
-    if ($c['env'] === 'test') return (bool) file_put_contents(data_dir() . '/mail.log', json_encode(['to' => $to, 'subject' => $subject, 'text' => $text]) . "\n", FILE_APPEND | LOCK_EX);
+    if ($c['env'] === 'test') return (bool) file_put_contents(data_dir() . '/mail.log', json_encode(['to' => $to, 'subject' => $subject, 'text' => $text, 'html' => $html]) . "\n", FILE_APPEND | LOCK_EX);
     $from = $c['mail_from'] ?: 'no-reply@' . host();
     $domain = substr(strrchr($from, '@') ?: '@' . host(), 1);
     // Sent from a real mailbox, with the headers mail providers expect, so messages are less likely to be treated as spam.
-    $headers = ['From: ' . $c['site_name'] . " <$from>", "Reply-To: $from", 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>", 'Date: ' . date('r'), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated'];
+    $headers = ['From: ' . $c['site_name'] . " <$from>", "Reply-To: $from", 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>", 'Date: ' . date('r'), 'MIME-Version: 1.0', 'Auto-Submitted: auto-generated'];
+    $text = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $text));
+    if ($html === null) { $headers[] = 'Content-Type: text/plain; charset=UTF-8'; $headers[] = 'Content-Transfer-Encoding: 8bit'; $body = $text; }
+    else {
+        // Both a plain and a designed version travel together; the mail app shows whichever it prefers.
+        $b = 'pdfmoosie-' . bin2hex(random_bytes(12)); $headers[] = "Content-Type: multipart/alternative; boundary=\"$b\"";
+        $body = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n$text\r\n--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n$html\r\n--$b--\r\n";
+    }
     // Plain subjects go out as they are; only subjects with accents are encoded.
     $subj = preg_match('/[^\x20-\x7E]/', $subject) ? '=?UTF-8?B?' . base64_encode($subject) . '?=' : $subject;
-    return @mail($to, $subj, $text, implode("\r\n", $headers), '-f' . $from);
+    return @mail($to, $subj, $body, implode("\r\n", $headers), '-f' . $from);
 }
 
 /* Saved documents are encrypted on disk with a key that lives only in the data folder. */

@@ -2,6 +2,7 @@
 // Files only reach the server when the person presses "Save to my account".
 import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
 import { SITE } from './config.js';
+import { privacyPage, termsPage } from './pages.js';
 
 export const auth = { user: null, usage: null, ready: null, google: false };
 const announce = () => window.dispatchEvent(new CustomEvent('pdfmoosie:auth'));
@@ -76,7 +77,7 @@ function shell(root, title, lead, ...kids) {
   const box = el('div', { class: 'auth-box' }, el('h1', { text: title }), lead ? el('p', { class: 'muted auth-lead', text: lead }) : null, kids);
   root.append(el('div', { class: 'auth' },
     el('div', { class: 'auth-main' }, el('div', { class: 'auth-top' }, el('a', { class: 'brand', href: '#/', 'aria-label': 'PDFMoosie home' }, el('img', { src: 'assets/brand/logo.webp', alt: 'PDFMoosie' })), el('span', { class: 'auth-tools' }, langButton(), themeButton())), box,
-      el('p', { class: 'auth-foot muted' }, link('Privacy', '#/privacy'), link('Terms', '#/terms'), link('All tools', '#/'))),
+      el('p', { class: 'auth-foot muted' }, legalLink('Privacy', 'privacy'), legalLink('Terms', 'terms'), link('All tools', '#/'))),
     el('aside', { class: 'auth-side' }, el('img', { class: 'auth-moosie', src: 'assets/brand/moosie.webp', alt: '' }), el('h2', { text: 'One account for every PDF job' }),
       el('ul', { class: 'perks' }, PERKS.map(([i, t, d]) => el('li', {}, el('span', { class: 'perk-icon' }, icon(i, 20)), el('div', {}, el('strong', { text: t }), el('span', { text: d }))))),
       el('p', { class: 'auth-note', text: 'Every tool still works without an account.' }))));
@@ -91,26 +92,40 @@ function googleBlock() {
   return box;
 }
 
+// Shown after a form sends an email: says where it went and offers to send it again.
+function sentPanel(box, email, title, lead, note, again) {
+  const status = el('p', { class: 'form-note', role: 'status' });
+  const resend = btn('Send it again', { class: 'ghost', icon: 'refresh-cw', onclick: async () => { resend.disabled = true; status.className = 'form-note'; status.textContent = ''; try { await again(); status.textContent = t('Sent again. It can take a minute to arrive.'); status.classList.add('good'); } catch (e) { status.textContent = t(e instanceof UserError ? e.message : 'Something went wrong. Please try again.'); status.classList.add('bad'); } setTimeout(() => { resend.disabled = false; }, 20000); } });
+  box.replaceChildren(el('div', { class: 'sent-panel' }, el('div', { class: 'sent-icon' }, icon('mail', 30)), el('h1', { text: title }), el('p', { class: 'muted auth-lead' }, lead, ' ', el('strong', { class: 'sent-to' }, document.createTextNode(email)), '.'), el('p', { class: 'muted', text: note }),
+    el('div', { class: 'sent-actions' }, resend, el('a', { class: 'btn primary', href: '#/login' }, el('span', { text: 'Back to sign in' }))), status,
+    el('p', { class: 'muted sent-tip', text: 'Nothing after a few minutes? Check your spam or junk folder, and that the address above is spelled correctly.' })));
+}
+// Privacy and terms open in a window on top of the page, so a half-filled form is not lost.
+function legalLink(text, kind) {
+  return el('button', { type: 'button', class: 'linkbtn inline-btn', text, onclick: () => { const body = el('div', { class: 'legal-modal' }); (kind === 'privacy' ? privacyPage : termsPage)(body); modal(kind === 'privacy' ? 'Privacy policy' : 'Terms of use', body, [{ label: 'Close', primary: true, value: () => true }]); } });
+}
+
 /* ----- pages ----- */
 export function loginPage(root, params) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password', 'Your password');
   const resend = el('p', { class: 'muted', hidden: true }); const why = NOTICES[params?.get('notice')];
   shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', why ? el('p', { class: 'form-note bad auth-notice', role: 'alert', text: why }) : null, googleBlock(), form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
     try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/account'; }
-    catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { const j = await api('resend', { method: 'POST', body: { email: email.value } }); toast(j.message, 'info'); } catch (x) { toast(x); } } })); } throw e; }
+    catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { await api('resend', { method: 'POST', body: { email: email.value, lang: lang() } }); toast('We sent the confirmation link again. Check your inbox and spam folder.', 'info'); } catch (x) { toast(x); } } })); } throw e; }
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
 export function signupPage(root) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' });
-  shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
-    form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', link('Terms', '#/terms'), ' and have read the ', link('Privacy policy', '#/privacy'), '.'))], 'Create account', async () => {
+  const box = shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
+    form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
-      const j = await api('signup', { method: 'POST', body: { email: email.value, password: pass.value } }); pass.value = ''; return j.message + ' Open the link in it to finish, then sign in.';
+      const to = email.value.trim(); await api('signup', { method: 'POST', body: { email: to, password: pass.value, lang: lang() } });
+      sentPanel(box, to, 'Check your inbox', 'We sent a confirmation link to', 'Open it to finish creating your account. The link works for 48 hours.', () => api('resend', { method: 'POST', body: { email: to, lang: lang() } }));
     }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login')));
 }
 export function forgotPage(root) {
   const email = input('email', 'username', 'you@example.com');
-  shell(root, 'Forgot your password?', 'Enter your email and we will send a link to choose a new one.', form([field('Email', boxed('mail', email))], 'Send reset link', async () => (await api('forgot', { method: 'POST', body: { email: email.value } })).message), el('p', { class: 'muted acct-alt' }, link('Back to sign in', '#/login')));
+  const box = shell(root, 'Forgot your password?', 'Enter your email and we will send a link to choose a new one.', form([field('Email', boxed('mail', email))], 'Send reset link', async () => { const to = email.value.trim(); const send = () => api('forgot', { method: 'POST', body: { email: to, lang: lang() } }); await send(); sentPanel(box, to, 'Check your inbox', 'We sent an email to', 'It has a link to choose a new password, which works for one hour.', send); }), el('p', { class: 'muted acct-alt' }, link('Back to sign in', '#/login')));
 }
 export function resetPage(root, params) {
   const pass = input('password', 'new-password', 'At least 10 characters');

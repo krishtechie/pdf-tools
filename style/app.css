@@ -555,3 +555,14 @@ html[data-theme=dark] .seg-btn.on{background:#243251;color:#fff}
 @media(min-width:1500px){.auth-side .auth-moosie{width:100%;max-width:480px;height:270px}}
 @media(max-width:860px){.auth-side .auth-moosie{height:150px}}
 .auth-tools{display:flex;gap:8px}
+
+/* "check your inbox" panel and the policy window */
+.sent-icon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:var(--accent-soft);color:var(--red);margin-bottom:18px}
+.sent-panel .auth-lead{margin-bottom:8px}.sent-to{color:var(--navy);word-break:break-all}
+.sent-actions{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 12px}.sent-actions .btn{height:48px;border-radius:12px;padding:0 18px}
+.sent-tip{font-size:13.5px;margin-top:14px;padding-top:16px;border-top:1px solid var(--line)}
+.inline-btn{font:inherit;font-weight:700;color:var(--navy);text-decoration:underline;padding:0;background:none;border:0;cursor:pointer}.inline-btn:hover{color:var(--red)}
+.auth-foot .inline-btn{font-weight:500;color:var(--muted)}
+.modal:has(.legal-modal){width:min(760px,94vw);max-width:none}
+.legal-modal{max-height:62vh;overflow:auto;margin:0 -6px;padding:0 6px}.legal-modal .tool-body{padding:0;margin:0}.legal-modal .legal{border:0;box-shadow:none;padding:0;max-width:none;background:transparent}
+html[data-theme=dark] .inline-btn{color:#dfe6f7}html[data-theme=dark] .auth-foot .inline-btn{color:var(--muted)}

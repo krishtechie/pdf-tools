@@ -34,16 +34,17 @@ switch ("$method $a") {
         }
         if (!(int) $u['verified']) {
             $t = make_token((int) $u['id'], 'verify', 2 * 86400);
-            send_mail($email, 'Confirm your PDFMoosie account', "Welcome to PDFMoosie.\n\nConfirm your email address to finish creating your account:\n" . base_url() . "/#/verify?token=$t\n\nThe link works for 48 hours. If you did not ask for this, you can ignore this email.");
+            notify($email, 'confirm', base_url() . "/#/verify?token=$t", mail_lang($in['lang'] ?? ''));
         } else {
-            send_mail($email, 'You already have a PDFMoosie account', "Someone tried to create a PDFMoosie account with this address, but you already have one.\n\nSign in here:\n" . base_url() . "/#/login\n\nIf you forgot your password, use \"Forgot password\" on that page.");
+            notify($email, 'exists', base_url() . '/#/login', mail_lang($in['lang'] ?? ''));
         }
         out(['ok' => true, 'message' => $GENERIC]); // same answer whether or not the address was already registered
 
     case 'POST resend':
-        $email = clean_email(body()['email'] ?? ''); limit('resend', $email, 3, 3600);
+        $in = body(); $email = clean_email($in['email'] ?? ''); limit('resend', $email, 3, 3600);
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-        if ($u && !(int) $u['verified']) { $t = make_token((int) $u['id'], 'verify', 2 * 86400); send_mail($email, 'Confirm your PDFMoosie account', "Confirm your email address to finish creating your account:\n" . base_url() . "/#/verify?token=$t\n\nThe link works for 48 hours."); }
+        if ($u && !(int) $u['verified']) { $t = make_token((int) $u['id'], 'verify', 2 * 86400); notify($email, 'confirm', base_url() . "/#/verify?token=$t", mail_lang($in['lang'] ?? '')); }
+        elseif ($u) notify($email, 'exists', base_url() . '/#/login', mail_lang($in['lang'] ?? ''));
         out(['ok' => true, 'message' => $GENERIC]);
 
     case 'POST verify':
@@ -79,9 +80,11 @@ switch ("$method $a") {
         out(['ok' => true]);
 
     case 'POST forgot':
-        $email = clean_email(body()['email'] ?? ''); limit('forgot', $email, 3, 3600); limit('forgot_ip', client_ip(), 10, 3600);
+        $in = body(); $email = clean_email($in['email'] ?? ''); limit('forgot', $email, 3, 3600); limit('forgot_ip', client_ip(), 10, 3600);
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-        if ($u) { $t = make_token((int) $u['id'], 'reset', 3600); send_mail($email, 'Reset your PDFMoosie password', "Use this link to choose a new password:\n" . base_url() . "/#/reset?token=$t\n\nThe link works for one hour. If you did not ask for this, you can ignore this email and your password stays the same."); }
+        // Every request gets an email, so the page can say one was sent without revealing whether the address has an account.
+        if ($u) { $t = make_token((int) $u['id'], 'reset', 3600); notify($email, 'reset', base_url() . "/#/reset?token=$t", mail_lang($in['lang'] ?? '')); }
+        else notify($email, 'noaccount', base_url() . '/#/signup', mail_lang($in['lang'] ?? ''));
         out(['ok' => true, 'message' => $GENERIC]);
 
     case 'POST reset':

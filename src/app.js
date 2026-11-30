@@ -257,7 +257,7 @@ async function renderRecent(host) {
   const items = getSetting('recent', true) ? await recentList() : [];
   if (!items.length) { host.replaceChildren(); host.style.padding = ''; return; }
   host.style.padding = host.dataset.flat ? '0' : '34px 28px 0';
-  host.replaceChildren(
+  host.replaceChildren(...[
     el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Recent files' }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear all', onclick: async () => { await recentClear(); renderRecent(host); } })),
     el('div', { class: 'recent' }, (host.dataset.all ? items : items.slice(0, 4)).map((r) => {
@@ -269,7 +269,7 @@ async function renderRecent(host) {
           isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', title: 'Open in Edit PDF', onclick: () => { setPending(new File([r.blob], r.name, { type: 'application/pdf' })); location.hash = '#/edit'; } }) : null,
           btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Remove from recent files', onclick: async () => { await recentDelete(r.id); renderRecent(host); } })));
     })),
-    items.length > 4 && !host.dataset.all ? el('button', { type: 'button', class: 'linkbtn more', text: `Show all ${items.length} recent files`, onclick: () => { host.dataset.all = '1'; renderRecent(host); } }) : null);
+    items.length > 4 && !host.dataset.all ? el('button', { type: 'button', class: 'linkbtn more', text: `Show all ${items.length} recent files`, onclick: () => { host.dataset.all = '1'; renderRecent(host); } }) : null].filter(Boolean));
 }
 
 let homeKind = '';

@@ -1,4 +1,4 @@
-# PDF Tools
+# PDFMoosie
 
 A free, private set of PDF tools that runs entirely in the browser. Files are processed on the visitor's own device and are never uploaded, so the site is plain static files and works on any shared hosting.
 

@@ -1,7 +1,7 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, baseName, progressView, resultsView } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, baseName, progressView, resultsView } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
 // and embedded in the saved PDF, so what you see is what you get.
@@ -40,7 +40,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
-    try { st.f = await readPdf(file); await build(); if (startSign) addSignature(); } catch (e) { toast(e); body.remove(); editor(root, { mode, startSign }); }
+    try { st.f = await readPdf(file); rememberPdf(file); await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
 
   /* ----- layout ----- */
@@ -63,7 +63,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       for (const k of ['font', 'size', 'color']) ui[k].addEventListener('input', applyProps);
       bar.append(el('div', { class: 'ed-props' }, ui.font, ui.size, ui.bold, ui.italic, ui.color));
     }
+    const another = () => { forgetPdf(); body.remove(); editor(root, { mode }); };
     bar.append(el('div', { class: 'spacer' }),
+      btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: another }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
       btn('', { class: 'icon ghost', icon: 'redo-2', title: 'Redo', onclick: redo }),
       btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) }),
@@ -397,7 +399,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     try {
       const blob = redact ? await exportRedacted(prog.set) : await exportEdited(prog.set);
       const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });
-      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob }], { onReset: () => { [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
+      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob }], { onReset: () => { forgetPdf(); [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
         note: redact ? 'Redacted pages were rebuilt as images. The covered content is permanently removed from them.' : null });
       res.lastChild.prepend(back); body.replaceChildren(res);
     } catch (e) { body.replaceChildren(...view); layout(); toast(e); }

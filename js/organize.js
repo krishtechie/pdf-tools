@@ -1,5 +1,5 @@
 // Organize pages: reorder by dragging, rotate, delete, and combine pages from several PDFs.
-import { PDFLib, UserError, el, btn, icon, toast, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName } from './core.js';
+import { PDFLib, UserError, el, btn, icon, toast, rememberPdf, forgetPdf, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName } from './core.js';
 
 export function organize(root) {
   const st = { pages: [] };
@@ -13,7 +13,7 @@ export function organize(root) {
 
   async function add(files) {
     const prog = progressView('Reading…'); body.replaceChildren(prog.node);
-    try { for (const f of files) { const d = await readPdf(f); for (let i = 0; i < d.pages; i++) st.pages.push({ doc: d, index: i, rot: 0 }); } } catch (e) { toast(e); }
+    try { for (const f of files) { const d = await readPdf(f); for (let i = 0; i < d.pages; i++) st.pages.push({ doc: d, index: i, rot: 0 }); rememberPdf(f); } } catch (e) { forgetPdf(); toast(e); }
     render();
   }
   function card(p) {
@@ -23,7 +23,7 @@ export function organize(root) {
       el('div', { class: 'pg-actions' },
         btn('', { class: 'icon ghost', icon: 'copy', iconSize: 16, title: 'Duplicate page', onclick: () => { const c = { ...p, canvas: null }; st.pages.splice(st.pages.indexOf(p) + 1, 0, c); node.after(card(c)); count(); } }),
         btn('', { class: 'icon ghost', icon: 'rotate-cw', iconSize: 16, title: 'Rotate page', onclick: () => { p.rot = (p.rot + 90) % 360; spin(p); } }),
-        btn('', { class: 'icon ghost danger', icon: 'trash-2', iconSize: 16, title: 'Delete page', onclick: () => { st.pages.splice(st.pages.indexOf(p), 1); node.remove(); count(); if (!st.pages.length) render(); } })));
+        btn('', { class: 'icon ghost danger', icon: 'trash-2', iconSize: 16, title: 'Delete page', onclick: () => { st.pages.splice(st.pages.indexOf(p), 1); node.remove(); count(); if (!st.pages.length) { forgetPdf(); render(); } } })));
     node._page = p; io.observe(node); return node;
   }
   let counter;
@@ -38,7 +38,7 @@ export function organize(root) {
       btn('Blank page', { class: 'ghost', icon: 'file-plus', title: 'Add a blank page at the end, then drag it into place', onclick: addBlank }),
       btn('Rotate all', { class: 'ghost', icon: 'rotate-cw', onclick: () => st.pages.forEach((p) => { p.rot = (p.rot + 90) % 360; spin(p); }) }),
       counter, el('div', { class: 'spacer' }),
-      btn('Start over', { class: 'ghost', onclick: () => { st.pages = []; render(); } }),
+      btn('Start over', { class: 'ghost', onclick: () => { st.pages = []; forgetPdf(); render(); } }),
       btn('Save PDF', { class: 'primary run', onclick: save }));
     const panel = el('div', {}, bar, el('p', { class: 'muted', text: 'Drag pages to reorder them. On a phone, press and hold a page, then drag.' }), grid);
     bindDrop(panel, add); body.replaceChildren(panel); count();
@@ -68,7 +68,7 @@ export function organize(root) {
       }
       const docs = new Set(real.map((p) => p.doc));
       const name = docs.size === 1 ? baseName([...docs][0].name) + '-organized.pdf' : 'organized.pdf';
-      body.replaceChildren(resultsView([{ name, blob: await saveDoc(out) }], { onReset: () => { st.pages = []; render(); } }));
+      body.replaceChildren(resultsView([{ name, blob: await saveDoc(out) }], { onReset: () => { st.pages = []; forgetPdf(); render(); } }));
     } catch (e) { body.replaceChildren(view); toast(e); }
   }
   render();

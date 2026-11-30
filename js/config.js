@@ -1,5 +1,5 @@
 // Change the public name of the site here.
-export const SITE = { name: 'PDF Tools', tagline: 'Merge, split, edit, sign, compress and convert, right in your browser. Free, with no account.' };
+export const SITE = { name: 'PDFMoosie', tagline: 'Edit, sign, merge and tidy any PDF right in your browser. Moosie never uploads your files.' };
 
 // Domains this copy is licensed to run on. Add yours here if you move the site.
 export const LICENSED_HOSTS = ['krishdesigns.com', 'localhost', '127.0.0.1'];

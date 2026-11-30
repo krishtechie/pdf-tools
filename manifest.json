@@ -1,12 +1,12 @@
 {
- "name": "PDF Tools",
- "short_name": "PDF Tools",
+ "name": "PDFMoosie",
+ "short_name": "PDFMoosie",
  "description": "Private PDF tools that run on your device.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f5f6f1",
- "theme_color": "#143a2c",
+ "background_color": "#fff6ec",
+ "theme_color": "#102B60",
  "icons": [
   {
    "src": "assets/icon-192.png",

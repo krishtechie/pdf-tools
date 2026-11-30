@@ -32,7 +32,6 @@ const GROUPS = ['Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
-document.querySelectorAll('[data-brand]').forEach((n) => { n.textContent = SITE.name; });
 for (const g of GROUPS) {
   nav.append(el('div', { class: 'nav-group', text: g }));
   for (const t of TOOLS.filter((x) => x.group === g)) nav.append(el('a', { class: 'nav-link', href: '#/' + t.id, 'data-id': t.id }, icon(t.icon, 17), el('span', { text: t.name })));
@@ -43,31 +42,97 @@ document.getElementById('scrim').addEventListener('click', closeMenu);
 // Stop the browser from opening a PDF dropped outside a drop area.
 for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.preventDefault());
 
+const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+const openInEditor = (file) => { if (!file) return; setPending(file); location.hash = '#/edit'; };
+
+// Moosie as a 3D die-cut standee: stacked copies of the artwork give it thickness, and the leaf,
+// sparks and labels sit at different depths so everything shifts as it turns toward the pointer.
+function moosieStage() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const moose = el('div', { class: 'moose' });
+  for (let i = 9; i >= 0; i--) { const img = el('img', { src: 'assets/brand/moosie.webp', alt: '', draggable: false, class: i ? 'edge' : '' }); img.style.transform = `translateZ(${-i * 2.4}px)`; moose.append(img); }
+  const chip = (cls, ic, text) => el('div', { class: 'chip ' + cls }, icon(ic, 18), el('span', { text }));
+  const bubble = el('div', { class: 'bubble', text: "Hi, I'm Moosie!" });
+  const standee = el('div', { class: 'standee' }, el('div', { class: 'floor' }),
+    el('div', { class: 'leaf3d' }, el('img', { src: 'assets/brand/leaf.webp', alt: '', draggable: false })), moose,
+    el('div', { class: 'spark3d' }, el('img', { src: 'assets/brand/sparks.webp', alt: '', draggable: false })),
+    chip('c1', 'signature', 'Signed in seconds'), chip('c2', 'shield-check', 'Nothing uploaded'), chip('c3', 'combine', '3 files merged'), bubble);
+  const stage = el('div', { class: 'stage3d', role: 'img', 'aria-label': 'Moosie the moose holding a PDF. Drag to turn him, or drop a PDF on him to edit it.' },
+    el('div', { class: 'float' }, standee), el('div', { class: 'stage-hint', text: 'Drag to spin Moosie, or drop a PDF on him' }));
+  const tips = ['Drop a PDF on me to edit it.', 'Your files never leave your device.', 'I can sign in five handwriting styles.', 'I work offline too, eh.', "Hi, I'm Moosie!"]; let tip = 0, hideTip;
+  const say = (text) => { bubble.textContent = text; bubble.classList.add('show'); clearTimeout(hideTip); hideTip = setTimeout(() => bubble.classList.remove('show'), 3200); };
+  let tx = 0, ty = 0, cx = 0, cy = 0, idle = true, wake, drag = null;
+  const rest = () => { clearTimeout(wake); wake = setTimeout(() => { idle = true; }, 2200); };
+  const frame = (t) => {
+    if (!stage.isConnected) return;
+    if (idle && !reduce) { tx = Math.sin(t / 1700) * 10; ty = Math.sin(t / 2300) * 3; }
+    cx += (tx - cx) * 0.09; cy += (ty - cy) * 0.09; standee.style.transform = `rotateX(${cy.toFixed(2)}deg) rotateY(${cx.toFixed(2)}deg)`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const look = (e) => { if (drag || reduce) return; const r = stage.getBoundingClientRect(); idle = false; tx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width / 2))) * 22; ty = -Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height / 2))) * 9; rest(); };
+  stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, base: cx, moved: false }; idle = false; clearTimeout(wake); stage.classList.add('dragging'); stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; tx = Math.max(-70, Math.min(70, drag.base + dx * 0.45)); ty = 0; });
+  const release = () => { if (!drag) return; const moved = drag.moved; drag = null; stage.classList.remove('dragging'); tx = 0; ty = 0; rest(); if (!moved) { moose.classList.remove('hop'); void moose.offsetWidth; moose.classList.add('hop'); say(tips[tip++ % tips.length]); } };
+  stage.addEventListener('pointerup', release); stage.addEventListener('pointercancel', release);
+  stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('dropping'); });
+  stage.addEventListener('dragleave', () => stage.classList.remove('dropping'));
+  stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('dropping'); const f = [...(e.dataTransfer?.files || [])].find((x) => /pdf$/i.test(x.type) || /\.pdf$/i.test(x.name)); if (f) openInEditor(f); else say('That is not a PDF. Try another file.'); });
+  setTimeout(() => { if (stage.isConnected) say("Hi, I'm Moosie!"); }, 900);
+  return { stage, look };
+}
+
 function home() {
-  const wrap = el('div', { class: 'home' },
-    el('div', { class: 'hero' }, el('h1', {}, 'Fix any PDF. ', el('mark', { text: 'Nothing leaves your device.' })), el('p', { text: SITE.tagline }),
-      el('div', { class: 'hero-facts' }, ['No uploads', 'No sign-up', 'No file limits'].map((b) => el('span', {}, icon('check', 15), el('span', { text: b }))))));
-  const recentHost = el('div'); wrap.append(recentHost); renderRecent(recentHost);
-  for (const g of GROUPS) {
-    wrap.append(el('h2', { class: 'group-title', text: g }), el('div', { class: 'cards' }, TOOLS.filter((t) => t.group === g).map((t) =>
-      el('a', { class: 'card', href: '#/' + t.id }, el('div', { class: 'card-icon' }, icon(t.icon, 22)), el('div', { class: 'card-name', text: t.name }), el('div', { class: 'card-blurb', text: t.blurb })))));
-  }
+  const { stage, look } = moosieStage();
+  const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
+  const navBtn = (label, id) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); scrollTo(id); } });
+  const logo = (src) => el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src, alt: SITE.name }));
+  const hero = el('section', { class: 'hero', onpointermove: look }, el('div', { class: 'wrap' },
+    el('div', { class: 'hero-copy' },
+      el('h1', {}, 'Every PDF job, ', el('em', { text: 'handled by Moosie.' })),
+      el('p', { class: 'lede', text: SITE.tagline }),
+      el('div', { class: 'hero-cta' }, pick, btn('Choose a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('See all ' + TOOLS.length + ' tools', { class: 'navy xl', onclick: () => scrollTo('tools') })),
+      el('div', { class: 'hero-facts' }, ['No uploads', 'No sign-up', 'No file limits'].map((b) => el('span', {}, icon('check', 16), el('span', { text: b }))))),
+    stage));
+  const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
+  const tools = el('section', { class: 'section', id: 'tools' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Pick a tool' }), el('p', { class: 'sub', text: 'Every tool is free and runs on your own device.' }),
+    GROUPS.map((g) => [el('h3', { class: 'group-title', text: g }), el('div', { class: 'cards' }, TOOLS.filter((t) => t.group === g).map((t) =>
+      el('a', { class: 'card', href: '#/' + t.id }, el('div', { class: 'card-icon' }, icon(t.icon, 22)), el('div', {}, el('div', { class: 'card-name', text: t.name }), el('div', { class: 'card-blurb', text: t.blurb })))))])));
+  const why = el('section', { class: 'section tint', id: 'why' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Why people trust Moosie with their files' }),
+    el('div', { class: 'why' }, [['shield-check', 'Your files stay with you', 'Moosie does the work inside your browser. Your PDFs are never uploaded, so there is nothing on a server to leak.'],
+      ['check', 'Free, with no account', 'No sign-up, no trial that runs out, no page limits. Open a tool and get on with it.'],
+      ['download', 'Works without internet', 'After your first visit the tools keep working offline, and you can install PDFMoosie like an app.']].map(([ic, h, p]) => el('div', {}, el('div', { class: 'card-icon' }, icon(ic, 26)), el('h3', { text: h }), el('p', { text: p }))))));
+  const how = el('section', { class: 'section', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Three steps, start to finish' }),
+    el('div', { class: 'steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or tap to choose a file from your device.'], ['Download the result', 'Save it, or pass it straight to another tool.']].map(([h, p]) => el('div', {}, el('h3', { text: h }), el('p', { text: p }))))));
+  const faq = el('section', { class: 'section tint', id: 'faq' }, el('div', { class: 'wrap' }, el('h2', { class: 'big', text: 'Good questions' }),
+    el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and saved on your own device. Nothing is sent to our server, and there are no ads or trackers.'],
+      ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account.'],
+      ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
+      ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text works line by line.'],
+      ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in the settings below.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
   const toggle = (key, def, label, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check' }, c, el('span', { text: label })); };
-  wrap.append(el('h2', { class: 'group-title', text: 'Settings' }), el('div', { class: 'settings' },
-    toggle('recent', true, 'Keep my recent files in this browser so I can download them again', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
-    toggle('clean', false, 'Remove author, software and date details from every file I save')),
-    el('p', { class: 'foot muted', text: 'Everything runs in your browser. Your files are processed on your own device and are never sent to a server. Recent files and settings are stored only in this browser.' }));
-  return wrap;
+  const foot = el('footer', { class: 'sitefoot' }, el('div', { class: 'wrap' },
+    el('div', {}, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'Friendly PDF tools that keep your files on your own device. Made in Canada.' })),
+    el('div', {}, el('h4', { text: 'Popular tools' }), ['edit', 'sign', 'forms', 'merge', 'compress'].map((id) => { const t = TOOLS.find((x) => x.id === id); return el('a', { href: '#/' + id, text: t.name }); })),
+    el('div', { class: 'settings' }, el('h4', { text: 'Privacy settings' }),
+      toggle('recent', true, 'Keep my recent files in this browser', async (on) => { if (!on) await recentClear(); renderRecent(recentHost); }),
+      toggle('clean', false, 'Remove author, software and date details from every file I save')),
+    el('div', { class: 'fine', text: '© 2026 PDFMoosie. All rights reserved. Your files are processed on your own device and never sent to a server.' })));
+  return el('div', { class: 'home' },
+    el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Why Moosie', 'why'), navBtn('How it works', 'how'), navBtn('Questions', 'faq')),
+      btn('Open the editor', { class: 'primary', onclick: () => { location.hash = '#/edit'; } }))),
+    hero, recentHost, tools, why, how, faq, foot);
 }
 
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
 async function renderRecent(host) {
   const items = getSetting('recent', true) ? await recentList() : [];
-  if (!items.length) { host.replaceChildren(); return; }
+  if (!items.length) { host.replaceChildren(); host.style.padding = ''; return; }
+  host.style.padding = '34px 28px 0';
   host.replaceChildren(
     el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Recent files' }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear all', onclick: async () => { await recentClear(); renderRecent(host); } })),
-    el('div', { class: 'recent' }, items.map((r) => {
+    el('div', { class: 'recent' }, (host.dataset.all ? items : items.slice(0, 4)).map((r) => {
       const tool = TOOLS.find((t) => t.id === r.tool); const isPdf = /\.pdf$/i.test(r.name);
       return el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon(tool ? tool.icon : 'file', 20)),
         el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: [tool?.name, fmtSize(r.size), ago(r.when)].filter(Boolean).join(', ') })),
@@ -75,7 +140,8 @@ async function renderRecent(host) {
           btn('Download', { class: 'ghost', icon: 'download', onclick: () => download(r.blob, r.name) }),
           isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', title: 'Open in Edit PDF', onclick: () => { setPending(new File([r.blob], r.name, { type: 'application/pdf' })); location.hash = '#/edit'; } }) : null,
           btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Remove from recent files', onclick: async () => { await recentDelete(r.id); renderRecent(host); } })));
-    })));
+    })),
+    items.length > 4 && !host.dataset.all ? el('button', { type: 'button', class: 'linkbtn more', text: `Show all ${items.length} recent files`, onclick: () => { host.dataset.all = '1'; renderRecent(host); } }) : null);
 }
 
 function route() {
@@ -83,7 +149,7 @@ function route() {
   if (!licensed()) {
     document.title = 'Unlicensed copy';
     main.replaceChildren(el('div', { class: 'tool' }, el('div', { class: 'panel unlicensed' }, el('h1', { text: 'This is an unlicensed copy' }),
-      el('p', { class: 'muted', text: 'This site is running a copy of PDF Tools without permission from its owner. The original, free version is here:' }),
+      el('p', { class: 'muted', text: 'This site is running a copy of PDFMoosie without permission from its owner. The original, free version is here:' }),
       el('p', {}, el('a', { class: 'btn primary', href: HOME_URL, text: HOME_URL.replace('https://', '') })))));
     return;
   }
@@ -91,6 +157,7 @@ function route() {
   const tool = TOOLS.find((t) => t.id === id);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   main.replaceChildren();
+  document.body.classList.toggle('landing', !tool);
   window.scrollTo(0, 0);
   if (!tool) { document.title = SITE.name; main.append(home()); return; }
   document.title = `${tool.name} · ${SITE.name}`;

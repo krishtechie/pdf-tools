@@ -295,13 +295,17 @@ export async function recentClear() { try { await tx('readwrite', (s) => s.clear
 // A file handed from one screen to the next tool (used by "Open in editor" on recent files).
 let pending = null;
 export function setPending(file) { pending = file; }
+// The PDF you are working on is remembered while you move between tools, so you never have to add it twice.
+let current = null;
+export function rememberPdf(file) { current = file; }
+export function forgetPdf() { current = null; }
 // The app registers its tools here so a finished file can be passed straight to another tool.
 let nextTools = [];
 export function setNextTools(list) { nextTools = list; }
 
 /* ---------- Shared UI blocks ---------- */
 export function dropzone({ accept, multiple, onFiles, label, extra }) {
-  if (!licensed()) return el('div', { class: 'notice', text: 'This copy of PDF Tools is not licensed to run on this domain.' });
+  if (!licensed()) return el('div', { class: 'notice', text: 'This copy of PDFMoosie is not licensed to run on this domain.' });
   const input = el('input', { type: 'file', accept, multiple, hidden: true, onchange: () => { const f = [...input.files]; input.value = ''; if (f.length) onFiles(f); } });
   const zone = el('div', { class: 'dropzone', tabIndex: 0, role: 'button', 'aria-label': label },
     input, el('div', { class: 'dz-icon' }, icon('upload', 28)),
@@ -313,6 +317,7 @@ export function dropzone({ accept, multiple, onFiles, label, extra }) {
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   bindDrop(zone, onFiles);
   if (pending) { const f = pending; pending = null; queueMicrotask(() => onFiles([f])); }
+  else if (current && /pdf/i.test(accept || '')) { const f = current; queueMicrotask(() => onFiles([f])); }
   return zone;
 }
 export function bindDrop(node, onFiles) {
@@ -343,6 +348,7 @@ export function resultsView(results, { note, onReset, zipName }) {
   const foot = el('div', { class: 'row gap' });
   if (results.length > 1) foot.append(btn('Download all (.zip)', { class: 'primary dl-all', icon: 'download', onclick: async () => download(await zipFiles(results), zipName || 'files.zip') }));
   const pdfs = results.filter((r) => /\.pdf$/i.test(r.name));
+  if (pdfs.length === 1) rememberPdf(new File([pdfs[0].blob], pdfs[0].name, { type: 'application/pdf' })); // the finished file becomes the one you carry on with
   if (pdfs.length === 1 && nextTools.length) {
     const pick = select([['', 'Continue with another tool…'], ...nextTools.filter((t) => t.id !== toolId).map((t) => [t.id, t.name])], '');
     pick.classList.add('next-tool'); pick.setAttribute('aria-label', 'Continue with another tool');
@@ -374,10 +380,11 @@ export function fileTool(root, cfg) {
         else throw new UserError(`"${f.name}" is not an image.`);
       }
       if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);
-    } catch (e) { toast(e); }
+      if (kind === 'pdf' && loaded.length) rememberPdf(loaded[loaded.length - 1].file);
+    } catch (e) { forgetPdf(); toast(e); }
     render();
   }
-  function reset() { st.files = []; st.options = null; render(); }
+  function reset() { st.files = []; st.options = null; forgetPdf(); render(); }
 
   function fileRow(f, i) {
     const thumb = el('div', { class: 'thumb' });
@@ -388,7 +395,7 @@ export function fileTool(root, cfg) {
       thumb,
       el('div', { class: 'file-meta' }, el('div', { class: 'file-name', text: f.name }),
         el('div', { class: 'muted', text: fmtSize(f.size) + (f.pages ? ` · ${f.pages} page${f.pages === 1 ? '' : 's'}` : '') })),
-      btn('', { class: 'icon ghost', icon: 'x', title: 'Remove ' + f.name, onclick: () => { st.files.splice(st.files.indexOf(f), 1); if (!st.files.length) st.options = null; render(); } }));
+      btn('', { class: 'icon ghost', icon: 'x', title: 'Remove ' + f.name, onclick: () => { st.files.splice(st.files.indexOf(f), 1); if (!st.files.length) { st.options = null; forgetPdf(); } render(); } }));
   }
 
   function render() {

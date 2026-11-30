@@ -3,7 +3,7 @@
 export const SITE = { contact: '', name: 'PDFMoosie', tagline: 'Edit, sign, merge and tidy any PDF right in your browser. Moosie never uploads your files.' };
 
 // Domains this copy is licensed to run on. Add yours here if you move the site.
-export const LICENSED_HOSTS = ['krishdesigns.com', 'localhost', '127.0.0.1'];
+export const LICENSED_HOSTS = ['pdfmoosie.com', 'krishdesigns.com', 'localhost', '127.0.0.1'];
 export const HOME_URL = 'https://pdf.krishdesigns.com';
 // Build mark, used to recognise copies of this code.
 export const BUILD_MARK = 'pdt-1774e80d23f7';

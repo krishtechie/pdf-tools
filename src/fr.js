@@ -259,6 +259,7 @@ const exact = {
   "1 file selected": "1 fichier sélectionné", "Clear selection": "Effacer la sélection", "Delete 1 file?": "Supprimer 1 fichier?", "Files in your account are deleted for good. Files on this device are removed from the list.": "Les fichiers de votre compte sont supprimés définitivement. Les fichiers de cet appareil sont retirés de la liste.",
   "1 file deleted.": "1 fichier supprimé.", "Select all files shown": "Sélectionner tous les fichiers affichés", "Selected files": "Fichiers sélectionnés", "Keep for...": "Conserver pendant...", "Save to my account": "Enregistrer dans mon compte",
   "Select all": "Tout sélectionner",
+  "Preview": "Aperçu", "first pages of the first file": "premières pages du premier fichier",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

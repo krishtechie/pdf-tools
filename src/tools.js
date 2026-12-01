@@ -67,10 +67,19 @@ export function rotate(root) {
   let angle, range;
   fileTool(root, {
     multiple: true, action: 'Rotate',
-    options() {
+    options(files) {
       angle = select([['90', 'Right 90°'], ['270', 'Left 90°'], ['180', 'Upside down 180°']], '90');
       range = text('All pages');
-      return grid(field('Rotation', angle), field('Pages', range, 'Leave empty for all pages, or e.g. 1, 3-5.'));
+      // A live preview: the first pages of the first file, turned the way the result will be.
+      const f = files[0], shown = Math.min(f.pages, 12), cells = [];
+      const strip = el('div', { class: 'rot-strip' });
+      for (let n = 1; n <= shown; n++) { const cell = el('div', { class: 'rot-cell' }, el('div', { class: 'rot-page' }), el('span', { class: 'muted' }, document.createTextNode(String(n)))); cells.push(cell); strip.append(cell);
+        renderPage(f.pdf, n, { width: 220 }).then((r) => cell.firstChild.append(r.canvas)).catch(() => {}); }
+      const show = () => { let turn; try { turn = new Set(pagesFromInput(range.value, f.pages)); } catch { turn = new Set(); }
+        cells.forEach((c, i) => { const on = turn.has(i); c.classList.toggle('on', on); c.firstChild.style.transform = on ? `rotate(${angle.value}deg)` : ''; }); };
+      angle.addEventListener('change', show); range.addEventListener('input', show); show();
+      return el('div', {}, grid(field('Rotation', angle), field('Pages', range, 'Leave empty for all pages, or e.g. 1, 3-5.')),
+        el('div', { class: 'rot-preview' }, el('p', { class: 'muted' }, el('span', { text: 'Preview' }), f.pages > shown || files.length > 1 ? document.createTextNode(' · ') : null, f.pages > shown || files.length > 1 ? el('span', { text: 'first pages of the first file' }) : null), strip));
     },
     async run(files, prog) {
       const results = [];

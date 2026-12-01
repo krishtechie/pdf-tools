@@ -226,7 +226,8 @@ export function hexRgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
   return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
-export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/(\.pdf)+$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'document';
+// The name a result is built on. Labels added by earlier steps are dropped, so a file passed through several tools is named after the last one only.
+export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/(\.pdf)+$/i, '').replace(/(-(clean|compressed|cropped|filled|flattened|header-footer|numbered|organized|protected|rotated|unlocked|watermarked|edited|redacted|signed|searchable|text|merged))+$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'document';
 export function fmtSize(n) {
   if (n < 1024) return n + ' B';
   if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
@@ -314,9 +315,11 @@ function recentDb() {
 }
 const tx = async (mode, fn) => { const db = await recentDb(); return new Promise((res, rej) => { const t = db.transaction('recent', mode); const out = fn(t.objectStore('recent')); t.oncomplete = () => { db.close(); res(out.result); }; t.onerror = () => { db.close(); rej(t.error); }; }); };
 export async function recentList() { try { return ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.when - a.when); } catch { return []; } }
-export async function recentAdd(name, blob, tool) {
+export async function recentAdd(name, blob, tool, from) {
   if (!getSetting('recent', true) || blob.size > RECENT_MAX_BYTES || /\.zip$/i.test(name)) return;
   try {
+    // When a file moves on from one tool to the next, the earlier step is replaced, so each document appears once.
+    if (from) { const prev = (await recentList()).find((x) => x.name === from.name && x.size === from.size); if (prev) await recentDelete(prev.id); }
     await tx('readwrite', (s) => s.add({ name, blob, tool, size: blob.size, when: Date.now() }));
     const all = await recentList(); for (const old of all.slice(RECENT_MAX)) await recentDelete(old.id);
   } catch { /* private mode or storage full: recent list is optional */ }
@@ -404,8 +407,9 @@ export function resultsView(results, { note, onReset, zipName }) {
   const toolId = location.hash.replace(/^#\/?/, '');
   // A tool counts as used the moment it produces a result, however the person then keeps it (download, share, print or save to the account).
   if (results.length) window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
+  const cameFrom = current; let chain = Promise.resolve();
   for (const r of results) {
-    recentAdd(r.name, r.blob, toolId);
+    chain = chain.then(() => recentAdd(r.name, r.blob, toolId, cameFrom));
     const isPdf = /\.pdf$/i.test(r.name);
     list.append(el('div', { class: 'result-row' },
       el('div', { class: 'result-icon' }, icon('file', 20)),
@@ -487,7 +491,7 @@ export function fileTool(root, cfg) {
     const panel = el('div', { class: 'panel' }, list,
       cfg.multiple ? el('div', { class: 'row' }, morePicker, btn('Add more files', { class: 'ghost', icon: 'plus', onclick: () => morePicker.click() })) : null,
       st.options ? el('div', { class: 'options' }, st.options) : null,
-      el('div', { class: 'row gap end' }, btn('Start over', { class: 'ghost', onclick: reset }), go));
+      el('div', { class: 'row gap end' }, btn('Start over', { class: 'ghost big', onclick: reset }), go));
     bindDrop(panel, add);
     body.replaceChildren(panel);
   }

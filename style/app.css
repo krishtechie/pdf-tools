@@ -995,3 +995,15 @@ html[data-theme=dark] .f-all{color:var(--ink)}
 html[data-theme=dark] .sitebar .site-lang,html[data-theme=dark] .sitebar .site-theme,html[data-theme=dark] .sitebar .signin-btn{color:var(--ink)}html[data-theme=dark] .sitebar .site-lang:hover,html[data-theme=dark] .sitebar .site-theme:hover,html[data-theme=dark] .sitebar .signin-btn:hover{background:#1d2431}
 html[data-theme=dark] .sitebar .signup-btn{background:#e9edf6;border-color:#e9edf6;color:#0d1117}
 .sitebar .signup-btn,html[data-theme=dark] .sitebar .signup-btn{background:var(--red);border-color:var(--red);color:#fff}.sitebar .signup-btn:hover,html[data-theme=dark] .sitebar .signup-btn:hover{background:var(--accent-d);border-color:var(--accent-d)}
+
+.umenu-who span.avatar{color:#fff;font-size:15px;overflow:hidden}
+/* ----- administrator console ----- */
+.adm-tiles{grid-template-columns:repeat(4,1fr);margin-bottom:18px}.adm-tiles .dt-big{font-size:30px}
+.adm-panel{padding:20px 22px;border-radius:18px}.adm-tabs{flex-wrap:wrap}.adm-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--red);color:#fff;font-size:12px}
+.adm-who{display:flex;align-items:center;gap:10px;min-width:0}.adm-who div{display:flex;flex-direction:column;min-width:0}.adm-who .muted{font-size:13px}
+.adm-msg{max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}.adm-acts{white-space:nowrap;text-align:right}.adm-acts .btn{min-height:36px;padding:0 12px;font-size:14px;margin-left:6px}
+tr.adm-done td{opacity:.55}.adm-foot{margin:14px 0 0;font-size:13.5px}
+.adm-bars{display:grid;gap:10px}.adm-bar{display:grid;grid-template-columns:150px 1fr 110px;align-items:center;gap:12px;font-size:14.5px}.adm-bar-name{font-weight:600;color:var(--navy)}.adm-bar-track{height:10px;border-radius:99px;background:#eef0f6;overflow:hidden}.adm-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#B96A32,#E52427)}.adm-bar-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.keep-ask{display:block;margin:0 0 4px}
+@media(max-width:900px){.adm-tiles{grid-template-columns:1fr 1fr}.adm-tiles .dash-tile{display:block}.adm-bar{grid-template-columns:110px 1fr 80px}.adm-panel{padding:16px 14px}}
+html[data-theme=dark] .adm-bar-name{color:var(--ink)}html[data-theme=dark] .adm-bar-track{background:#232b3a}

@@ -157,6 +157,22 @@ export async function setDocExpiry(id, days) { return (await api('doc_expiry', {
 export async function uploadDoc(file) { const j = await api('doc', { method: 'PUT', raw: file, query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
 // Signing out also clears this browser's copy of the trail: it lives with the account, and the next person here starts fresh.
+// Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.
+export async function sendFeedback() {
+  const box = el('textarea', { class: 'input', rows: '5', maxlength: '2000', placeholder: 'What is working, what is not, or what you wish it did', 'aria-label': 'Your feedback' });
+  const go = await modal('Send feedback', el('div', {}, el('p', { class: 'muted', text: 'This goes to the people who run the site. Please do not include passwords or private documents.' }), box), [{ label: 'Cancel' }, { label: 'Send', primary: true, value: () => { if (!box.value.trim()) { box.focus(); return undefined; } return box.value.trim(); } }]);
+  if (!go) return;
+  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: location.hash.slice(0, 60) } }); toast('Thank you. Your feedback was sent.', 'ok'); } catch (e) { toast(e); }
+}
+export async function askToKeep(note = '') { await api('feedback', { method: 'POST', body: { kind: 'keep', message: note, page: location.hash.slice(0, 60) } }); }
+// Unexpected errors are reported (message and page only) so they can be fixed. Never more than a few per visit.
+let reports = 0;
+function report(message) { if (!auth.settled || reports >= 5 || !message) return; reports++; api('report', { method: 'POST', body: { message: String(message).slice(0, 500), page: location.hash.slice(0, 60) } }).catch(() => {}); }
+window.addEventListener('pdfmoosie:error', (e) => report(e.detail));
+window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
+// Counts which tool produced a result. No name, no account, no file: just the tool and the day.
+export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
 export async function signOut() { clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
@@ -171,6 +187,7 @@ export function userMenu() {
       el('div', { class: 'umenu-who' }, avatar(u, 40), el('div', {}, displayName(u) ? el('strong', {}, document.createTextNode(displayName(u))) : null, el('span', {}, document.createTextNode(u.email)))),
       link('#/account', 'user', 'My account'), link('#/settings', 'settings', 'Settings'), u.admin ? link('#/admin', 'users', 'Administrator') : null,
       el('div', { class: 'umenu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'umenu-row' }, el('span', { text: 'Appearance' }), themeButton()),
+      el('button', { type: 'button', class: 'umenu-item umenu-fb', role: 'menuitem', onclick: () => { shut(); sendFeedback(); } }, icon('mail', 18), el('span', { text: 'Send feedback' })),
       el('div', { class: 'umenu-sep' }), link('#/about', 'info', 'About'), link('#/privacy', 'shield-check', 'Privacy'), link('#/terms', 'file-text', 'Terms'),
       el('div', { class: 'umenu-sep' }), el('button', { type: 'button', class: 'umenu-item umenu-out', role: 'menuitem', onclick: signOut }, icon('log-out', 18), el('span', { text: 'Sign out' })));
     const b = el('button', { type: 'button', class: 'umenu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; } }, avatar(u, 36));
@@ -233,13 +250,48 @@ export async function accountPage(root) {
 export async function adminPage(root) {
   const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading accounts…' }))); root.append(body);
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
-  let j; try { j = await api('admin_users'); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
-  body.replaceChildren(card('Accounts', el('p', { class: 'muted', text: `${j.users.length} account${j.users.length === 1 ? '' : 's'}, ${fmtSize(j.total_bytes)} of ${fmtSize(j.server_quota)} storage used. Saved documents are deleted after ${j.retention_days} days unless "Keep files" is on. Administrators always keep files.` }),
-    el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['Email', 'Joined', 'Last sign-in', 'Documents', 'Keep files'].map((h) => el('th', { text: h })))),
-      el('tbody', {}, j.users.map((u) => {
-        const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
-        return el('tr', {}, el('td', {}, u.email, u.admin ? el('span', { class: 'pill', text: 'Admin' }) : !u.verified ? el('span', { class: 'pill soft', text: 'Unconfirmed' }) : null), el('td', { text: day(u.created) }), el('td', { text: u.last_seen ? when(u.last_seen) : 'Never' }), el('td', { text: `${u.docs} (${fmtSize(u.bytes)})` }), el('td', {}, t));
-      }))))));
+  let j; const load = async () => { j = await api('admin_overview'); };
+  try { await load(); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+  let tab = 'accounts', q = '';
+  const table = (heads, rows, empty) => rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, heads.map((h) => el('th', { text: h })))), el('tbody', {}, rows))) : el('p', { class: 'muted', text: empty });
+  const plain = (v) => document.createTextNode(v == null ? '' : String(v));
+  const device = (ua) => { ua = ua || ''; const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''; return [br, os].filter(Boolean).join(', ') || 'Unknown'; };
+  const setNote = async (n, status) => { try { await api('admin_note', { method: 'POST', body: { id: n.id, status } }); n.status = status; draw(); } catch (e) { toast(e); } };
+  const views = {
+    accounts: () => { const list = j.users.filter((u) => !q || (u.email + ' ' + u.first_name + ' ' + u.last_name).toLowerCase().includes(q));
+      return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files'], list.map((u) => {
+        const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); u.keep_files = t.checked ? 1 : 0; toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
+        return el('tr', {}, el('td', {}, el('div', { class: 'adm-who' }, avatar(u, 32), el('div', {}, el('strong', {}, plain(displayName(u) || u.email)), displayName(u) ? el('span', { class: 'muted' }, plain(u.email)) : null)), u.admin ? el('span', { class: 'pill', text: 'Admin' }) : !u.verified ? el('span', { class: 'pill soft', text: 'Unconfirmed' }) : null, u.google_only ? el('span', { class: 'pill soft', text: 'Google' }) : null),
+          el('td', { text: day(u.created) }), el('td', { text: u.last_seen ? when(u.last_seen) : 'Never' }), el('td', {}, plain(`${u.docs} (${fmtSize(u.bytes)})`)), el('td', {}, t)); }), 'No accounts match.'); },
+    requests: () => { const list = j.notes.filter((n) => n.kind !== 'error' && (!q || ((n.email || '') + ' ' + n.message).toLowerCase().includes(q)));
+      return table(['When', 'From', 'Kind', 'Message', 'Status', ''], list.map((n) => { const u = j.users.find((x) => x.id === n.user_id);
+        return el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.email || 'Deleted account')), el('td', {}, el('span', { class: 'pill' + (n.kind === 'keep' ? '' : ' soft'), text: n.kind === 'keep' ? 'Keep files longer' : 'Feedback' })), el('td', { class: 'adm-msg' }, plain(n.message || (n.kind === 'keep' ? 'No note added.' : ''))),
+          el('td', { text: n.status === 'done' ? 'Done' : 'Open' }), el('td', { class: 'adm-acts' },
+            n.kind === 'keep' && n.status === 'open' && u && !u.keep_files ? btn('Allow', { class: 'primary', onclick: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: true } }); u.keep_files = 1; await setNote(n, 'done'); toast(`${u.email} can now keep files.`, 'ok'); } catch (e) { toast(e); } } }) : null,
+            btn(n.status === 'done' ? 'Reopen' : 'Mark done', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') }))); }), 'No requests or feedback yet.'); },
+    errors: () => { const list = j.notes.filter((n) => n.kind === 'error' && (!q || (n.message + ' ' + (n.page || '')).toLowerCase().includes(q)));
+      return table(['When', 'Page', 'What went wrong', 'Device', 'Who', ''], list.map((n) => el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.page || '')), el('td', { class: 'adm-msg' }, plain(n.message)), el('td', {}, plain(device(n.ua))), el('td', {}, plain(n.email || 'Visitor')),
+        el('td', { class: 'adm-acts' }, btn(n.status === 'done' ? 'Reopen' : 'Mark fixed', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') })))), 'No errors reported. Reports older than 90 days are removed.'); },
+    activity: () => { const list = j.activity.filter((a) => !q || ((a.email || '') + ' ' + a.kind + ' ' + (a.ip || '')).toLowerCase().includes(q));
+      return table(['When', 'Account', 'What happened', 'Device', 'Network address'], list.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', {}, plain(a.email || 'Deleted account')), el('td', { text: a.kind }), el('td', {}, plain(device(a.ua))), el('td', {}, plain(a.ip || '')))), 'Nothing recorded yet.'); },
+    tools: () => { const max = Math.max(1, ...j.tools.map((x) => +x.month));
+      return j.tools.length ? el('div', { class: 'adm-bars' }, j.tools.map((x) => el('div', { class: 'adm-bar' }, el('span', { class: 'adm-bar-name' }, plain(x.tool)), el('span', { class: 'adm-bar-track' }, el('i', { style: { width: Math.max(2, (+x.month / max) * 100) + '%' } })), el('span', { class: 'adm-bar-n' }, plain(`${x.month} · ${x.total}`)))),
+        el('p', { class: 'muted', text: 'Results produced in the last 30 days, then all time. Counted without knowing who used the tool.' })) : el('p', { class: 'muted', text: 'No tool use counted yet. Counting started when this view was added.' }); },
+  };
+  const tabs = [['accounts', 'Accounts'], ['requests', 'Requests and feedback'], ['errors', 'Errors'], ['activity', 'Activity'], ['tools', 'Top tools']];
+  const view = el('div', { class: 'adm-view' }), strip = el('div', { class: 'f-tabs adm-tabs', role: 'group', 'aria-label': 'Administrator views' });
+  const find = el('input', { class: 'input f-search', type: 'search', placeholder: 'Filter this list', 'aria-label': 'Filter this list', oninput: () => { q = find.value.trim().toLowerCase(); view.replaceChildren(views[tab]()); } });
+  const tiles = el('div', { class: 'dash-tiles adm-tiles' });
+  const draw = () => {
+    const s = j.stats, open = j.notes.filter((n) => n.status === 'open' && n.kind !== 'error').length;
+    const tile = (label, big, sub) => el('div', { class: 'dash-tile' }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, plain(big)), el('p', { class: 'muted' }, plain(sub)));
+    tiles.replaceChildren(tile('Accounts', s.users, `${s.new7} new and ${s.active7} signed in during the last 7 days`), tile('Saved files', s.docs, `${fmtSize(s.bytes)} of ${fmtSize(s.quota)} used`), tile('Open requests', open, s.errors7 === 1 ? '1 error reported in the last 7 days' : `${s.errors7} errors reported in the last 7 days`), tile('Tool results, 30 days', s.uses30, 'Counted anonymously'));
+    strip.replaceChildren(...tabs.map(([id, label]) => el('button', { type: 'button', class: 'f-tab' + (id === tab ? ' on' : ''), 'aria-pressed': String(id === tab), 'data-tab': id, onclick: () => { tab = id; q = find.value = ''; draw(); } }, el('span', { text: label }), id === 'requests' && open ? el('span', { class: 'adm-count' }, plain(open)) : null)));
+    view.replaceChildren(views[tab]());
+  };
+  body.replaceChildren(tiles, el('section', { class: 'panel adm-panel' }, el('div', { class: 'f-bar' }, strip, el('div', { class: 'f-tools' }, find, btn('Refresh', { class: 'ghost', icon: 'refresh-cw', onclick: async () => { try { await load(); draw(); } catch (e) { toast(e); } } }))), view,
+    el('p', { class: 'muted adm-foot', text: `Saved documents are deleted after ${j.retention_days} days unless "Keep files" is on. Administrators always keep files. You cannot open other people's files from here.` })));
+  draw();
 }
 
 // The button shown in the page header and sidebar: "Sign in" or the account.

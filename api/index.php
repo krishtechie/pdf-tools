@@ -212,7 +212,7 @@ switch ("$method $a") {
         foreach (q('SELECT k, v FROM kv WHERE user_id = ?', [$u['id']])->fetchAll() as $r) $o[$r['k']] = json_decode($r['v'], true);
         header('Content-Disposition: attachment; filename="pdfmoosie-account-data.json"');
         out(['account' => public_user($u), 'sign_in_history' => q('SELECT kind, ip, ua, at FROM activity WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(),
-            'saved_documents' => q('SELECT name, size, mime, tool, created, expires FROM docs WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'synced_data' => (object) $o, 'exported_at' => time()]);
+            'saved_documents' => q('SELECT name, size, mime, tool, created, expires FROM docs WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'feedback_and_requests' => q('SELECT kind, message, page, status, created FROM notes WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'synced_data' => (object) $o, 'exported_at' => time()]);
 
     case 'POST delete_account':
         $u = need_user();
@@ -224,6 +224,60 @@ switch ("$method $a") {
         out(['ok' => true]);
 
     /* ----- administrators only ----- */
+    case 'POST use':
+        // An anonymous tally of which tool produced a result: the tool's name and the day, nothing about who.
+        $tool = (string) (body()['tool'] ?? '');
+        if (!preg_match('/^[a-z0-9-]{1,30}$/', $tool)) fail('Unknown tool.');
+        limit('use', client_ip(), 300, 3600);
+        q('INSERT INTO tooluse (tool, day, n) VALUES (?, ?, 1) ON CONFLICT(tool, day) DO UPDATE SET n = n + 1', [$tool, gmdate('Y-m-d')]);
+        out(['ok' => true]);
+
+    case 'POST report':
+        // A problem the app ran into, sent so it can be fixed: the message and the page, never a file or its contents.
+        $in = body(); $msg = clean_text($in['message'] ?? '', 500);
+        if ($msg === '') fail('Nothing to report.');
+        limit('report', client_ip(), 20, 3600);
+        $cu = current_user();
+        q('INSERT INTO notes (user_id, kind, message, page, ua, created) VALUES (?, ?, ?, ?, ?, ?)', [$cu ? $cu['id'] : null, 'error', $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), time()]);
+        if (random_int(1, 20) === 1) q('DELETE FROM notes WHERE kind = ? AND created < ?', ['error', time() - 90 * 86400]);
+        out(['ok' => true]);
+
+    case 'POST feedback':
+        $u = need_user(); $in = body(); $kind = ($in['kind'] ?? '') === 'keep' ? 'keep' : 'feedback';
+        $msg = clean_text($in['message'] ?? '', 2000);
+        if ($kind === 'feedback' && $msg === '') fail('Please write a few words first.', 400, 'empty');
+        limit('feedback', 'u' . $u['id'], 10, 3600);
+        if ($kind === 'keep') {
+            if (keeps_files($u)) fail('Your account already keeps files until you delete them.', 400, 'already');
+            if (q('SELECT 1 FROM notes WHERE user_id = ? AND kind = ? AND status = ?', [$u['id'], 'keep', 'open'])->fetch()) fail('Your request is already with the administrator.', 400, 'already');
+        }
+        q('INSERT INTO notes (user_id, kind, message, page, ua, created) VALUES (?, ?, ?, ?, ?, ?)', [$u['id'], $kind, $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), time()]);
+        record((int) $u['id'], $kind === 'keep' ? 'Asked to keep files longer' : 'Sent feedback');
+        out(['ok' => true]);
+
+    case 'GET admin_overview':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
+        $week = time() - 7 * 86400; $month = gmdate('Y-m-d', time() - 30 * 86400);
+        $users = q('SELECT u.id, u.email, u.first_name, u.last_name, u.verified, u.keep_files, u.created, (u.pass = \'\') google_only, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes,
+            (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id AND a.kind LIKE ?) last_seen FROM users u LEFT JOIN docs d ON d.user_id = u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500', ['Signed in%'])->fetchAll();
+        foreach ($users as &$r) $r['admin'] = is_admin($r);
+        unset($r);
+        out(['ok' => true, 'users' => $users, 'retention_days' => cfg()['retention_days'],
+            'stats' => ['users' => (int) q('SELECT COUNT(*) FROM users')->fetchColumn(), 'verified' => (int) q('SELECT COUNT(*) FROM users WHERE verified = 1')->fetchColumn(),
+                'active7' => (int) q('SELECT COUNT(DISTINCT user_id) FROM activity WHERE kind LIKE ? AND at > ?', ['Signed in%', $week])->fetchColumn(), 'new7' => (int) q('SELECT COUNT(*) FROM users WHERE created > ?', [$week])->fetchColumn(),
+                'docs' => (int) q('SELECT COUNT(*) FROM docs')->fetchColumn(), 'bytes' => (int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn(), 'quota' => cfg()['server_quota_bytes'],
+                'open' => (int) q('SELECT COUNT(*) FROM notes WHERE status = ? AND kind != ?', ['open', 'error'])->fetchColumn(), 'errors7' => (int) q('SELECT COUNT(*) FROM notes WHERE kind = ? AND created > ?', ['error', $week])->fetchColumn(),
+                'uses30' => (int) q('SELECT COALESCE(SUM(n), 0) FROM tooluse WHERE day >= ?', [$month])->fetchColumn()],
+            'activity' => q('SELECT a.kind, a.ip, a.ua, a.at, u.email FROM activity a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 300')->fetchAll(),
+            'notes' => q('SELECT n.id, n.kind, n.message, n.page, n.ua, n.status, n.created, n.user_id, u.email FROM notes n LEFT JOIN users u ON u.id = n.user_id ORDER BY n.id DESC LIMIT 300')->fetchAll(),
+            'tools' => q('SELECT tool, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) month, SUM(n) total FROM tooluse GROUP BY tool ORDER BY month DESC, total DESC', [$month])->fetchAll()]);
+
+    case 'POST admin_note':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
+        $in = body(); $st = ($in['status'] ?? '') === 'open' ? 'open' : 'done';
+        q('UPDATE notes SET status = ? WHERE id = ?', [$st, (int) ($in['id'] ?? 0)]);
+        out(['ok' => true]);
+
     case 'GET admin_users':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $rows = q('SELECT u.id, u.email, u.verified, u.keep_files, u.created, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id AND a.kind = ?) last_seen FROM users u LEFT JOIN docs d ON d.user_id = u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500', ['Signed in'])->fetchAll();

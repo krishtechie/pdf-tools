@@ -59,7 +59,10 @@ function db(): PDO
         CREATE INDEX IF NOT EXISTS hits_k ON hits(kind, k, at);
         CREATE TABLE IF NOT EXISTS kv (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, k TEXT NOT NULL, v TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (user_id, k));
         CREATE TABLE IF NOT EXISTS docs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, size INTEGER NOT NULL, mime TEXT NOT NULL, tool TEXT, file TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, expires INTEGER);
-        CREATE INDEX IF NOT EXISTS docs_user ON docs(user_id, created);');
+        CREATE INDEX IF NOT EXISTS docs_user ON docs(user_id, created);
+        CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, message TEXT NOT NULL, page TEXT, ua TEXT, status TEXT NOT NULL DEFAULT \'open\', created INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS notes_kind ON notes(kind, created);
+        CREATE TABLE IF NOT EXISTS tooluse (tool TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tool, day));');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
     $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT']];
     foreach ($add as $table => $cols) {
@@ -193,6 +196,13 @@ function clean_avatar(mixed $a): string
     $ok = ['jpeg' => "\xFF\xD8\xFF", 'png' => "\x89PNG", 'webp' => 'RIFF'][$m[1]];
     if (!str_starts_with($raw, $ok)) fail('That picture could not be used. Please choose a JPG or PNG photo.', 400, 'bad_picture');
     return $a;
+}
+
+// Free text someone typed (feedback, an error message): no control characters, trimmed, capped.
+function clean_text(mixed $t, int $max): string
+{
+    $t = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+/u', '', is_string($t) ? $t : '') ?? '';
+    return mb_substr(trim($t), 0, $max);
 }
 
 function clean_email(mixed $e): string

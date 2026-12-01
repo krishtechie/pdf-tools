@@ -4,7 +4,7 @@ import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -35,7 +35,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Manage accounts', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
+  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
@@ -141,6 +141,7 @@ function dashboard() {
     const u = auth.user || {}, max = u.retention_days || 30, opts = [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].filter(([n]) => n <= max || u.keeps_files); if (!opts.some(([n]) => n === max) && !u.keeps_files) opts.push([max, `${max} days`]);
     if (u.keeps_files) opts.push([0, 'Until I delete it']);
     const box = el('div', { class: 'keep-box' }, el('p', { class: 'muted', text: u.keeps_files ? 'Counted from today. The file is deleted automatically when the time is up.' : `Counted from today, up to ${max} days. The file is deleted automatically when the time is up.` }),
+      u.keeps_files ? null : el('button', { type: 'button', class: 'linkbtn keep-ask', text: 'Need longer? Ask the administrator', onclick: async (e) => { const b = e.currentTarget; try { await askToKeep('Asked from the file list for ' + x.name); b.replaceWith(el('p', { class: 'muted', text: 'Request sent. You will keep files longer once it is approved.' })); } catch (err) { toast(err); } } }),
       opts.map(([n, label], i) => el('label', { class: 'keep-opt' }, el('input', { type: 'radio', name: 'keep', value: String(n), checked: x.expires ? n === Math.max(...opts.map((o) => o[0]).filter((v) => v > 0 && v <= Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)))) : n === 0 }), el('span', { text: label }))));
     const pick = await modal('Keep this file for', box, [{ label: 'Cancel' }, { label: 'Save', primary: true, value: () => Number((box.querySelector('input:checked') || {}).value ?? -1) }]);
     if (pick === null || pick < 0) return;
@@ -392,6 +393,7 @@ function route() {
 // A tool counts as used once it has produced something: a download, a share, a print, or a document opened to read.
 window.addEventListener('pdfmoosie:used', () => {
   const id = location.hash.replace(/^#\/?/, '').split('?')[0]; if (!TOOLS.some((x) => x.id === id)) return;
+  countUse(id);
   const count = () => [...trail.used()].filter((x) => TOOLS.some((y) => y.id === x)).length;
   const before = count(), was = trail.level(before).name; const fresh = trail.mark(id, TOOLS.length); const now = count(), lv = trail.level(now).name;
   if (!getSetting('trail', true) || now === before) return;

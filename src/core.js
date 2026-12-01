@@ -66,7 +66,7 @@ export function select(options, value) {
 
 export function toast(msg, kind = 'error') {
   const text = msg instanceof Error ? (msg instanceof UserError ? t(msg.message) : t('Something went wrong:') + ' ' + msg.message) : t(String(msg));
-  if (msg instanceof Error && !(msg instanceof UserError)) console.error(msg);
+  if (msg instanceof Error && !(msg instanceof UserError)) { console.error(msg); window.dispatchEvent(new CustomEvent('pdfmoosie:error', { detail: msg.message })); }
   let host = document.getElementById('toasts');
   if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
   const note = el('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'circle-alert' : kind === 'ok' ? 'circle-check' : 'info', 20), el('span', {}, document.createTextNode(text)));

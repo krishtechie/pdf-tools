@@ -440,6 +440,8 @@ route();
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // Lets the offline helper know this page started properly (it reloads pages that did not after an update).
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'ping' && e.ports[0]) e.ports[0].postMessage('alive'); });
 }
 
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.

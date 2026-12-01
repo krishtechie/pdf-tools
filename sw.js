@@ -1,15 +1,24 @@
 // Offline support for PDFMoosie. App files: network first, so updates show immediately.
+// App files are always asked for fresh (never from the browser's own HTTP cache), so one visit can never mix files from two releases.
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
-const VERSION = 'v37';
+const VERSION = 'v38';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(SHELL)), caches.open(VENDOR).then((c) => c.addAll(LIBS))]).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))), caches.open(VENDOR).then((c) => c.addAll(LIBS))]).then(() => self.skipWaiting()));
 });
+// Asks a page whether its app started. A page that cannot answer was left broken by a half-loaded older release.
+const alive = (client) => new Promise((done) => { const ch = new MessageChannel(); const t = setTimeout(() => done(false), 1500); ch.port1.onmessage = () => { clearTimeout(t); done(true); }; try { client.postMessage({ type: 'ping' }, [ch.port2]); } catch { clearTimeout(t); done(false); } });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('pdftools-') && k !== APP && k !== VENDOR).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(async (keys) => {
+    const old = keys.filter((k) => k.startsWith('pdftools-') && k !== APP && k !== VENDOR);
+    await Promise.all(old.map((k) => caches.delete(k))); await self.clients.claim();
+    if (!old.length) return; // first visit: nothing to repair
+    // After an update, a page that did not start is reloaded so it gets one matching set of files. Working pages are left alone.
+    for (const c of await self.clients.matchAll({ type: 'window' })) if (!(await alive(c))) c.navigate(c.url).catch(() => {});
+  }));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request; const url = new URL(req.url);
@@ -19,6 +28,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(VENDOR).then(async (c) => (await c.match(req, { ignoreSearch: true })) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
     return;
   }
-  e.respondWith(fetch(req).then((res) => { if (res.ok) caches.open(APP).then((c) => c.put(req, res.clone())); return res; })
+  e.respondWith(fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-store' })).then((res) => { if (res.ok) caches.open(APP).then((c) => c.put(req, res.clone())); return res; })
     .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())));
 });

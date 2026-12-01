@@ -146,16 +146,33 @@ export function verifyPage(root, params) {
   api('verify', { method: 'POST', body: { token: params.get('token') || '' } }).then(() => done('Email confirmed', 'Your account is ready.', 'Sign in')).catch((e) => done('That link did not work', e.message, 'Go to sign in'));
 }
 
-// The newest saved documents as ready-made rows, for the dashboard.
-export async function savedRows(limit) {
-  const j = await api('docs'); const get = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
-  return j.docs.slice(0, limit).map((d) => { const isPdf = d.mime === 'application/pdf';
-    return el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('cloud-upload', 20)),
-      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}. ${d.expires ? `Deleted in ${Math.max(1, Math.ceil((d.expires - Date.now() / 1000) / 86400))} days.` : 'Kept until you delete it.'}` })),
-      el('div', { class: 'recent-actions' },
-        btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await get(d), d.name); } catch (e) { toast(e); } } }),
-        isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await get(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
-        isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await get(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null)); });
+// Saved documents for the dashboard's file list.
+export async function savedDocs() { const j = await api('docs'); auth.usage = j.usage; return j.docs; }
+export const fetchDoc = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
+export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, name } })).name; }
+export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
+export async function signOut() { try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; announce(); location.hash = '#/'; }
+
+// The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
+export function userMenu() {
+  const wrap = el('div', { class: 'umenu' }); let open = false;
+  const shut = () => { if (!open) return; open = false; const b = wrap.querySelector('.umenu-btn'), pop = wrap.querySelector('.umenu-pop'); if (b) b.setAttribute('aria-expanded', 'false'); if (pop) pop.hidden = true; };
+  const draw = () => {
+    open = false; const u = auth.user;
+    if (!u) { wrap.replaceChildren(el('a', { class: 'btn ghost umenu-in', href: '#/login' }, icon('user', 18), el('span', { text: 'Sign in' }))); return; }
+    const link = (href, ic, text) => el('a', { class: 'umenu-item', href, role: 'menuitem', onclick: shut }, icon(ic, 18), el('span', { text }));
+    const pop = el('div', { class: 'umenu-pop', role: 'menu', hidden: true },
+      el('div', { class: 'umenu-who' }, avatar(u, 40), el('div', {}, displayName(u) ? el('strong', {}, document.createTextNode(displayName(u))) : null, el('span', {}, document.createTextNode(u.email)))),
+      link('#/account', 'user', 'My account'), link('#/settings', 'settings', 'Settings'), u.admin ? link('#/admin', 'users', 'Administrator') : null,
+      el('div', { class: 'umenu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'umenu-row' }, el('span', { text: 'Appearance' }), themeButton()),
+      el('div', { class: 'umenu-sep' }), link('#/about', 'info', 'About'), link('#/privacy', 'shield-check', 'Privacy'), link('#/terms', 'file-text', 'Terms'),
+      el('div', { class: 'umenu-sep' }), el('button', { type: 'button', class: 'umenu-item umenu-out', role: 'menuitem', onclick: signOut }, icon('log-out', 18), el('span', { text: 'Sign out' })));
+    const b = el('button', { type: 'button', class: 'umenu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; } }, avatar(u, 36));
+    wrap.replaceChildren(b, pop);
+  };
+  draw(); window.addEventListener('pdfmoosie:auth', () => { if (wrap.isConnected) draw(); }); if (auth.ready) auth.ready.then(draw);
+  document.addEventListener('click', (e) => { if (open && !wrap.contains(e.target)) shut(); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); }); window.addEventListener('hashchange', shut);
+  return wrap;
 }
 function profileCard(u) {
   const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.value = u.first_name || ''; last.value = u.last_name || ''; last.required = false; first.maxLength = last.maxLength = 60;
@@ -193,7 +210,7 @@ export async function accountPage(root) {
     profileCard(u),
     card('Your account', el('p', {}, el('strong', { text: u.email }), u.admin ? el('span', { class: 'pill', text: 'Administrator' }) : u.keeps_files ? el('span', { class: 'pill', text: 'Keeps files' }) : null), el('p', { class: 'muted', text: `Member since ${day(u.created)}.` }),
       el('div', { class: 'row gap' }, u.admin ? el('a', { class: 'btn ghost', href: '#/admin' }, icon('users', 18), el('span', { text: 'Manage accounts' })) : null,
-        btn('Sign out', { class: 'ghost signout', icon: 'log-out', onclick: async () => { try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; announce(); location.hash = '#/'; } }))),
+        btn('Sign out', { class: 'ghost signout', icon: 'log-out', onclick: signOut }))),
     card('Saved documents', el('p', { class: 'muted', text: u.keeps_files ? 'Your saved documents are kept until you delete them.' : `Saved documents are deleted automatically ${u.retention_days} days after you save them. They are encrypted on the server.` }), usageLine, docsBox),
     card('Sign-in history', el('p', { class: 'muted', text: `Recent activity on your account, kept for ${act.kept_days} days. If you see something you do not recognise, change your password.` }),
       el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['When', 'What happened', 'Device', 'Network address'].map((h) => el('th', { text: h })))), el('tbody', {}, act.activity.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', { text: a.kind }), el('td', { text: device(a.ua || '') }), el('td', { text: a.ip || '' }))))))),

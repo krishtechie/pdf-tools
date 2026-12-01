@@ -1,10 +1,10 @@
 import { SITE, HOME_URL } from './config.js';
-import { el, icon, btn, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { el, icon, btn, toast, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { auth, signedIn, savedRows, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -125,33 +125,72 @@ function toolGrid(aic) {
 }
 
 const ic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
-// Signed-in home: quick actions, recent and saved files, the trail, then every tool.
+// Signed-in home: quick actions, a few numbers, every file in one list, then every tool.
 function dashboard() {
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
   const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
-  const recentHost = el('div', { class: 'dash-recent', 'data-flat': '1' }); renderRecent(recentHost);
-  const savedBox = el('div', { class: 'recent' }, el('p', { class: 'muted', text: 'Loading your saved documents...' }));
-  const saved = el('section', { class: 'dash-sec' }, el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Saved documents' }), el('a', { class: 'linkbtn', href: '#/account', text: 'Manage' })), savedBox);
-  savedRows(5).then((rows) => savedBox.replaceChildren(...(rows.length ? rows : [el('p', { class: 'muted', text: 'Nothing saved yet. After using any tool, press the cloud button next to Download to keep a copy here.' })]))).catch(() => saved.remove());
-  const trailBox = el('section', { class: 'dash-sec dash-trail', hidden: !getSetting('trail', true) });
   const [chips, grid] = toolGrid(ic);
-  const drawTrail = () => {
-    const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, total = TOOLS.length, lv = trail.level(n), got = trail.earned(set, total).length;
+  const st = { q: '', sort: 'new', where: 'all', shown: 8, items: [], ready: false };
+  const tiles = el('div', { class: 'dash-tiles' }), soon = el('div', { class: 'dash-soon', hidden: true }), rows = el('div', { class: 'ftable', role: 'table', 'aria-label': 'Your files' });
+  const daysLeft = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
+  const act = (title, name, fn, cls = '') => btn('', { class: 'icon ghost ' + cls, icon: name, title, onclick: async () => { try { await fn(); } catch (e) { toast(e); } } });
+  const pdf = (x) => /\.pdf$/i.test(x.name);
+  const getFile = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
+  const drawTiles = () => {
+    const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, total = TOOLS.length, lv = trail.level(n);
     const nextTool = TOOLS.find((x) => !set.has(x.id) && ['edit', 'sign', 'merge', 'compress', 'organize', 'read', 'protect'].includes(x.id)) || TOOLS.find((x) => !set.has(x.id));
-    trailBox.replaceChildren(el('img', { class: 'dash-moosie', src: 'assets/brand/moosie.webp', alt: '' }),
-      el('div', { class: 'dash-trail-main' }, el('p', { class: 'trail-level' }, el('span', { class: 'trail-rank', text: lv.name }), el('span', { class: 'trail-count' }, document.createTextNode(`${n} / ${total}`))),
-        el('div', { class: 'trail-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(n), 'aria-label': 'Tools used' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / total) * 100) + '%' } })),
-        el('p', { class: 'muted', text: `${got} of ${trail.BADGES.length} badges earned` })),
-      nextTool ? el('a', { class: 'btn ghost', href: '#/' + nextTool.id }, icon(nextTool.icon, 18), el('span', { text: 'Next stop:' }), ' ', el('span', { text: nextTool.name })) : null);
+    const cloud = st.items.filter((x) => x.kind === 'cloud'), local = st.items.filter((x) => x.kind === 'local'), use = auth.usage;
+    const bar = (v, max, label) => el('div', { class: 'trail-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(max), 'aria-valuenow': String(v), 'aria-label': label }, el('i', { style: { width: Math.max(v ? 4 : 0, Math.min(100, (v / max) * 100)) + '%' } }));
+    const tile = (cls, name, label, big, ...more) => el('div', { class: 'dash-tile ' + cls }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-ic' }, icon(name, 20)), el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, document.createTextNode(big)), more);
+    tiles.replaceChildren(
+      tile('t-cloud', 'cloud-upload', 'In your account', String(cloud.length), use ? bar(use.bytes, use.quota, 'Storage used') : null, el('p', { class: 'muted', text: use ? `${fmtSize(use.bytes)} of ${fmtSize(use.quota)} used` : 'Encrypted on the server' })),
+      tile('t-local', 'monitor', 'On this device', String(local.length), el('p', { class: 'muted', text: 'Recent results, kept only in this browser' })),
+      getSetting('trail', true) ? tile('t-trail', 'layers', 'Your trail', `${n} / ${total}`, bar(n, total, 'Tools used'), el('p', { class: 'muted dt-trail' }, el('span', { class: 'trail-rank', text: lv.name }), nextTool ? el('a', { class: 'inline', href: '#/' + nextTool.id }, el('span', { text: 'Next stop:' }), ' ', el('span', { text: nextTool.name })) : null)) : null);
     grid.querySelectorAll('.v2-link[data-tool]').forEach((a) => a.classList.toggle('used', set.has(a.dataset.tool)));
   };
-  window.addEventListener('pdfmoosie:trail', () => { if (trailBox.isConnected) drawTrail(); });
+  const draw = () => {
+    drawTiles();
+    const due = st.items.filter((x) => x.kind === 'cloud' && x.expires && daysLeft(x) <= 7).sort((a, b) => a.expires - b.expires).slice(0, 3);
+    soon.hidden = !due.length;
+    soon.replaceChildren(el('h2', {}, icon('clock', 18), el('span', { text: 'Deleted soon' })), el('div', { class: 'soon-list' }, due.map((x) => el('div', { class: 'soon-item' }, el('span', { class: 'f-ic' }, icon('file', 18)), el('span', { class: 'soon-name' }, document.createTextNode(x.name)), el('span', { class: 'pill-s bad', text: daysLeft(x) === 1 ? '1 day left' : `${daysLeft(x)} days left` }), act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name))))));
+    const q = st.q.trim().toLowerCase();
+    let list = st.items.filter((x) => (st.where === 'all' || x.kind === st.where) && (!q || x.name.toLowerCase().includes(q)));
+    list.sort(st.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : st.sort === 'size' ? (a, b) => b.size - a.size : (a, b) => b.when - a.when);
+    const head = el('div', { class: 'frow fhead', role: 'row' }, ['Name', 'Kept in', 'Size', 'Status', 'Changed', ''].map((h) => el('span', { role: 'columnheader', text: h })));
+    const empty = !st.ready ? 'Loading your files...' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
+    rows.replaceChildren(...[head, ...(list.length ? list.slice(0, st.shown).map((x) => {
+      const tool = TOOLS.find((y) => y.id === x.tool), d = daysLeft(x);
+      return el('div', { class: 'frow', role: 'row' },
+        el('div', { class: 'f-name', role: 'cell' }, el('span', { class: 'f-ic', 'data-group': tool ? tool.group : '' }, icon(tool ? tool.icon : 'file', 18)), el('div', {}, el('div', { class: 'result-name' }, document.createTextNode(x.name)), tool ? el('div', { class: 'muted', text: tool.name }) : null)),
+        el('span', { role: 'cell' }, el('span', { class: 'pill-s ' + (x.kind === 'cloud' ? 'acct' : 'dev') }, icon(x.kind === 'cloud' ? 'cloud-upload' : 'monitor', 14), el('span', { text: x.kind === 'cloud' ? 'Account' : 'This device' }))),
+        el('span', { class: 'f-size', role: 'cell' }, document.createTextNode(fmtSize(x.size))),
+        el('span', { role: 'cell' }, x.kind === 'local' ? el('span', { class: 'pill-s', text: 'Until cleared' }) : d === null ? el('span', { class: 'pill-s good', text: 'Kept' }) : el('span', { class: 'pill-s ' + (d <= 7 ? 'bad' : 'good'), text: d === 1 ? '1 day left' : `${d} days left` })),
+        el('span', { class: 'f-when muted', role: 'cell', text: ago(x.when) }),
+        el('div', { class: 'f-acts', role: 'cell' }, act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name)),
+          pdf(x) ? act('Read ' + x.name, 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
+          pdf(x) ? act('Edit ' + x.name, 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
+          act('Rename ' + x.name, 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
+          act((x.kind === 'cloud' ? 'Delete ' : 'Remove ') + x.name, 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'danger')));
+    }) : [el('p', { class: 'muted f-empty', text: empty })]),
+      list.length > st.shown ? el('button', { type: 'button', class: 'linkbtn more', text: `Show ${Math.min(8, list.length - st.shown)} more`, onclick: () => { st.shown += 8; draw(); } }) : null].filter(Boolean));
+  };
+  const load = async () => {
+    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline or signed out: device files only */ }
+    st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob, rename: async (n) => { await recentRename(r.id, n); return n; }, del: () => recentDelete(r.id) })),
+      ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d, rename: (n) => renameDoc(d.id, n), del: () => deleteDoc(d.id) }))];
+    st.ready = true; draw();
+  };
+  const search = el('input', { class: 'input f-search', type: 'search', placeholder: 'Search files', 'aria-label': 'Search files', oninput: () => { st.q = search.value; st.shown = 8; draw(); } });
+  const sort = select([['new', 'Newest first'], ['name', 'Name (A to Z)'], ['size', 'Largest first']], 'new'); sort.setAttribute('aria-label', 'Sort files'); sort.addEventListener('change', () => { st.sort = sort.value; draw(); });
+  const where = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show files kept in' }, [['all', 'All'], ['cloud', 'Account'], ['local', 'This device']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === 'all' ? ' on' : ''), 'aria-pressed': String(v === 'all'), text: label, onclick: (e) => { st.where = v; st.shown = 8; where.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); draw(); } })));
+  window.addEventListener('pdfmoosie:trail', () => { if (tiles.isConnected) drawTiles(); });
   const page = el('div', { class: 'tool wide dash' },
-    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted' }, document.createTextNode(auth.user ? auth.user.email : '')))),
+    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted', text: 'Pick up where you left off, or start something new.' }))),
       el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
-    recentHost, saved, trailBox,
+    tiles, soon,
+    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort)), rows),
     el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
-  drawTrail(); queueMicrotask(() => watchIcons(page));
+  draw(); load(); queueMicrotask(() => watchIcons(page));
   return page;
 }
 
@@ -310,8 +349,8 @@ function route() {
   if (dash) { document.title = `${t('Home')} · ${SITE.name}`; main.append(dashboard()); return; }
   if (!tool) { document.title = t('PDFMoosie: free PDF editor, sign, merge and compress in your browser'); main.append(home()); return; }
   document.title = `${t(tool.name)} · ${SITE.name}`;
-  const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') },
-    el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'All tools' })),
+  const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && tool.id !== 'admin' ? ' narrow' : '') },
+    el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();
   main.append(host);
@@ -332,9 +371,28 @@ window.addEventListener('pdfmoosie:used', () => {
   }, 600 + n * 900));
 });
 initAccount();
-document.querySelector('.side-foot').replaceChildren(t('Private by design.'), el('br'), t('Files stay on your device unless you save them.'));
-document.querySelector('.side-foot').before(el('div', { class: 'side-acct' }, accountLink(), langButton(), themeButton()));
-document.querySelector('.side-foot').append(el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' })));
+// The foot of the side menu stays small: trail progress, and for signed-out visitors the legal links.
+const sideFoot = document.querySelector('.side-foot');
+function drawSideFoot() {
+  const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, lv = trail.level(n);
+  sideFoot.replaceChildren(...[
+    getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/' }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
+    signedIn() ? null : el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }))].filter(Boolean));
+  sideFoot.hidden = !sideFoot.children.length;
+}
+drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.addEventListener(ev, drawSideFoot));
+// Top bar: find a tool, switch language or theme, and the account menu. On phones the account button sits in the existing header.
+{
+  const box = el('div', { class: 'tsearch' }); const list = el('div', { class: 'tsearch-list', role: 'listbox', hidden: true });
+  const find = el('input', { class: 'input', type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off' });
+  const show = () => { const q = find.value.trim().toLowerCase(); const hits = q ? TOOLS.filter((x) => (t(x.name) + ' ' + x.name + ' ' + t(x.blurb) + ' ' + x.blurb).toLowerCase().includes(q)).slice(0, 6) : [];
+    list.hidden = !q; list.replaceChildren(...(hits.length ? hits.map((x) => el('a', { class: 'tsearch-hit', role: 'option', href: '#/' + x.id, onclick: () => { find.value = ''; list.hidden = true; } }, icon(x.icon, 18), el('span', { text: x.name }))) : [el('p', { class: 'muted', text: 'No tool matches.' })])); };
+  find.addEventListener('input', show); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = list.querySelector('a'); if (a) a.click(); } if (e.key === 'Escape') { find.value = ''; list.hidden = true; } });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) list.hidden = true; });
+  box.append(icon('search', 18), find, list);
+  document.getElementById('main').before(el('header', { id: 'bar' }, box, el('div', { class: 'bar-right' }, langButton(), themeButton(), userMenu())));
+  document.getElementById('top').append(el('div', { class: 'top-right' }, userMenu()));
+}
 window.addEventListener('hashchange', route);
 route();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }

@@ -178,6 +178,18 @@ switch ("$method $a") {
         header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($d['name']));
         echo $plain; exit;
 
+    case 'POST doc_rename':
+        $u = need_user(); $in = body();
+        $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) ($in['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found.', 404, 'missing');
+        $name = trim(preg_replace('/[\x00-\x1f\\\\\/:*?"<>|]+/', '_', is_string($in['name'] ?? null) ? $in['name'] : ''));
+        if ($name === '') fail('Please enter a name for the file.', 400, 'bad_name');
+        // The ending stays what it was, so the file keeps opening as the same kind of document.
+        $ext = strtolower((string) pathinfo($d['name'], PATHINFO_EXTENSION));
+        if ($ext !== '' && strtolower((string) pathinfo($name, PATHINFO_EXTENSION)) !== $ext) $name .= '.' . $ext;
+        $name = mb_substr($name, 0, 150);
+        q('UPDATE docs SET name = ? WHERE id = ?', [$name, $d['id']]);
+        out(['ok' => true, 'name' => $name]);
+
     case 'POST doc_delete':
         $u = need_user();
         $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) (body()['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found.', 404, 'missing');

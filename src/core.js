@@ -321,6 +321,15 @@ export async function recentAdd(name, blob, tool) {
     const all = await recentList(); for (const old of all.slice(RECENT_MAX)) await recentDelete(old.id);
   } catch { /* private mode or storage full: recent list is optional */ }
 }
+export async function recentRename(id, name) { try { const row = await tx('readonly', (s) => s.get(id)); if (row) await tx('readwrite', (s) => s.put({ ...row, name })); } catch { /* ignore */ } }
+// Asks for a new file name. The ending (.pdf, .jpg) is kept, so a renamed file still opens properly.
+export async function askName(current) {
+  const dot = current.lastIndexOf('.'), ext = dot > 0 ? current.slice(dot) : '', inp = el('input', { class: 'input', type: 'text', maxlength: '120', 'aria-label': 'File name', value: dot > 0 ? current.slice(0, dot) : current });
+  const clean = () => inp.value.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const v = await modal('Rename file', el('div', { class: 'rename-box' }, inp, ext ? el('span', { class: 'muted' }, document.createTextNode(ext)) : null), [{ label: 'Cancel' }, { label: 'Save name', primary: true, value: () => { if (!clean()) { inp.focus(); return undefined; } return clean() + ext; } }],
+    (close) => { inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && clean()) close(clean() + ext); }); setTimeout(() => inp.select(), 0); });
+  return v && v !== current ? v : null;
+}
 export async function recentDelete(id) { try { await tx('readwrite', (s) => s.delete(id)); } catch { /* ignore */ } }
 export async function recentClear() { try { await tx('readwrite', (s) => s.clear()); } catch { /* ignore */ } }
 
@@ -400,8 +409,10 @@ export function resultsView(results, { note, onReset, zipName }) {
     const isPdf = /\.pdf$/i.test(r.name);
     list.append(el('div', { class: 'result-row' },
       el('div', { class: 'result-icon' }, icon('file', 20)),
-      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
+      el('div', { class: 'result-meta' }, el('div', { class: 'result-name' }, document.createTextNode(r.name)), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
       el('div', { class: 'result-actions' },
+        btn('', { class: 'icon ghost rename', icon: 'pencil', title: 'Rename', onclick: async (e) => { const row = e.currentTarget.closest('.result-row'), old = r.name, name = await askName(old); if (!name) return;
+          r.name = name; row.querySelector('.result-name').textContent = name; const hit = (await recentList()).find((x) => x.name === old && x.size === r.blob.size); if (hit) await recentRename(hit.id, name); } }),
         saver ? btn('', { class: 'icon ghost save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: (e) => saver(r, toolId, e.currentTarget) }) : null,
         canShare(r.blob, r.name) ? btn('', { class: 'icon ghost', icon: 'share-2', title: 'Share', onclick: () => shareFile(r.blob, r.name) }) : null,
         isPdf ? btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: async () => printPdf(new Uint8Array(await r.blob.arrayBuffer())) }) : null,

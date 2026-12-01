@@ -1067,3 +1067,8 @@ html[data-theme=dark] .ow-tool{background:var(--card);border-color:var(--line);c
 
 .fb-box{display:grid;gap:12px}.fb-box p{margin:0}.fb-box textarea{width:100%;resize:vertical;min-height:120px}
 .fb-trap{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
+
+/* A page wider than the screen starts at the left edge and scrolls both ways, instead of being cut off on both sides. */
+.ed-stage,.rd-stage{align-items:flex-start;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ed-page,.rd-page{margin-inline:auto}
+.ed-stage{padding:14px 8px}

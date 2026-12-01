@@ -73,6 +73,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) }),
       (ui.zoom = el('span', { class: 'zoom-label' })),
       btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) }),
+      btn('', { class: 'icon ghost fit', icon: 'maximize', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }),
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
     stage = el('div', { class: 'ed-stage' });
     const hint = el('p', { class: 'muted', text: redact
@@ -89,19 +90,19 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     }
     if (!redact) { await Promise.all(st.pages.map(buildForms)); if (st.form.size) { ui.lock = el('input', { type: 'checkbox' }); hint.after(el('label', { class: 'check ed-lock' }, ui.lock, el('span', { text: 'Lock the form answers when saving, so they can no longer be changed' }))); hint.textContent = 'Type straight into the form fields on the page. ' + hint.textContent; }
       else if (fill) toast('This PDF has no fillable fields. Use Check mark, Cross, Dot, Date and Add text to fill it in by hand.', 'info'); }
-    st.scale = Math.max(0.3, Math.min(1.6, (stage.clientWidth - 4) / maxW));
+    st.fit = () => Math.max(0.3, Math.min(1.6, (stage.clientWidth - 18) / maxW)); st.scale = st.fit();
     io = new IntersectionObserver((es) => { for (const e of es) { e.target._p.visible = e.isIntersecting; if (e.isIntersecting) paint(e.target._p); } }, { rootMargin: '500px' });
-    layout(); st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool);
+    layout(); st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool); bindPinch();
     document.addEventListener('keydown', onKey);
   }
   function onKey(e) {
     if (!stage.isConnected) return document.removeEventListener('keydown', onKey);
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel && !st.sel.editing && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); remove(st.sel); }
   }
-  function layout() {
+  function layout(quick) {
     if (ui.zoom) ui.zoom.textContent = Math.round(st.scale * 100) + '%';
     stage.style.setProperty('--s', st.scale);
-    for (const p of st.pages) { p.wrap.style.width = p.vw * st.scale + 'px'; p.wrap.style.height = p.vh * st.scale + 'px'; if (p.visible) paint(p); }
+    for (const p of st.pages) { p.wrap.style.width = p.vw * st.scale + 'px'; p.wrap.style.height = p.vh * st.scale + 'px'; if (p.visible && !quick) paint(p); } // while pinching the picture is stretched; it is redrawn sharp when the fingers lift
     st.items.forEach(place);
   }
   async function paint(p) {
@@ -110,7 +111,25 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
-  function zoom(k) { st.scale = Math.max(0.3, Math.min(4, st.scale * k)); layout(); }
+  // Zooming keeps the same spot of the document in the middle of the screen (or under the fingers), and the page can then be moved in every direction.
+  function zoomTo(scale, quick, cx, cy) {
+    const r = stage.getBoundingClientRect(), old = st.scale; scale = Math.max(0.3, Math.min(4, scale)); if (scale === old) return;
+    cx = cx ?? r.left + stage.clientWidth / 2; cy = cy ?? (Math.max(0, r.top) + Math.min(window.innerHeight, r.bottom)) / 2;
+    const first = st.pages[0] && st.pages[0].wrap.getBoundingClientRect(); const px = first ? (cx - first.left) / old : 0, py = (cy - r.top) / old;
+    st.scale = scale; layout(quick);
+    const now = st.pages[0] && st.pages[0].wrap.getBoundingClientRect(), r2 = stage.getBoundingClientRect();
+    if (now) stage.scrollLeft += now.left + px * scale - cx;
+    window.scrollBy(0, r2.top + py * scale - cy);
+  }
+  function zoom(k) { zoomTo(st.scale * k); }
+  // Two fingers on the document zoom the document itself, the way people expect on a phone.
+  function bindPinch() {
+    let p0 = null; const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+    stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { p0 = { d: gap(e.touches), s: st.scale }; e.preventDefault(); } }, { passive: false });
+    stage.addEventListener('touchmove', (e) => { if (!p0 || e.touches.length !== 2) return; e.preventDefault(); const [x, y] = mid(e.touches); zoomTo(p0.s * gap(e.touches) / p0.d, true, x, y); }, { passive: false });
+    const end = (e) => { if (p0 && e.touches.length < 2) { p0 = null; layout(); } };
+    stage.addEventListener('touchend', end); stage.addEventListener('touchcancel', end);
+  }
   function setTool(t) {
     st.tool = t; for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === t);
     stage.dataset.tool = t; if (t !== 'select') pick(null);

@@ -983,3 +983,15 @@ html[data-theme=dark] .f-all{color:var(--ink)}
 .rot-page canvas{max-width:104px;max-height:132px;width:auto;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 12px -6px rgba(12,26,60,.35)}
 .rot-cell.on .rot-page canvas{border-color:var(--red)}
 @media(prefers-reduced-motion:reduce){.rot-page{transition:none}}
+
+/* ----- public header: one clear order of weight. Links and small controls are plain, Sign up is the one button. ----- */
+.sitebar .site-lang,.sitebar .site-theme{border-color:transparent;color:var(--navy)}
+.sitebar .site-lang:hover,.sitebar .site-theme:hover{background:#f1f3f8}
+.sitebar .lang-btn{font-size:15px;font-weight:600}
+.sitebar .signin-btn{border-color:transparent;font-weight:600}.sitebar .signin-btn:hover{background:#f1f3f8}
+.sitebar .signup-btn{background:#0A1226;border-color:#0A1226;color:#fff;font-weight:600}.sitebar .signup-btn:hover{background:#18233f}
+.sitebar .wrap{gap:6px}.sitebar .sitenav{margin-right:14px}.sitebar .auth-btns{display:flex;align-items:center;gap:6px;margin-left:6px}
+@media(max-width:900px){.sitebar .signin-btn{border-color:var(--line)}.sitebar .auth-btns{margin-left:auto}}
+html[data-theme=dark] .sitebar .site-lang,html[data-theme=dark] .sitebar .site-theme,html[data-theme=dark] .sitebar .signin-btn{color:var(--ink)}html[data-theme=dark] .sitebar .site-lang:hover,html[data-theme=dark] .sitebar .site-theme:hover,html[data-theme=dark] .sitebar .signin-btn:hover{background:#1d2431}
+html[data-theme=dark] .sitebar .signup-btn{background:#e9edf6;border-color:#e9edf6;color:#0d1117}
+.sitebar .signup-btn,html[data-theme=dark] .sitebar .signup-btn{background:var(--red);border-color:var(--red);color:#fff}.sitebar .signup-btn:hover,html[data-theme=dark] .sitebar .signup-btn:hover{background:var(--accent-d);border-color:var(--accent-d)}

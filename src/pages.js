@@ -20,7 +20,7 @@ export function privacyPage(root) {
         'If you choose Continue with Google, Google tells us your email address, that it is confirmed, and your name. We do not take your Google profile picture or anything else from your Google account, and we never see your Google password.',
         'Sign-in history: the date and time, network (IP) address and browser of sign-ins, failed attempts, sign-outs and password changes. It is kept for 90 days so you can spot activity that is not yours.',
         'Documents you choose to save. They are encrypted on the server and deleted automatically 30 days after you save them, unless your account has been given permission to keep files. You can delete any of them sooner.',
-        'Your saved signatures and settings, so they are the same on each device you sign in on.')),
+        'Your saved signatures, settings and the list of tools you have used (for your trail and badges), so they are the same on each device you sign in on.')),
     sec('What stays on your device', 'Your recent files, settings, saved signatures, the list of tools you have used (for your trail and badges), the page you last read in a document and an offline copy of the app are kept in your browser\'s own storage on that device. You can clear recent files or turn the list off in Settings, and clearing your browser data removes all of it.'),
     sec('Cookies', 'We set one cookie, and only when you sign in. It keeps you signed in and is not used for tracking. There are no advertising or analytics cookies.'),
     sec('Server logs', 'Like every website, our hosting provider records basic technical logs of requests, such as IP address, time and the page requested. These are used to keep the service running and secure.'),

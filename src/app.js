@@ -108,7 +108,7 @@ function settingsPage(root) {
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), el('span', { class: 'muted', text: 'Light, dark, or whatever your device is set to.' })), theme),
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
-    toggle('trail', true, 'Show my trail and badges', 'A bit of fun on the home page that remembers which tools you have used. Kept on this device.'),
+    toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organisation.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' }))));
 }
@@ -414,7 +414,7 @@ const sideFoot = document.querySelector('.side-foot');
 function drawSideFoot() {
   const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, lv = trail.level(n);
   sideFoot.replaceChildren(...[
-    getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/' }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
+    getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/', title: 'See your trail and badges', onclick: (e) => { e.preventDefault(); closeMenu(); if (location.hash.replace(/^#\/?/, '') !== '') location.hash = '#/'; setTimeout(() => { const to = document.querySelector('#trail:not([hidden]), .t-trail'); if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); } }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
     signedIn() ? null : el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }))].filter(Boolean));
   sideFoot.hidden = !sideFoot.children.length;
 }

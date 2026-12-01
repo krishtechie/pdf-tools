@@ -24,4 +24,7 @@ export function mark(id, total) {
   window.dispatchEvent(new CustomEvent('pdfmoosie:trail'));
   return earned(set, total).filter((b) => !before.has(b.id));
 }
+// Adds tools used on another device (from the signed-in account) to this one.
+export function merge(ids) { const set = used(); let grew = false; for (const id of Array.isArray(ids) ? ids : []) if (typeof id === 'string' && id.length < 40 && !set.has(id)) { set.add(id); grew = true; }
+  if (grew) { try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:trail')); } }
 export function reset() { try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:trail')); }

@@ -125,7 +125,7 @@ switch ("$method $a") {
 
     case 'POST data':
         $u = need_user(); $in = body(); $k = (string) ($in['key'] ?? '');
-        if (!in_array($k, ['settings', 'signatures'], true)) fail('That setting cannot be saved.');
+        if (!in_array($k, ['settings', 'signatures', 'trail'], true)) fail('That setting cannot be saved.');
         $v = json_encode($in['value'] ?? null);
         if (strlen($v) > 500000) fail('That is too much data to save.');
         q('INSERT INTO kv (user_id, k, v, updated) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, k) DO UPDATE SET v = excluded.v, updated = excluded.updated', [$u['id'], $k, $v, time()]);

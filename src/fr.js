@@ -260,6 +260,8 @@ const exact = {
   "1 file deleted.": "1 fichier supprimé.", "Select all files shown": "Sélectionner tous les fichiers affichés", "Selected files": "Fichiers sélectionnés", "Keep for...": "Conserver pendant...", "Save to my account": "Enregistrer dans mon compte",
   "Select all": "Tout sélectionner",
   "Preview": "Aperçu", "first pages of the first file": "premières pages du premier fichier",
+  "See your trail and badges": "Voir votre parcours et vos badges", "A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.": "Un peu de plaisir : le site retient les outils que vous avez utilisés. Conservé sur cet appareil, et avec votre compte quand vous êtes connecté.",
+  "Your saved signatures, settings and the list of tools you have used (for your trail and badges), so they are the same on each device you sign in on.": "Vos signatures enregistrées, vos paramètres et la liste des outils que vous avez utilisés (pour votre parcours et vos badges), afin qu'ils soient les mêmes sur chaque appareil où vous vous connectez.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

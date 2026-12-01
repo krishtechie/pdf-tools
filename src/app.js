@@ -306,10 +306,11 @@ function home() {
   const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
     [['Tools', 'tools'], ['Your trail', 'trail'], ['Features', 'why'], ['Security', 'security'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
     el('a', { href: '#/about', text: 'About us' }),
-    el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'menu-row' }, el('span', { text: 'Appearance' }), themeButton()),
-    el('a', { class: 'btn big', href: '#/signup', text: 'Create a free account' })));
-  const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); } }, icon('menu', 24));
-  const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
+    el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language and appearance' }), el('span', { class: 'umenu-pair' }, langButton(), themeButton())),
+    el('a', { class: 'btn primary big', href: '#/signup', text: 'Create a free account' })));
+  const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); document.body.classList.toggle('sitemenu-open', !menu.hidden); } }, icon('menu', 24));
+  const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.remove('sitemenu-open'); };
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) shut(); });
 
   const foot = el('footer', { class: 'sitefoot v2-foot' }, el('div', { class: 'wrap' },
     el('div', { class: 'v2-brandcol' }, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'PDF tools that keep your files on your own device. Made in Canada.' })),
@@ -361,7 +362,7 @@ let homeWho = '';
 const whoKey = () => auth.user ? [auth.user.email, auth.user.first_name, auth.user.avatar.length].join('|') : '';
 window.addEventListener('pdfmoosie:auth', () => { if (homeKind && (homeKind !== (signedIn() ? 'dash' : 'land') || (homeKind === 'dash' && homeWho !== whoKey()))) route(); });
 function route() {
-  closeMenu();
+  closeMenu(); document.body.classList.remove('sitemenu-open', 'umenu-open');
   if (!licensed()) {
     document.title = 'Unlicensed copy';
     main.replaceChildren(el('div', { class: 'tool' }, el('div', { class: 'panel unlicensed' }, el('h1', { text: 'This is an unlicensed copy' }),
@@ -442,6 +443,16 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   // Lets the offline helper know this page started properly (it reloads pages that did not after an update).
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'ping' && e.ports[0]) e.ports[0].postMessage('alive'); });
+  // An installed app is rarely closed, so it would never notice a new release. Check whenever it comes back to the front.
+  const check = () => navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  // When a new release takes over, refresh straight away if the person is on the home page; otherwise wait until they go back to it, so no work is lost.
+  const had = !!navigator.serviceWorker.controller; let fresh = false;
+  const atHome = () => location.hash.replace(/^#\/?/, '') === '';
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (atHome()) location.reload(); else fresh = true; });
+  window.addEventListener('hashchange', () => { if (fresh && atHome()) location.reload(); });
+  // Pull to refresh asks for the newest release first, then reloads.
+  window.pdfmoosieRefresh = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) { await r.update(); const w = r.installing || r.waiting; if (w) await new Promise((done) => { const t = setTimeout(done, 6000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); done(); } }); }); } } catch { /* offline: reload what we have */ } location.reload(); };
 }
 
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.
@@ -449,5 +460,5 @@ if (window.matchMedia('(display-mode: standalone)').matches || navigator.standal
   const tip = el('div', { id: 'ptr', 'aria-hidden': 'true' }, icon('refresh-cw', 22)); document.body.append(tip); let y0 = null, pull = 0;
   window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
   window.addEventListener('touchmove', (e) => { if (y0 === null) return; pull = Math.max(0, e.touches[0].clientY - y0); if (window.scrollY > 0) { y0 = null; pull = 0; } tip.style.transform = `translate(-50%, ${Math.min(90, pull * 0.5) - 60}px) rotate(${pull * 2}deg)`; tip.classList.toggle('ready', pull > 150); }, { passive: true });
-  window.addEventListener('touchend', () => { if (pull > 150) { tip.classList.add('spin'); location.reload(); } else tip.style.transform = ''; y0 = null; pull = 0; });
+  window.addEventListener('touchend', () => { if (pull > 150) { tip.classList.add('spin'); (window.pdfmoosieRefresh || (() => location.reload()))(); } else tip.style.transform = ''; y0 = null; pull = 0; });
 }

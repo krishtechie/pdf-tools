@@ -1040,3 +1040,16 @@ html[data-theme=dark] .acct-table.hist td:nth-child(2){color:var(--ink)}
   .frow:not(.fhead)::after{content:"";order:1;flex-basis:100%;height:0}
 }
 @media(max-width:900px){.f-menu{left:auto;right:0}}
+
+/* ----- public phone menu and footer ----- */
+.site-menu .wrap{padding-left:18px;padding-right:18px}
+.site-menu a:not(.btn){padding:14px 2px;min-height:48px;display:flex;align-items:center}
+.site-menu .menu-row{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:6px 2px;font-weight:600;font-size:16.5px;color:var(--navy);border-bottom:1px solid var(--line)}
+.site-menu .btn.primary.big{background:var(--red);border-color:var(--red);color:#fff;margin-top:16px}
+@media(max-width:900px){
+  body.sitemenu-open{overflow:hidden}
+  .site-menu{position:absolute;left:0;right:0;top:100%;height:calc(100dvh - 60px);overflow:auto;overscroll-behavior:contain;background:var(--card);box-shadow:none}
+  .v2-foot{padding:40px 0 22px}.v2-foot .wrap{gap:28px 20px}.v2-brandcol img{height:44px;width:auto}
+  .v2-foot .fine{align-items:center;padding-top:14px}.v2-foot .fine>span:first-child,.v2-foot .fine>:first-child{flex:1;min-width:0}
+}
+html[data-theme=dark] .site-menu .menu-row{color:var(--ink)}

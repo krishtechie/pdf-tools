@@ -71,9 +71,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
       btn('', { class: 'icon ghost', icon: 'redo-2', title: 'Redo', onclick: redo }),
       btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) }),
-      (ui.zoom = el('span', { class: 'zoom-label' })),
+      (ui.zoom = el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } })),
       btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) }),
-      btn('', { class: 'icon ghost fit', icon: 'maximize', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }),
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
     stage = el('div', { class: 'ed-stage' });
     const hint = el('p', { class: 'muted', text: redact

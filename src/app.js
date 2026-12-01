@@ -4,7 +4,7 @@ import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { auth, signedIn, savedRows, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedRows, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -137,7 +137,7 @@ function dashboard() {
   };
   window.addEventListener('pdfmoosie:trail', () => { if (trailBox.isConnected) drawTrail(); });
   const page = el('div', { class: 'tool wide dash' },
-    el('div', { class: 'dash-head' }, el('div', {}, el('h1', { text: 'Welcome back' }), el('p', { class: 'muted' }, document.createTextNode(auth.user ? auth.user.email : ''))),
+    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted' }, document.createTextNode(auth.user ? auth.user.email : '')))),
       el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
     recentHost, saved, trailBox,
     el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
@@ -274,7 +274,9 @@ async function renderRecent(host) {
 
 let homeKind = '';
 // Signing in or out while on the home page swaps the landing page and the dashboard.
-window.addEventListener('pdfmoosie:auth', () => { if (homeKind && homeKind !== (signedIn() ? 'dash' : 'land')) route(); });
+let homeWho = '';
+const whoKey = () => auth.user ? [auth.user.email, auth.user.first_name, auth.user.avatar.length].join('|') : '';
+window.addEventListener('pdfmoosie:auth', () => { if (homeKind && (homeKind !== (signedIn() ? 'dash' : 'land') || (homeKind === 'dash' && homeWho !== whoKey()))) route(); });
 function route() {
   closeMenu();
   if (!licensed()) {
@@ -293,6 +295,7 @@ function route() {
   document.body.classList.toggle('landing', !tool && !dash); document.body.classList.toggle('bare', bare);
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
+  homeWho = whoKey();
   if (dash) { document.title = `${t('Home')} · ${SITE.name}`; main.append(dashboard()); return; }
   if (!tool) { document.title = t('PDFMoosie: free PDF editor, sign, merge and compress in your browser'); main.append(home()); return; }
   document.title = `${t(tool.name)} · ${SITE.name}`;

@@ -69,7 +69,7 @@ export function toast(msg, kind = 'error') {
   if (msg instanceof Error && !(msg instanceof UserError)) console.error(msg);
   let host = document.getElementById('toasts');
   if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
-  const note = el('div', { class: 'toast ' + kind, text });
+  const note = el('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'circle-alert' : kind === 'ok' ? 'circle-check' : 'info', 20), el('span', {}, document.createTextNode(text)));
   host.append(note);
   setTimeout(() => note.remove(), kind === 'error' ? 7000 : 3500);
 }
@@ -393,6 +393,8 @@ export function progressView(label = 'Working…') {
 export function resultsView(results, { note, onReset, zipName }) {
   const list = el('div', { class: 'results' });
   const toolId = location.hash.replace(/^#\/?/, '');
+  // A tool counts as used the moment it produces a result, however the person then keeps it (download, share, print or save to the account).
+  if (results.length) window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
   for (const r of results) {
     recentAdd(r.name, r.blob, toolId);
     const isPdf = /\.pdf$/i.test(r.name);
@@ -400,7 +402,7 @@ export function resultsView(results, { note, onReset, zipName }) {
       el('div', { class: 'result-icon' }, icon('file', 20)),
       el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: r.name }), el('div', { class: 'muted', text: fmtSize(r.blob.size) })),
       el('div', { class: 'result-actions' },
-        saver ? btn('', { class: 'icon ghost save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: () => saver(r, toolId) }) : null,
+        saver ? btn('', { class: 'icon ghost save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: (e) => saver(r, toolId, e.currentTarget) }) : null,
         canShare(r.blob, r.name) ? btn('', { class: 'icon ghost', icon: 'share-2', title: 'Share', onclick: () => shareFile(r.blob, r.name) }) : null,
         isPdf ? btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: async () => printPdf(new Uint8Array(await r.blob.arrayBuffer())) }) : null,
         btn('Download', { class: 'primary dl', icon: 'download', onclick: () => download(r.blob, r.name) }))));

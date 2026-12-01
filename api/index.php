@@ -29,7 +29,7 @@ switch ("$method $a") {
         limit('signup', client_ip(), 8, 3600);
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         if (!$u) {
-            q('INSERT INTO users (email, pass, created) VALUES (?, ?, ?)', [$email, password_hash($pass, PASSWORD_DEFAULT), time()]);
+            q('INSERT INTO users (email, pass, first_name, last_name, created) VALUES (?, ?, ?, ?, ?)', [$email, password_hash($pass, PASSWORD_DEFAULT), clean_name($in['first_name'] ?? ''), clean_name($in['last_name'] ?? ''), time()]);
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         }
         if (!(int) $u['verified']) {
@@ -105,6 +105,15 @@ switch ("$method $a") {
         record((int) $u['id'], 'Password changed');
         out(['ok' => true]);
 
+    case 'POST profile':
+        $u = need_user(); $in = body();
+        $first = clean_name($in['first_name'] ?? ''); $last = clean_name($in['last_name'] ?? '');
+        if ($first === '') fail('Please enter your first name.', 400, 'bad_name');
+        $avatar = array_key_exists('avatar', $in) ? clean_avatar($in['avatar']) : (string) $u['avatar'];
+        q('UPDATE users SET first_name = ?, last_name = ?, avatar = ? WHERE id = ?', [$first, $last, $avatar, $u['id']]);
+        record((int) $u['id'], 'Profile updated');
+        out(['ok' => true, 'user' => public_user(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch())]);
+
     case 'GET activity':
         $u = need_user();
         out(['ok' => true, 'activity' => q('SELECT kind, ip, ua, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 60', [$u['id']])->fetchAll(), 'kept_days' => cfg()['activity_days']]);
@@ -130,11 +139,19 @@ switch ("$method $a") {
         $u = need_user(); $c = cfg(); $use = usage((int) $u['id']);
         $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($len > $c['max_file_bytes']) fail('That file is larger than the ' . round($c['max_file_bytes'] / 1048576) . ' MB limit for saved documents.', 413, 'too_big');
-        if ($use['count'] >= $c['max_docs']) fail('You have reached the limit of saved documents. Delete some to make room.', 413, 'full');
         $bytes = file_get_contents('php://input', false, null, 0, $c['max_file_bytes'] + 1);
         $size = strlen((string) $bytes);
         if ($size === 0) fail('The file arrived empty. Please try again.');
         if ($size > $c['max_file_bytes']) fail('That file is too large to save to your account.', 413, 'too_big');
+        // Saving the very same file again does not make a second copy. Older rows get their fingerprint the first time they are compared.
+        $hash = hash('sha256', (string) $bytes);
+        foreach (q('SELECT id, file FROM docs WHERE user_id = ? AND size = ? AND hash IS NULL', [$u['id'], $size])->fetchAll() as $old) {
+            $pth = data_dir() . '/docs/' . $old['file'];
+            if (is_file($pth)) q('UPDATE docs SET hash = ? WHERE id = ?', [hash('sha256', unseal((string) file_get_contents($pth))), $old['id']]);
+        }
+        $dup = q('SELECT id, expires FROM docs WHERE user_id = ? AND hash = ? ORDER BY id DESC LIMIT 1', [$u['id'], $hash])->fetch();
+        if ($dup) out(['ok' => true, 'duplicate' => true, 'id' => (int) $dup['id'], 'expires' => $dup['expires'] === null ? null : (int) $dup['expires'], 'usage' => $use]);
+        if ($use['count'] >= $c['max_docs']) fail('You have reached the limit of saved documents. Delete some to make room.', 413, 'full');
         if ($use['bytes'] + $size > $c['user_quota_bytes']) fail('Your account storage is full. Delete some saved documents to make room.', 413, 'full');
         if ((int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn() + $size > $c['server_quota_bytes']) fail('Saved-document storage is full right now. Please try again later.', 507, 'full');
         // Only the kinds of file the tools produce are accepted, decided by the file's own contents.
@@ -148,7 +165,7 @@ switch ("$method $a") {
         $file = bin2hex(random_bytes(16));
         file_put_contents(data_dir() . "/docs/$file", seal($bytes), LOCK_EX);
         $expires = keeps_files($u) ? null : time() + $c['retention_days'] * 86400;
-        q('INSERT INTO docs (user_id, name, size, mime, tool, file, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$u['id'], $name, $size, $mime, preg_replace('/[^a-z0-9-]/', '', (string) ($_GET['tool'] ?? '')), $file, time(), $expires]);
+        q('INSERT INTO docs (user_id, name, size, mime, tool, file, created, expires, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$u['id'], $name, $size, $mime, preg_replace('/[^a-z0-9-]/', '', (string) ($_GET['tool'] ?? '')), $file, time(), $expires, $hash]);
         out(['ok' => true, 'id' => (int) db()->lastInsertId(), 'expires' => $expires, 'usage' => usage((int) $u['id'])]);
 
     case 'GET doc':

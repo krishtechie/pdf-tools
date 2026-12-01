@@ -239,11 +239,18 @@ const exact = {
   "Accounts and your data": "Les comptes et vos données", "An account is optional. It lets you keep finished files for 30 days and carries your signatures and settings to your other devices. The details are in the privacy policy.": "Un compte est facultatif. Il permet de garder vos fichiers terminés 30 jours et transporte vos signatures et paramètres vers vos autres appareils. Les détails se trouvent dans la politique de confidentialité.",
   "Get in touch": "Nous joindre", "You can also find us on": "Vous pouvez aussi nous trouver sur", "and": "et",
   "Welcome back": "Bon retour", "Home": "Accueil", "Manage": "Gérer", "All tools": "Tous les outils", "Loading your saved documents...": "Chargement de vos documents enregistrés...",
+  "First name": "Prénom", "Last name": "Nom de famille", "Profile": "Profil", "Change picture": "Changer la photo", "Remove": "Retirer", "Save profile": "Enregistrer le profil", "Profile saved.": "Profil enregistré.",
+  "Optional. The picture is shrunk on your device before it is saved.": "Facultatif. La photo est réduite sur votre appareil avant d'être enregistrée.", "Please choose a JPG or PNG photo.": "Veuillez choisir une photo JPG ou PNG.", "That picture could not be opened. Please try another one.": "Cette photo n'a pas pu être ouverte. Essayez-en une autre.",
+  "That picture could not be used. Please choose a JPG or PNG photo.": "Cette photo ne peut pas être utilisée. Veuillez choisir une photo JPG ou PNG.", "Please enter your first name.": "Veuillez entrer votre prénom.",
+  "This file is already in your saved documents.": "Ce fichier est déjà dans vos documents enregistrés.", "Saved to your account. It is kept until you delete it.": "Enregistré dans votre compte. Il est conservé jusqu'à ce que vous le supprimiez.", "Saved to your account": "Enregistré dans votre compte",
+  "Your first and last name, so the site can greet you. A profile picture if you choose to add one; it is shrunk to a small square on your device before it is saved.": "Votre prénom et votre nom, pour que le site puisse vous saluer. Une photo de profil si vous choisissez d'en ajouter une; elle est réduite à un petit carré sur votre appareil avant d'être enregistrée.",
+  "If you choose Continue with Google, Google tells us your email address, that it is confirmed, and your name. We do not take your Google profile picture or anything else from your Google account, and we never see your Google password.": "Si vous choisissez Continuer avec Google, Google nous indique votre adresse courriel, qu'elle est confirmée, et votre nom. Nous ne prenons ni votre photo de profil Google ni rien d'autre de votre compte Google, et nous ne voyons jamais votre mot de passe Google.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^(.+), saved ([^.]+)\. Deleted in (\d+) days\.$/, (a, b, c) => `${a}, enregistré le ${b}. Supprimé dans ${c} jours.`], [/^(.+), saved ([^.]+)\. Kept until you delete it\.$/, (a, b) => `${a}, enregistré le ${b}. Conservé jusqu'à ce que vous le supprimiez.`],
     [/^(\d+) of (\d+) badges earned$/, (a, b) => `${a} badges obtenus sur ${b}`], [/^([^,]+), saved ([^.]+)\.$/, (a, b) => `${a}, enregistré le ${b}.`],
   [/^Page (\d+)$/, (a) => `Page ${a}`],
   [/^Page (\d+) of (\d+)$/, (a, b) => `Page ${a} sur ${b}`],

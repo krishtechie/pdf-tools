@@ -60,6 +60,12 @@ function db(): PDO
         CREATE TABLE IF NOT EXISTS kv (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, k TEXT NOT NULL, v TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (user_id, k));
         CREATE TABLE IF NOT EXISTS docs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, size INTEGER NOT NULL, mime TEXT NOT NULL, tool TEXT, file TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, expires INTEGER);
         CREATE INDEX IF NOT EXISTS docs_user ON docs(user_id, created);');
+    // Columns added after the first release. Existing databases gain them here; nothing is removed.
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT']];
+    foreach ($add as $table => $cols) {
+        $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
+        foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
+    }
     return $pdo;
 }
 
@@ -169,6 +175,24 @@ function record(?int $userId, string $kind): void
 {
     q('INSERT INTO activity (user_id, kind, ip, ua, at) VALUES (?, ?, ?, ?, ?)', [$userId, $kind, client_ip(), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), time()]);
     if (random_int(1, 30) === 1) q('DELETE FROM activity WHERE at < ?', [time() - cfg()['activity_days'] * 86400]);
+}
+
+// A person's name as typed: no control characters or markup, one space between words, at most 60 characters.
+function clean_name(mixed $n): string
+{
+    $n = preg_replace('/[\x00-\x1f\x7f<>]+/u', '', is_string($n) ? $n : '') ?? '';
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', $n) ?? ''), 0, 60);
+}
+
+// A profile picture arrives as a small image the browser has already shrunk. Anything else is refused.
+function clean_avatar(mixed $a): string
+{
+    if (!is_string($a) || $a === '') return '';
+    if (strlen($a) > 80000 || !preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$#', $a, $m)) fail('That picture could not be used. Please choose a JPG or PNG photo.', 400, 'bad_picture');
+    $raw = (string) base64_decode($m[2], true);
+    $ok = ['jpeg' => "\xFF\xD8\xFF", 'png' => "\x89PNG", 'webp' => 'RIFF'][$m[1]];
+    if (!str_starts_with($raw, $ok)) fail('That picture could not be used. Please choose a JPG or PNG photo.', 400, 'bad_picture');
+    return $a;
 }
 
 function clean_email(mixed $e): string
@@ -335,7 +359,7 @@ function google_on(): bool
 
 function public_user(array $u): array
 {
-    return ['email' => $u['email'], 'has_password' => $u['pass'] !== '', 'created' => (int) $u['created'], 'admin' => is_admin($u), 'keeps_files' => keeps_files($u), 'retention_days' => cfg()['retention_days']];
+    return ['email' => $u['email'], 'first_name' => (string) ($u['first_name'] ?? ''), 'last_name' => (string) ($u['last_name'] ?? ''), 'avatar' => (string) ($u['avatar'] ?? ''), 'has_password' => $u['pass'] !== '', 'created' => (int) $u['created'], 'admin' => is_admin($u), 'keeps_files' => keeps_files($u), 'retention_days' => cfg()['retention_days']];
 }
 
 // Deletes saved documents that have passed their keep-until date.

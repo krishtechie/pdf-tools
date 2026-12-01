@@ -24,13 +24,18 @@ async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
 export function initAccount() {
   auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
   window.addEventListener('pdfmoosie:data', () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); });
-  setSaver(async (r, tool) => {
+  setSaver(async (r, tool, b) => {
     await auth.ready;
     if (!auth.user) { toast('Sign in to save files to your account. Your file is still here and in Recent files.', 'info'); return; }
+    if (b && b.classList.contains('busy')) return;
+    const mark = (done) => { if (!b) return; b.classList.toggle('busy', !done && done !== null); if (done) { b.classList.add('saved'); b.replaceChildren(icon('circle-check', 18)); b.title = t('Saved to your account'); b.setAttribute('aria-label', b.title); } };
+    if (r.savedId) { toast('This file is already in your saved documents.', 'info'); return; }
+    mark(false);
     try {
-      const j = await api('doc', { method: 'PUT', raw: r.blob, query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage;
-      toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account.', 'info');
-    } catch (e) { toast(e); }
+      const j = await api('doc', { method: 'PUT', raw: r.blob, query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
+      if (j.duplicate) toast('This file is already in your saved documents.', 'info');
+      else toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account. It is kept until you delete it.', 'ok');
+    } catch (e) { mark(null); toast(e); }
   });
 }
 
@@ -118,11 +123,12 @@ export function loginPage(root, params) {
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
 export function signupPage(root) {
+  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.required = last.required = true; first.maxLength = last.maxLength = 60;
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' });
   const box = shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
-    form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
+    form([el('div', { class: 'name-row' }, field('First name', boxed('user', first)), field('Last name', boxed('user', last))), field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
-      const to = email.value.trim(); await api('signup', { method: 'POST', body: { email: to, password: pass.value, lang: lang() } });
+      const to = email.value.trim(); await api('signup', { method: 'POST', body: { email: to, password: pass.value, first_name: first.value.trim(), last_name: last.value.trim(), lang: lang() } });
       sentPanel(box, to, 'Check your inbox', 'We sent a confirmation link to', 'Open it to finish creating your account. The link works for 48 hours.', () => api('resend', { method: 'POST', body: { email: to, lang: lang() } }));
     }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login')));
 }
@@ -145,11 +151,22 @@ export async function savedRows(limit) {
   const j = await api('docs'); const get = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
   return j.docs.slice(0, limit).map((d) => { const isPdf = d.mime === 'application/pdf';
     return el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('cloud-upload', 20)),
-      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}.` })),
+      el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}. ${d.expires ? `Deleted in ${Math.max(1, Math.ceil((d.expires - Date.now() / 1000) / 86400))} days.` : 'Kept until you delete it.'}` })),
       el('div', { class: 'recent-actions' },
         btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await get(d), d.name); } catch (e) { toast(e); } } }),
         isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await get(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
         isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await get(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null)); });
+}
+function profileCard(u) {
+  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.value = u.first_name || ''; last.value = u.last_name || ''; last.required = false; first.maxLength = last.maxLength = 60;
+  let photo; const face = el('div', { class: 'profile-face' }); const show = () => face.replaceChildren(avatar({ ...u, first_name: first.value, last_name: last.value, avatar: photo === undefined ? u.avatar : photo }, 72));
+  const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => { try { if (pick.files[0]) { photo = await squarePhoto(pick.files[0]); show(); remove.hidden = false; } } catch (e) { toast(e); } pick.value = ''; } });
+  const remove = btn('Remove', { class: 'ghost', onclick: () => { photo = ''; show(); remove.hidden = true; } }); remove.hidden = !u.avatar; show();
+  return el('section', { class: 'panel acct-card profile-card' }, el('h2', { text: 'Profile' }),
+    el('div', { class: 'profile-pic' }, face, el('div', {}, el('div', { class: 'row gap' }, pick, btn('Change picture', { class: 'ghost', icon: 'camera', onclick: () => pick.click() }), remove), el('p', { class: 'muted', text: 'Optional. The picture is shrunk on your device before it is saved.' }))),
+    form([el('div', { class: 'name-row' }, field('First name', first), field('Last name', last))], 'Save profile', async () => {
+      const j = await api('profile', { method: 'POST', body: { first_name: first.value.trim(), last_name: last.value.trim(), ...(photo === undefined ? {} : { avatar: photo }) } });
+      Object.assign(u, j.user); auth.user = j.user; photo = undefined; remove.hidden = !u.avatar; show(); announce(); toast('Profile saved.', 'ok'); return 'Profile saved.'; }));
 }
 export async function accountPage(root) {
   const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading your account…' }))); root.append(body);
@@ -173,6 +190,7 @@ export async function accountPage(root) {
   drawDocs(j.docs); drawUsage(j.usage);
   const cur = input('password', 'current-password'), neu = input('password', 'new-password');
   body.replaceChildren(
+    profileCard(u),
     card('Your account', el('p', {}, el('strong', { text: u.email }), u.admin ? el('span', { class: 'pill', text: 'Administrator' }) : u.keeps_files ? el('span', { class: 'pill', text: 'Keeps files' }) : null), el('p', { class: 'muted', text: `Member since ${day(u.created)}.` }),
       el('div', { class: 'row gap' }, u.admin ? el('a', { class: 'btn ghost', href: '#/admin' }, icon('users', 18), el('span', { text: 'Manage accounts' })) : null,
         btn('Sign out', { class: 'ghost signout', icon: 'log-out', onclick: async () => { try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; announce(); location.hash = '#/'; } }))),
@@ -203,16 +221,30 @@ export async function adminPage(root) {
 
 // The button shown in the page header and sidebar: "Sign in" or the account.
 // Header buttons: Sign in and Sign up for visitors, My account once signed in.
+// A round picture for the signed-in person: their photo, or their initials when they have not added one.
+export const displayName = (u) => (u && [u.first_name, u.last_name].filter(Boolean).join(' ')) || '';
+export function avatar(u, size = 32) {
+  const letters = ((u.first_name || '').slice(0, 1) + (u.last_name || '').slice(0, 1)) || (u.email || '?').slice(0, 1);
+  return el('span', { class: 'avatar', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.4) + 'px' }, 'aria-hidden': 'true' }, u.avatar ? el('img', { src: u.avatar, alt: '' }) : document.createTextNode(letters.toUpperCase()));
+}
+// Shrinks a chosen photo to a small square in the browser, so only a tiny picture is ever sent.
+async function squarePhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new UserError('Please choose a JPG or PNG photo.');
+  const img = await createImageBitmap(file).catch(() => { throw new UserError('That picture could not be opened. Please try another one.'); });
+  const side = Math.min(img.width, img.height), c = el('canvas', { width: 160, height: 160 });
+  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
+  return c.toDataURL('image/jpeg', 0.85);
+}
 export function authButtons(cls = '') {
   const box = el('span', { class: 'auth-btns ' + cls });
-  const draw = () => box.replaceChildren(...(auth.user ? [el('a', { class: 'btn ghost acct-btn', href: '#/account' }, icon('user', 18), el('span', { text: 'My account' }))]
+  const draw = () => box.replaceChildren(...(auth.user ? [el('a', { class: 'btn ghost acct-btn', href: '#/account', title: 'My account' }, avatar(auth.user, 28), auth.user.first_name ? el('span', {}, document.createTextNode(auth.user.first_name)) : el('span', { text: 'My account' }))]
     : [el('a', { class: 'btn ghost signin-btn', href: '#/login' }, el('span', { text: 'Sign in' })), el('a', { class: 'btn signup-btn', href: '#/signup' }, el('span', { text: 'Sign up' }))]));
   draw(); window.addEventListener('pdfmoosie:auth', () => { if (box.isConnected) draw(); }); if (auth.ready) auth.ready.then(draw);
   return box;
 }
 export function accountLink(cls = '') {
   const a = el('a', { class: 'btn ghost acct-link ' + cls });
-  const draw = () => { a.href = auth.user ? '#/account' : '#/login'; a.replaceChildren(icon('user', 18), el('span', { text: auth.user ? 'My account' : 'Sign in' })); };
+  const draw = () => { a.href = auth.user ? '#/account' : '#/login'; a.replaceChildren(auth.user ? avatar(auth.user, 26) : icon('user', 18), auth.user && displayName(auth.user) ? el('span', { class: 'acct-name' }, document.createTextNode(displayName(auth.user))) : el('span', { text: auth.user ? 'My account' : 'Sign in' })); };
   draw(); window.addEventListener('pdfmoosie:auth', () => { if (a.isConnected) draw(); });
   if (auth.ready) auth.ready.then(draw);
   return a;

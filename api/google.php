@@ -39,7 +39,7 @@ if (!isset($_GET['code']) && !isset($_GET['error'])) {
     setcookie('pdfmoosie_g', $state, ['expires' => time() + 600, 'path' => '/api/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
     header('Cache-Control: no-store');
     header('Location: ' . ($c['google_auth_url'] ?? 'https://accounts.google.com/o/oauth2/v2/auth') . '?' . http_build_query([
-        'client_id' => $id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'openid email',
+        'client_id' => $id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'openid email profile',
         'state' => $state, 'nonce' => hash('sha256', $state), 'prompt' => 'select_account']), true, 302);
     exit;
 }
@@ -62,7 +62,7 @@ try { $email = clean_email((string) ($p['email'] ?? '')); } catch (Throwable $e)
 $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
 if (!$u) {
     // New here: Google has already confirmed the address, so no confirmation email is needed. No password is set.
-    q('INSERT INTO users (email, pass, verified, created) VALUES (?, ?, 1, ?)', [$email, '', time()]);
+    q('INSERT INTO users (email, pass, verified, first_name, last_name, created) VALUES (?, ?, 1, ?, ?, ?)', [$email, '', clean_name($p['given_name'] ?? ''), clean_name($p['family_name'] ?? ''), time()]);
     $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
     record((int) $u['id'], 'Account created with Google');
 } elseif (!(int) $u['verified']) {
@@ -71,6 +71,8 @@ if (!$u) {
     q('DELETE FROM tokens WHERE user_id = ?', [$u['id']]);
     $u = q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch();
 }
+// An account that has no name yet takes the one Google gives. A name the person has set is never overwritten.
+if ((string) ($u['first_name'] ?? '') === '' && clean_name($p['given_name'] ?? '') !== '') q('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', [clean_name($p['given_name']), clean_name($p['family_name'] ?? ''), $u['id']]);
 start_session(); session_regenerate_id(true);
 $_SESSION['uid'] = (int) $u['id']; $_SESSION['epoch'] = (int) $u['epoch'];
 record((int) $u['id'], 'Signed in with Google');

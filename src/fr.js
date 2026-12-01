@@ -269,6 +269,7 @@ const exact = {
   "If the app hits an unexpected error, it sends the error message and the page you were on, so it can be fixed. It never sends your file or its contents. Reports are deleted after 90 days.": "Si l'application rencontre une erreur inattendue, elle envoie le message d'erreur et la page où vous étiez, pour qu'elle puisse être corrigée. Elle n'envoie jamais votre fichier ni son contenu. Les rapports sont supprimés après 90 jours.",
   "Feedback and requests you choose to send from your account, which are kept with your account until you delete it.": "Les commentaires et demandes que vous choisissez d'envoyer depuis votre compte, conservés avec votre compte jusqu'à ce que vous le supprimiez.",
   "Language and appearance": "Langue et apparence", "Position your picture": "Placez votre photo", "Use this picture": "Utiliser cette photo", "Drag the picture to move it. Slide to zoom.": "Faites glisser la photo pour la déplacer. Utilisez le curseur pour zoomer.", "Zoom": "Zoom", "Your picture. Drag it, or use the arrow keys, to choose the part to show.": "Votre photo. Faites-la glisser, ou utilisez les flèches, pour choisir la partie à afficher.",
+  "Open with...": "Ouvrir avec...", "Open with": "Ouvrir avec",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

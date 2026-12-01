@@ -147,6 +147,15 @@ function dashboard() {
     if (pick === null || pick < 0) return;
     try { x.expires = await setDocExpiry(x.doc.id, pick); draw(); toast(x.expires ? 'Updated. The file will be deleted when the time is up.' : 'Updated. The file is kept until you delete it.', 'ok'); } catch (e) { toast(e); }
   };
+  // Send a listed file straight into any tool that can take it.
+  const openWith = async (x) => {
+    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+    const go = await modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(x.name)),
+      GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
+      [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
+    if (!go) return;
+    try { setPending(await getFile(x)); location.hash = '#/' + go; } catch (e) { toast(e); }
+  };
   const up = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/jpeg,image/png,.txt', multiple: true, hidden: true, onchange: async () => {
     const files = [...up.files]; up.value = ''; let added = 0, dup = 0;
     for (const f of files) { try { const j = await uploadDoc(f); if (j.duplicate) dup++; else added++; } catch (e) { toast(e); } }
@@ -201,6 +210,7 @@ function dashboard() {
             st.menu === x ? el('div', { class: 'f-menu', role: 'menu' },
               pdf(x) ? item('Read', 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
               pdf(x) ? item('Edit', 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
+              pdf(x) || /\.(jpe?g|png)$/i.test(x.name) ? item('Open with...', 'layout-grid', () => openWith(x), 'open-with') : null,
               item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
               x.kind === 'cloud' ? item('Keep for...', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
               el('div', { class: 'umenu-sep' }),
@@ -407,6 +417,8 @@ window.addEventListener('pdfmoosie:used', () => {
   }, 600 + n * 900));
 });
 initAccount();
+// iPhones zoom the whole page when a small text box is tapped, which blows the editor up. This stops that; pinch to zoom still works there.
+if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1'); }
 // The logo and Home link always do something: on the home page they scroll back to the top.
 document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || a.getAttribute('href') !== '#/') return;

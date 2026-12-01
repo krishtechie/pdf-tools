@@ -1053,3 +1053,14 @@ html[data-theme=dark] .acct-table.hist td:nth-child(2){color:var(--ink)}
   .v2-foot .fine{align-items:center;padding-top:14px}.v2-foot .fine>span:first-child,.v2-foot .fine>:first-child{flex:1;min-width:0}
 }
 html[data-theme=dark] .site-menu .menu-row{color:var(--ink)}
+
+/* while typing in a text box its delete and resize handles stay out of the way */
+.item.text.editing .del,.item.text.editing .handle{display:none}
+/* ----- open a listed file with any tool ----- */
+.modal:has(.ow-box){width:min(620px,94vw);max-width:none}
+.ow-box{max-height:62vh;overflow:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}.ow-box>p{margin:0 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ow-group h4{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 8px}
+.ow-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ow-tool{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:600;font-size:15px;color:var(--navy);text-align:left;cursor:pointer}.ow-tool:hover{border-color:#c4cbdd;background:#f7f8fc}.ow-tool .f-ic{width:34px;height:34px}
+@media(max-width:520px){.ow-grid{grid-template-columns:1fr}}
+html[data-theme=dark] .ow-tool{background:var(--card);border-color:var(--line);color:var(--ink)}html[data-theme=dark] .ow-tool:hover{background:#1d2431}

@@ -1,6 +1,6 @@
 // Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
 // Files only reach the server when the person presses "Save to my account".
-import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
+import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, recentClear, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
 import * as trail from './trail.js';
 import { SITE } from './config.js';
 import { privacyPage, termsPage } from './pages.js';
@@ -156,7 +156,7 @@ export async function setDocExpiry(id, days) { return (await api('doc_expiry', {
 // Puts a file from this device straight into the account. Returns what the server says, including whether it was already there.
 export async function uploadDoc(file) { const j = await api('doc', { method: 'PUT', raw: file, query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
-// Signing out also clears this browser's copy of the trail: it lives with the account, and the next person here starts fresh.
+// Signing out clears what this browser kept for the person: recent files, saved signatures and the trail. Signatures and the trail come back from the account at the next sign-in.
 // Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.
 export async function sendFeedback() {
   const box = el('textarea', { class: 'input', rows: '5', maxlength: '2000', placeholder: 'What is working, what is not, or what you wish it did', 'aria-label': 'Your feedback' });
@@ -173,25 +173,27 @@ window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' +
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
 // Counts which tool produced a result. No name, no account, no file: just the tool and the day.
 export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
-export async function signOut() { clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); announce(); location.hash = '#/'; }
+export async function signOut() { clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
 export function userMenu() {
   const wrap = el('div', { class: 'umenu' }); let open = false;
-  const shut = () => { if (!open) return; open = false; const b = wrap.querySelector('.umenu-btn'), pop = wrap.querySelector('.umenu-pop'); if (b) b.setAttribute('aria-expanded', 'false'); if (pop) pop.hidden = true; };
+  const lock = (on) => document.body.classList.toggle('umenu-open', on);
+  const shut = () => { if (!open) return; open = false; lock(false); const b = wrap.querySelector('.umenu-btn'), pop = wrap.querySelector('.umenu-pop'); if (b) b.setAttribute('aria-expanded', 'false'); if (pop) pop.hidden = true; const sc = wrap.querySelector('.umenu-scrim'); if (sc) sc.hidden = true; };
   const draw = () => {
-    open = false; const u = auth.user;
+    open = false; lock(false); const u = auth.user;
     if (!u) { wrap.replaceChildren(el('a', { class: 'btn ghost umenu-in', href: '#/login' }, icon('user', 18), el('span', { text: 'Sign in' }))); return; }
     const link = (href, ic, text) => el('a', { class: 'umenu-item', href, role: 'menuitem', onclick: shut }, icon(ic, 18), el('span', { text }));
     const pop = el('div', { class: 'umenu-pop', role: 'menu', hidden: true },
       el('div', { class: 'umenu-who' }, avatar(u, 40), el('div', {}, displayName(u) ? el('strong', {}, document.createTextNode(displayName(u))) : null, el('span', {}, document.createTextNode(u.email)))),
       link('#/account', 'user', 'My account'), link('#/settings', 'settings', 'Settings'), u.admin ? link('#/admin', 'users', 'Administrator') : null,
-      el('div', { class: 'umenu-row' }, el('span', { text: 'Language' }), langButton()), el('div', { class: 'umenu-row' }, el('span', { text: 'Appearance' }), themeButton()),
+      el('div', { class: 'umenu-row' }, el('span', { text: 'Language and appearance' }), el('span', { class: 'umenu-pair' }, langButton(), themeButton())),
       el('button', { type: 'button', class: 'umenu-item umenu-fb', role: 'menuitem', onclick: () => { shut(); sendFeedback(); } }, icon('mail', 18), el('span', { text: 'Send feedback' })),
-      el('div', { class: 'umenu-sep' }), link('#/about', 'info', 'About'), link('#/privacy', 'shield-check', 'Privacy'), link('#/terms', 'file-text', 'Terms'),
-      el('div', { class: 'umenu-sep' }), el('button', { type: 'button', class: 'umenu-item umenu-out', role: 'menuitem', onclick: signOut }, icon('log-out', 18), el('span', { text: 'Sign out' })));
-    const b = el('button', { type: 'button', class: 'umenu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; } }, avatar(u, 36));
-    wrap.replaceChildren(b, pop);
+      el('div', { class: 'umenu-sep' }), el('button', { type: 'button', class: 'umenu-item umenu-out', role: 'menuitem', onclick: signOut }, icon('log-out', 18), el('span', { text: 'Sign out' })),
+      el('div', { class: 'umenu-legal' }, ['about', 'privacy', 'terms'].map((h) => el('a', { href: '#/' + h, role: 'menuitem', text: h[0].toUpperCase() + h.slice(1), onclick: shut }))));
+    const b = el('button', { type: 'button', class: 'umenu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; lock(open); b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; scrim.hidden = !open; } }, avatar(u, 36));
+    const scrim = el('div', { class: 'umenu-scrim', hidden: true, onclick: shut }); scrim.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    wrap.replaceChildren(b, scrim, pop);
   };
   draw(); window.addEventListener('pdfmoosie:auth', () => { if (wrap.isConnected) draw(); }); if (auth.ready) auth.ready.then(draw);
   document.addEventListener('click', (e) => { if (open && !wrap.contains(e.target)) shut(); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); }); window.addEventListener('hashchange', shut);
@@ -200,7 +202,7 @@ export function userMenu() {
 function profileCard(u) {
   const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.value = u.first_name || ''; last.value = u.last_name || ''; last.required = false; first.maxLength = last.maxLength = 60;
   let photo; const face = el('div', { class: 'profile-face' }); const show = () => face.replaceChildren(avatar({ ...u, first_name: first.value, last_name: last.value, avatar: photo === undefined ? u.avatar : photo }, 72));
-  const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => { try { if (pick.files[0]) { photo = await squarePhoto(pick.files[0]); show(); remove.hidden = false; } } catch (e) { toast(e); } pick.value = ''; } });
+  const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => { try { if (pick.files[0]) { photo = await squarePhoto(pick.files[0]); show(); remove.hidden = false; } } catch (e) { if (e.message !== 'Picture not changed.') toast(e); } pick.value = ''; } });
   const remove = btn('Remove', { class: 'ghost', onclick: () => { photo = ''; show(); remove.hidden = true; } }); remove.hidden = !u.avatar; show();
   return el('section', { class: 'panel acct-card profile-card' }, el('h2', { text: 'Profile' }),
     el('div', { class: 'profile-pic' }, face, el('div', {}, el('div', { class: 'row gap' }, pick, btn('Change picture', { class: 'ghost', icon: 'camera', onclick: () => pick.click() }), remove), el('p', { class: 'muted', text: 'Optional. The picture is shrunk on your device before it is saved.' }))),
@@ -236,7 +238,7 @@ export async function accountPage(root) {
         btn('Sign out', { class: 'ghost signout', icon: 'log-out', onclick: signOut }))),
     card('Saved documents', el('p', { class: 'muted', text: u.keeps_files ? 'Your saved documents are kept until you delete them.' : `Saved documents are deleted automatically ${u.retention_days} days after you save them. They are encrypted on the server.` }), usageLine, docsBox),
     card('Sign-in history', el('p', { class: 'muted', text: `Recent activity on your account, kept for ${act.kept_days} days. If you see something you do not recognise, change your password.` }),
-      el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, ['When', 'What happened', 'Device', 'Network address'].map((h) => el('th', { text: h })))), el('tbody', {}, act.activity.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', { text: a.kind }), el('td', { text: device(a.ua || '') }), el('td', { text: a.ip || '' }))))))),
+      el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table hist' }, el('thead', {}, el('tr', {}, ['When', 'What happened', 'Device', 'Network address'].map((h) => el('th', { text: h })))), el('tbody', {}, act.activity.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', { text: a.kind }), el('td', { text: device(a.ua || '') }), el('td', { text: a.ip || '' }))))))),
     u.has_password ? card('Password', form([field('Current password', cur), field('New password', neu, 'At least 10 characters. Changing it signs you out on your other devices.')], 'Change password', async () => { await api('password', { method: 'POST', body: { current: cur.value, password: neu.value } }); cur.value = neu.value = ''; return 'Password changed.'; }))
       : card('Password', el('p', { class: 'muted', text: 'You sign in with Google, so this account has no password. Add one if you also want to sign in with your email.' }), form([field('New password', neu, 'At least 10 characters.')], 'Add a password', async () => { await api('password', { method: 'POST', body: { current: '', password: neu.value } }); neu.value = ''; u.has_password = true; return 'Password added. You can now sign in with your email too.'; })),
     card('Your data', el('p', { class: 'muted', text: 'Download everything PDFMoosie holds about your account, or delete the account and all of its saved documents.' }),
@@ -302,13 +304,26 @@ export function avatar(u, size = 32) {
   const letters = ((u.first_name || '').slice(0, 1) + (u.last_name || '').slice(0, 1)) || (u.email || '?').slice(0, 1);
   return el('span', { class: 'avatar', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.4) + 'px' }, 'aria-hidden': 'true' }, u.avatar ? el('img', { src: u.avatar, alt: '' }) : document.createTextNode(letters.toUpperCase()));
 }
-// Shrinks a chosen photo to a small square in the browser, so only a tiny picture is ever sent.
+// Lets the person place their photo inside the round frame: drag to move, slide to zoom. Only the small finished picture is ever sent.
 async function squarePhoto(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new UserError('Please choose a JPG or PNG photo.');
   const img = await createImageBitmap(file).catch(() => { throw new UserError('That picture could not be opened. Please try another one.'); });
-  const side = Math.min(img.width, img.height), c = el('canvas', { width: 160, height: 160 });
-  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
-  return c.toDataURL('image/jpeg', 0.85);
+  const V = 260, base = Math.max(V / img.width, V / img.height); let zoom = 1, ox = 0, oy = 0;
+  const cv = el('canvas', { class: 'crop-view', width: V * 2, height: V * 2, tabindex: '0', role: 'img', 'aria-label': 'Your picture. Drag it, or use the arrow keys, to choose the part to show.' });
+  const clamp = () => { const w = img.width * base * zoom, h = img.height * base * zoom; ox = Math.min((w - V) / 2, Math.max(-(w - V) / 2, ox)); oy = Math.min((h - V) / 2, Math.max(-(h - V) / 2, oy)); };
+  const paint = (c, size) => { const k = size / V, w = img.width * base * zoom * k, h = img.height * base * zoom * k, g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.imageSmoothingQuality = 'high'; g.drawImage(img, size / 2 - w / 2 + ox * k, size / 2 - h / 2 + oy * k, w, h); };
+  const draw = () => { clamp(); paint(cv, V * 2); };
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (!drag) return; ox = drag.ox + (e.clientX - drag.x); oy = drag.oy + (e.clientY - drag.y); draw(); });
+  ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { drag = null; }));
+  cv.addEventListener('keydown', (e) => { const d = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (!d) return; e.preventDefault(); ox += d[0]; oy += d[1]; draw(); });
+  const slider = el('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', class: 'crop-zoom', 'aria-label': 'Zoom', oninput: () => { zoom = +slider.value; draw(); } });
+  draw();
+  const out = await modal('Position your picture', el('div', { class: 'crop-box' }, cv, el('div', { class: 'crop-row' }, icon('zoom-out', 18), slider, icon('zoom-in', 18)), el('p', { class: 'muted', text: 'Drag the picture to move it. Slide to zoom.' })),
+    [{ label: 'Cancel' }, { label: 'Use this picture', primary: true, value: () => { const c = el('canvas', { width: 160, height: 160 }); paint(c, 160); return c.toDataURL('image/jpeg', 0.88); } }]);
+  if (!out) throw new UserError('Picture not changed.');
+  return out;
 }
 export function authButtons(cls = '') {
   const box = el('span', { class: 'auth-btns ' + cls });

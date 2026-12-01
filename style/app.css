@@ -1007,3 +1007,36 @@ tr.adm-done td{opacity:.55}.adm-foot{margin:14px 0 0;font-size:13.5px}
 .keep-ask{display:block;margin:0 0 4px}
 @media(max-width:900px){.adm-tiles{grid-template-columns:1fr 1fr}.adm-tiles .dash-tile{display:block}.adm-bar{grid-template-columns:110px 1fr 80px}.adm-panel{padding:16px 14px}}
 html[data-theme=dark] .adm-bar-name{color:var(--ink)}html[data-theme=dark] .adm-bar-track{background:#232b3a}
+
+/* ----- account menu: compact rows, and the page behind stays still on phones ----- */
+.umenu-pair{display:flex;gap:8px}.umenu-row{min-height:48px}
+#bar .umenu-row{display:none}
+.umenu-legal{display:flex;gap:4px;justify-content:space-between;padding:2px 2px 0;border-top:1px solid var(--line);margin-top:6px}
+.umenu-legal a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted)}.umenu-legal a:hover{background:#f1f3f9;color:var(--navy)}
+.umenu-scrim{display:none}
+@media(max-width:900px){body.umenu-open{overflow:hidden}.umenu-scrim:not([hidden]){display:block;position:fixed;inset:56px 0 0 0;background:rgba(10,18,38,.4);z-index:55;touch-action:none}
+  .umenu-pop{max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain}}
+html[data-theme=dark] .umenu-legal a:hover{background:#1d2431;color:var(--ink)}
+/* ----- picture placement ----- */
+.crop-box{display:flex;flex-direction:column;align-items:center;gap:12px}.crop-view{width:260px;height:260px;max-width:70vw;max-height:70vw;border-radius:50%;cursor:grab;touch-action:none;box-shadow:0 0 0 4px #fff,0 0 0 5px var(--line),0 12px 30px -12px rgba(12,26,60,.4)}.crop-view:active{cursor:grabbing}.crop-view:focus-visible{outline:3px solid var(--red);outline-offset:6px}
+.crop-row{display:flex;align-items:center;gap:10px;width:min(280px,100%);color:var(--muted)}.crop-zoom{flex:1;accent-color:var(--red);height:28px}.crop-box p{margin:0;font-size:14px;text-align:center}
+/* ----- tables on phones read as short stacked entries instead of squeezed columns ----- */
+@media(max-width:700px){
+  .acct-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .acct-table,.acct-table tbody{display:block}.acct-table tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.acct-table td{display:block;border:0;padding:1px 0}
+  .acct-table.hist td:nth-child(1){font-size:13px;color:var(--muted)}.acct-table.hist td:nth-child(2){font-weight:600;color:var(--navy);font-size:15.5px}.acct-table.hist td:nth-child(3),.acct-table.hist td:nth-child(4){font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+  .adm-acts{text-align:left}.adm-acts .btn{margin:6px 6px 0 0}
+  /* file list: name on top, then where it is kept, its status and the actions on one line */
+  .frow:not(.fhead){display:flex;flex-wrap:wrap;align-items:center;gap:8px 8px;padding:14px 2px}
+  .frow:not(.fhead)>:nth-child(1){order:0}.frow:not(.fhead) .f-name{order:1;flex:1 1 0;min-width:0}
+  .frow:not(.fhead)>:nth-child(3){order:2;margin-left:0;display:inline-flex}.frow:not(.fhead)>:nth-child(5){order:3;display:inline-flex}.frow:not(.fhead) .f-acts{order:4;margin-left:auto;flex:none}
+  .frow:not(.fhead)>:nth-child(1){flex:none}.frow:not(.fhead)::after{content:"";order:1;flex-basis:100%;height:0}
+}
+html[data-theme=dark] .acct-table.hist td:nth-child(2){color:var(--ink)}
+@media(min-width:701px) and (max-width:900px){
+  .frow:not(.fhead){display:flex;flex-wrap:wrap;align-items:center;gap:8px 8px;padding:14px 2px}
+  .frow:not(.fhead)>:nth-child(1){order:0;flex:none}.frow:not(.fhead) .f-name{order:1;flex:1 1 0;min-width:0}
+  .frow:not(.fhead)>:nth-child(3){order:2;margin-left:0;display:inline-flex}.frow:not(.fhead)>:nth-child(5){order:3;display:inline-flex}.frow:not(.fhead) .f-acts{order:4;margin-left:auto;flex:none}
+  .frow:not(.fhead)::after{content:"";order:1;flex-basis:100%;height:0}
+}
+@media(max-width:900px){.f-menu{left:auto;right:0}}

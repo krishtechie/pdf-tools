@@ -855,3 +855,13 @@ html[data-theme=dark] .dash-trail{background:#161b24;border-color:var(--line)}ht
 .acct-link .acct-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.acct-link{min-width:0}
 .sitebar .acct-btn{padding-left:8px}
 @media(max-width:560px){.name-row{grid-template-columns:1fr}.auth .name-row{grid-template-columns:1fr 1fr}}
+
+
+/* ----- shorter side menu: sections fold away ----- */
+#nav{padding:6px 10px 10px}
+.nav-group{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;margin-top:2px;padding:0 10px;border:0;border-radius:10px;background:none;font:inherit;font-size:13px;font-weight:700;color:#aab6d3;cursor:pointer;text-align:left}
+.nav-group:hover{background:var(--side-hover);color:#fff}.nav-group svg{flex:none;transition:transform .2s}.nav-group[aria-expanded=true] svg{transform:rotate(180deg)}.nav-group[aria-expanded=true]{color:#fff}
+.nav-items{padding:2px 0 6px}.nav-items[hidden]{display:none}.nav-items .nav-link{padding-left:14px}
+.nav-home{margin-bottom:4px}
+.side-acct{flex-wrap:wrap;padding:10px 12px}.side-acct .acct-link{flex:1 1 100%;justify-content:flex-start}.side-acct .lang-btn,.side-acct .theme-btn{flex:1 1 0}
+.side-foot{overflow-wrap:normal}.side-legal{flex-wrap:wrap;gap:6px 16px;margin-top:10px}.side-legal a{white-space:nowrap}

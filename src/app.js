@@ -40,9 +40,19 @@ const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
+const NAVKEY = 'pdftools.navopen';
+const navOpen = (() => { try { const v = JSON.parse(localStorage.getItem(NAVKEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } })();
+function setNav(g, open, keep = true) {
+  if (open) navOpen.add(g); else navOpen.delete(g);
+  if (keep) try { localStorage.setItem(NAVKEY, JSON.stringify([...navOpen])); } catch { /* storage unavailable */ }
+  const head = nav.querySelector(`.nav-group[data-group="${g}"]`); if (!head) return; head.setAttribute('aria-expanded', String(open)); head.nextElementSibling.hidden = !open;
+}
+nav.append(el('a', { class: 'nav-link nav-home', href: '#/', 'data-id': '' }, icon('layout-grid', 17), el('span', { text: 'Home' })));
 for (const g of GROUPS) {
-  nav.append(el('div', { class: 'nav-group', text: g }));
-  for (const t of TOOLS.filter((x) => x.group === g)) nav.append(el('a', { class: 'nav-link', href: '#/' + t.id, 'data-id': t.id }, icon(t.icon, 17), el('span', { text: t.name })));
+  // Each kind of tool is a section that folds away, so the menu stays short. Open sections are remembered on this device.
+  const items = el('div', { class: 'nav-items', id: 'nav-' + g.toLowerCase(), hidden: !navOpen.has(g) }, TOOLS.filter((x) => x.group === g).map((x) => el('a', { class: 'nav-link', href: '#/' + x.id, 'data-id': x.id }, icon(x.icon, 17), el('span', { text: x.name }))));
+  const head = el('button', { type: 'button', class: 'nav-group', 'data-group': g, 'aria-expanded': String(navOpen.has(g)), 'aria-controls': items.id, onclick: () => setNav(g, items.hidden) }, el('span', { text: g }), icon('chevron-down', 16));
+  nav.append(head, items);
 }
 const closeMenu = () => document.body.classList.remove('menu-open');
 document.getElementById('menu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
@@ -289,6 +299,7 @@ function route() {
   const [id, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
+  { const cur = TOOLS.find((x) => x.id === id); if (cur && !navOpen.has(cur.group)) setNav(cur.group, true, false); } // the section holding the open tool is always unfolded
   main.replaceChildren();
   const bare = !!tool && ['login', 'signup', 'forgot', 'reset', 'verify'].includes(tool.id);
   const dash = !tool && signedIn(); homeKind = tool ? '' : dash ? 'dash' : 'land';
@@ -309,9 +320,14 @@ function route() {
 // A tool counts as used once it has produced something: a download, a share, a print, or a document opened to read.
 window.addEventListener('pdfmoosie:used', () => {
   const id = location.hash.replace(/^#\/?/, '').split('?')[0]; if (!TOOLS.some((x) => x.id === id)) return;
-  const fresh = trail.mark(id, TOOLS.length); if (!getSetting('trail', true)) return;
-  fresh.forEach((b, n) => setTimeout(() => {
-    const card = el('div', { class: 'badge-pop', role: 'status' }, el('img', { src: 'assets/brand/moosie.webp', alt: '' }), el('div', {}, el('span', { text: 'Badge earned' }), el('strong', { text: b.name })), el('span', { class: 'badge-ic' }, icon(b.icon, 20)));
+  const count = () => [...trail.used()].filter((x) => TOOLS.some((y) => y.id === x)).length;
+  const before = count(), was = trail.level(before).name; const fresh = trail.mark(id, TOOLS.length); const now = count(), lv = trail.level(now).name;
+  if (!getSetting('trail', true) || now === before) return;
+  // One note for the step itself (or the new level when it tips over), then one for each badge earned.
+  const notes = [lv !== was ? ['New level reached', lv, 'arrow-up-right'] : ['Trail progress', `${now} of ${TOOLS.length} tools used`, 'check'], ...fresh.map((b) => ['Badge earned', b.name, b.icon])];
+  notes.forEach(([label, strong, ic], n) => setTimeout(() => {
+    const card = el('div', { class: 'badge-pop', role: 'status' }, el('img', { src: 'assets/brand/moosie.webp', alt: '' }), el('div', {}, el('span', { text: label }), el('strong', { text: strong })), el('span', { class: 'badge-ic' }, icon(ic, 20)));
+    card.style.bottom = (24 + (document.querySelectorAll('.badge-pop').length) * 84) + 'px';
     document.body.append(card); setTimeout(() => card.classList.add('bye'), 4600); setTimeout(() => card.remove(), 5200);
   }, 600 + n * 900));
 });

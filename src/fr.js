@@ -270,6 +270,9 @@ const exact = {
   "Feedback and requests you choose to send from your account, which are kept with your account until you delete it.": "Les commentaires et demandes que vous choisissez d'envoyer depuis votre compte, conservés avec votre compte jusqu'à ce que vous le supprimiez.",
   "Language and appearance": "Langue et apparence", "Position your picture": "Placez votre photo", "Use this picture": "Utiliser cette photo", "Drag the picture to move it. Slide to zoom.": "Faites glisser la photo pour la déplacer. Utilisez le curseur pour zoomer.", "Zoom": "Zoom", "Your picture. Drag it, or use the arrow keys, to choose the part to show.": "Votre photo. Faites-la glisser, ou utilisez les flèches, pour choisir la partie à afficher.",
   "Open with...": "Ouvrir avec...", "Open with": "Ouvrir avec",
+  "Contact us": "Nous joindre", "Your email (optional)": "Votre courriel (facultatif)", "Only used to reply to you.": "Utilisé seulement pour vous répondre.", "Thank you. Your message was sent.": "Merci. Votre message a été envoyé.",
+  "That email address does not look right. Leave it empty if you do not need a reply.": "Cette adresse courriel semble incorrecte. Laissez le champ vide si vous n'avez pas besoin de réponse.",
+  "A message you send through the contact form without an account, and your email address if you add one so we can reply. We use it for nothing else.": "Un message que vous envoyez par le formulaire de contact sans compte, et votre adresse courriel si vous l'ajoutez pour que nous puissions répondre. Nous ne l'utilisons pour rien d'autre.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

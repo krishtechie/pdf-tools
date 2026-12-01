@@ -4,7 +4,7 @@ import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -315,7 +315,7 @@ function home() {
 
   const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
     [['Tools', 'tools'], ['Your trail', 'trail'], ['Features', 'why'], ['Security', 'security'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),
-    el('a', { href: '#/about', text: 'About us' }),
+    el('a', { href: '#/about', text: 'About us' }), contactLink('Contact us'),
     el('a', { href: '#/settings', text: 'Settings' }), el('div', { class: 'menu-row' }, el('span', { text: 'Language and appearance' }), el('span', { class: 'umenu-pair' }, langButton(), themeButton())),
     el('a', { class: 'btn primary big', href: '#/signup', text: 'Create a free account' })));
   const menuBtn = el('button', { type: 'button', class: 'menu-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); document.body.classList.toggle('sitemenu-open', !menu.hidden); } }, icon('menu', 24));
@@ -326,7 +326,7 @@ function home() {
     el('div', { class: 'v2-brandcol' }, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'PDF tools that keep your files on your own device. Made in Canada.' })),
     el('div', {}, el('h4', { text: 'Tools' }), ['edit', 'sign', 'forms', 'merge', 'compress', 'read'].map((id) => el('a', { href: '#/' + id, text: tool(id).name }))),
     el('div', {}, el('h4', { text: 'Account' }), el('a', { href: '#/login', text: 'Sign in' }), el('a', { href: '#/signup', text: 'Create an account' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/settings', text: 'Settings' })),
-    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), el('a', { href: 'mailto:' + SITE.contact, text: 'Contact' })),
+    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact')),
     el('div', {}, el('h4', { text: 'Follow' }), Object.entries(SITE.social).map(([name, url]) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, document.createTextNode(name)))),
     el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 
@@ -430,7 +430,7 @@ function drawSideFoot() {
   const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, lv = trail.level(n);
   sideFoot.replaceChildren(...[
     getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/', title: 'See your trail and badges', onclick: (e) => { e.preventDefault(); closeMenu(); if (location.hash.replace(/^#\/?/, '') !== '') location.hash = '#/'; setTimeout(() => { const to = document.querySelector('#trail:not([hidden]), .t-trail'); if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); } }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
-    signedIn() ? null : el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }))].filter(Boolean));
+    signedIn() ? null : el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'))].filter(Boolean));
   sideFoot.hidden = !sideFoot.children.length;
 }
 drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.addEventListener(ev, drawSideFoot));

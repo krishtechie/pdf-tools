@@ -1064,3 +1064,6 @@ html[data-theme=dark] .site-menu .menu-row{color:var(--ink)}
 .ow-tool{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:600;font-size:15px;color:var(--navy);text-align:left;cursor:pointer}.ow-tool:hover{border-color:#c4cbdd;background:#f7f8fc}.ow-tool .f-ic{width:34px;height:34px}
 @media(max-width:520px){.ow-grid{grid-template-columns:1fr}}
 html[data-theme=dark] .ow-tool{background:var(--card);border-color:var(--line);color:var(--ink)}html[data-theme=dark] .ow-tool:hover{background:#1d2431}
+
+.fb-box{display:grid;gap:12px}.fb-box p{margin:0}.fb-box textarea{width:100%;resize:vertical;min-height:120px}
+.fb-trap{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}

@@ -243,16 +243,24 @@ switch ("$method $a") {
         out(['ok' => true]);
 
     case 'POST feedback':
-        $u = need_user(); $in = body(); $kind = ($in['kind'] ?? '') === 'keep' ? 'keep' : 'feedback';
-        $msg = clean_text($in['message'] ?? '', 2000);
-        if ($kind === 'feedback' && $msg === '') fail('Please write a few words first.', 400, 'empty');
-        limit('feedback', 'u' . $u['id'], 10, 3600);
+        $in = body(); $u = current_user(); $kind = ($in['kind'] ?? '') === 'keep' ? 'keep' : 'feedback';
+        $msg = clean_text($in['message'] ?? '', 2000); $contact = '';
         if ($kind === 'keep') {
+            if (!$u) fail('Please sign in first.', 401, 'signed_out');
             if (keeps_files($u)) fail('Your account already keeps files until you delete them.', 400, 'already');
             if (q('SELECT 1 FROM notes WHERE user_id = ? AND kind = ? AND status = ?', [$u['id'], 'keep', 'open'])->fetch()) fail('Your request is already with the administrator.', 400, 'already');
+        } elseif ($msg === '') fail('Please write a few words first.', 400, 'empty');
+        if ($u) limit('feedback', 'u' . $u['id'], 10, 3600);
+        else {
+            // Visitors may write too. A hidden field that only automated senders fill in, and a tighter limit, keep the junk out.
+            if (trim((string) ($in['website'] ?? '')) !== '') out(['ok' => true]);
+            limit('feedback', client_ip(), 5, 3600);
+            $contact = clean_text($in['email'] ?? '', 200);
+            if ($contact !== '' && !filter_var($contact, FILTER_VALIDATE_EMAIL)) fail('That email address does not look right. Leave it empty if you do not need a reply.', 400, 'bad_email');
         }
-        q('INSERT INTO notes (user_id, kind, message, page, ua, created) VALUES (?, ?, ?, ?, ?, ?)', [$u['id'], $kind, $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), time()]);
-        record((int) $u['id'], $kind === 'keep' ? 'Asked to keep files longer' : 'Sent feedback');
+        q('INSERT INTO notes (user_id, kind, message, page, ua, contact, created) VALUES (?, ?, ?, ?, ?, ?, ?)', [$u ? $u['id'] : null, $kind, $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), $contact, time()]);
+        if ($u) record((int) $u['id'], $kind === 'keep' ? 'Asked to keep files longer' : 'Sent feedback');
+        notify_owner($kind === 'keep' ? 'Request to keep files longer' : 'New feedback', $u ? $u['email'] : ($contact !== '' ? "$contact (visitor)" : 'A visitor, no email given'), $msg);
         out(['ok' => true]);
 
     case 'GET admin_overview':
@@ -269,7 +277,7 @@ switch ("$method $a") {
                 'open' => (int) q('SELECT COUNT(*) FROM notes WHERE status = ? AND kind != ?', ['open', 'error'])->fetchColumn(), 'errors7' => (int) q('SELECT COUNT(*) FROM notes WHERE kind = ? AND created > ?', ['error', $week])->fetchColumn(),
                 'uses30' => (int) q('SELECT COALESCE(SUM(n), 0) FROM tooluse WHERE day >= ?', [$month])->fetchColumn()],
             'activity' => q('SELECT a.kind, a.ip, a.ua, a.at, u.email FROM activity a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 300')->fetchAll(),
-            'notes' => q('SELECT n.id, n.kind, n.message, n.page, n.ua, n.status, n.created, n.user_id, u.email FROM notes n LEFT JOIN users u ON u.id = n.user_id ORDER BY n.id DESC LIMIT 300')->fetchAll(),
+            'notes' => q('SELECT n.id, n.kind, n.message, n.page, n.ua, n.status, n.created, n.user_id, n.contact, u.email FROM notes n LEFT JOIN users u ON u.id = n.user_id ORDER BY n.id DESC LIMIT 300')->fetchAll(),
             'tools' => q('SELECT tool, SUM(CASE WHEN day >= ? THEN n ELSE 0 END) month, SUM(n) total FROM tooluse GROUP BY tool ORDER BY month DESC, total DESC', [$month])->fetchAll()]);
 
     case 'POST admin_note':

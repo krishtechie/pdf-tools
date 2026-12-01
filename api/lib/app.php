@@ -64,7 +64,7 @@ function db(): PDO
         CREATE INDEX IF NOT EXISTS notes_kind ON notes(kind, created);
         CREATE TABLE IF NOT EXISTS tooluse (tool TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tool, day));');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
-    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT']];
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
         $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
         foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
@@ -292,6 +292,19 @@ function notify(string $to, string $kind, string $link, string $lang): bool
     [$subject, $title, $lead, $button, $note] = MAILS[$kind][$lang];
     $text = "$title\n\n$lead\n\n$button:\n$link\n\n$note";
     return send_mail($to, $subject, $text, mail_html($title, $lead, $button, $link, $note, $lang));
+}
+
+// Tells the people who run the site that something arrived. Capped per hour so a flood of messages cannot become a flood of email.
+function notify_owner(string $what, string $from, string $message): void
+{
+    try {
+        $c = cfg(); $to = $c['notify_email'] ?: $c['mail_from']; if (!$to) return;
+        if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND at > ?', ['notify', time() - 3600])->fetchColumn() >= 30) return;
+        q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', ['notify', 'owner', time()]);
+        $link = base_url() . '/#/admin'; $lead = "From: $from\n\n" . ($message !== '' ? $message : 'No message was added.');
+        send_mail($to, "$what on " . $c['site_name'], "$what\n\n$lead\n\nOpen the administrator view:\n$link",
+            mail_html($what, $lead, 'Open the administrator view', $link, 'You are receiving this because you run ' . $c['site_name'] . '.', 'en'));
+    } catch (Throwable $e) { error_log('PDFMoosie notify: ' . $e->getMessage()); }
 }
 
 function send_mail(string $to, string $subject, string $text, ?string $html = null): bool

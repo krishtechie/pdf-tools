@@ -242,6 +242,10 @@ switch ("$method $a") {
         if (random_int(1, 20) === 1) q('DELETE FROM notes WHERE kind = ? AND created < ?', ['error', time() - 90 * 86400]);
         out(['ok' => true]);
 
+    case 'GET fb_token':
+        // A short-lived pass for the visitor contact form. It proves the form was really opened in a browser, and when.
+        $t = time(); out(['ok' => true, 't' => $t, 'sig' => hash_hmac('sha256', "fb|$t|" . client_ip(), file_key())]);
+
     case 'POST feedback':
         $in = body(); $u = current_user(); $kind = ($in['kind'] ?? '') === 'keep' ? 'keep' : 'feedback';
         $msg = clean_text($in['message'] ?? '', 2000); $contact = '';
@@ -254,7 +258,14 @@ switch ("$method $a") {
         else {
             // Visitors may write too. A hidden field that only automated senders fill in, and a tighter limit, keep the junk out.
             if (trim((string) ($in['website'] ?? '')) !== '') out(['ok' => true]);
+            // The form must have been opened here, at least 3 seconds and at most an hour ago. Scripts that post straight to this address have no pass.
+            $t = (int) ($in['t'] ?? 0); $age = time() - $t;
+            if (!hash_equals(hash_hmac('sha256', "fb|$t|" . client_ip(), file_key()), (string) ($in['sig'] ?? '')) || $age < 3 || $age > 3600) fail('Please open the contact form again and resend your message.', 400, 'stale');
+            // Too many links is the mark of junk mail.
+            if (preg_match_all('~https?://|www\.~i', $msg) > 2) fail('Please remove some of the links and send again.', 400, 'links');
             limit('feedback', client_ip(), 5, 3600);
+            // A ceiling for all visitors together, so the worst day is still a short list.
+            if ((int) q('SELECT COUNT(*) FROM notes WHERE user_id IS NULL AND kind = ? AND created > ?', ['feedback', time() - 86400])->fetchColumn() >= 100) fail('The contact form is busy today. Please email us instead.', 429, 'slow_down');
             $contact = clean_text($in['email'] ?? '', 200);
             if ($contact !== '' && !filter_var($contact, FILTER_VALIDATE_EMAIL)) fail('That email address does not look right. Leave it empty if you do not need a reply.', 400, 'bad_email');
         }
@@ -283,6 +294,7 @@ switch ("$method $a") {
     case 'POST admin_note':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $in = body(); $st = ($in['status'] ?? '') === 'open' ? 'open' : 'done';
+        if (($in['status'] ?? '') === 'delete') { q('DELETE FROM notes WHERE id = ?', [(int) ($in['id'] ?? 0)]); out(['ok' => true]); }
         q('UPDATE notes SET status = ? WHERE id = ?', [$st, (int) ($in['id'] ?? 0)]);
         out(['ok' => true]);
 

@@ -273,6 +273,7 @@ const exact = {
   "Contact us": "Nous joindre", "Your email (optional)": "Votre courriel (facultatif)", "Only used to reply to you.": "Utilisé seulement pour vous répondre.", "Thank you. Your message was sent.": "Merci. Votre message a été envoyé.",
   "That email address does not look right. Leave it empty if you do not need a reply.": "Cette adresse courriel semble incorrecte. Laissez le champ vide si vous n'avez pas besoin de réponse.",
   "A message you send through the contact form without an account, and your email address if you add one so we can reply. We use it for nothing else.": "Un message que vous envoyez par le formulaire de contact sans compte, et votre adresse courriel si vous l'ajoutez pour que nous puissions répondre. Nous ne l'utilisons pour rien d'autre.",
+  "Please open the contact form again and resend your message.": "Veuillez rouvrir le formulaire de contact et renvoyer votre message.", "Please remove some of the links and send again.": "Veuillez retirer quelques liens et renvoyer.", "The contact form is busy today. Please email us instead.": "Le formulaire de contact est très sollicité aujourd'hui. Écrivez-nous plutôt par courriel.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

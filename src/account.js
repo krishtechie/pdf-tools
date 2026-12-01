@@ -162,10 +162,12 @@ export async function sendFeedback() {
   const box = el('textarea', { class: 'input', rows: '5', maxlength: '2000', placeholder: 'What is working, what is not, or what you wish it did', 'aria-label': 'Your feedback' });
   // Visitors can add an email if they want an answer. The extra hidden field stays empty for people and catches automated senders.
   const mail = auth.user ? null : el('input', { class: 'input', type: 'email', autocomplete: 'email', placeholder: 'you@example.com', maxlength: '200' }), trap = auth.user ? null : el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'fb-trap', 'aria-hidden': 'true' });
+  // The pass is fetched when the form opens; the server only accepts a visitor's message that carries one.
+  const pass = auth.user ? null : api('fb_token').catch(() => null);
   const go = await modal(auth.user ? 'Send feedback' : 'Contact us', el('div', { class: 'fb-box' }, el('p', { class: 'muted', text: 'This goes to the people who run the site. Please do not include passwords or private documents.' }), box,
     mail ? field('Your email (optional)', mail, 'Only used to reply to you.') : null, trap), [{ label: 'Cancel' }, { label: 'Send', primary: true, value: () => { if (!box.value.trim()) { box.focus(); return undefined; } return box.value.trim(); } }]);
   if (!go) return;
-  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: location.hash.slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value } : {}) } }); toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok'); } catch (e) { toast(e); }
+  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: location.hash.slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value, ...(await pass || {}) } : {}) } }); toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok'); } catch (e) { toast(e); }
 }
 // A Contact link that opens the message form when the account service is there, and falls back to email when it is not.
 export function contactLink(text = 'Contact', cls = '') { return el('a', { class: cls, href: 'mailto:' + SITE.contact, text, onclick: (e) => { if (!auth.settled) return; e.preventDefault(); sendFeedback(); } }); }
@@ -263,7 +265,7 @@ export async function adminPage(root) {
   const table = (heads, rows, empty) => rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, heads.map((h) => el('th', { text: h })))), el('tbody', {}, rows))) : el('p', { class: 'muted', text: empty });
   const plain = (v) => document.createTextNode(v == null ? '' : String(v));
   const device = (ua) => { ua = ua || ''; const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''; return [br, os].filter(Boolean).join(', ') || 'Unknown'; };
-  const setNote = async (n, status) => { try { await api('admin_note', { method: 'POST', body: { id: n.id, status } }); n.status = status; draw(); } catch (e) { toast(e); } };
+  const setNote = async (n, status) => { try { await api('admin_note', { method: 'POST', body: { id: n.id, status } }); if (status === 'delete') j.notes = j.notes.filter((x) => x !== n); else n.status = status; draw(); } catch (e) { toast(e); } };
   const views = {
     accounts: () => { const list = j.users.filter((u) => !q || (u.email + ' ' + u.first_name + ' ' + u.last_name).toLowerCase().includes(q));
       return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files'], list.map((u) => {
@@ -275,7 +277,8 @@ export async function adminPage(root) {
         return el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.email || n.contact || (n.user_id ? 'Deleted account' : 'Visitor, no email'))), el('td', {}, el('span', { class: 'pill' + (n.kind === 'keep' ? '' : ' soft'), text: n.kind === 'keep' ? 'Keep files longer' : 'Feedback' })), el('td', { class: 'adm-msg' }, plain(n.message || (n.kind === 'keep' ? 'No note added.' : ''))),
           el('td', { text: n.status === 'done' ? 'Done' : 'Open' }), el('td', { class: 'adm-acts' },
             n.kind === 'keep' && n.status === 'open' && u && !u.keep_files ? btn('Allow', { class: 'primary', onclick: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: true } }); u.keep_files = 1; await setNote(n, 'done'); toast(`${u.email} can now keep files.`, 'ok'); } catch (e) { toast(e); } } }) : null,
-            btn(n.status === 'done' ? 'Reopen' : 'Mark done', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') }))); }), 'No requests or feedback yet.'); },
+            btn(n.status === 'done' ? 'Reopen' : 'Mark done', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') }),
+            btn('', { class: 'icon ghost danger adm-del', icon: 'trash-2', title: 'Delete this message', onclick: () => setNote(n, 'delete') }))); }), 'No requests or feedback yet.'); },
     errors: () => { const list = j.notes.filter((n) => n.kind === 'error' && (!q || (n.message + ' ' + (n.page || '')).toLowerCase().includes(q)));
       return table(['When', 'Page', 'What went wrong', 'Device', 'Who', ''], list.map((n) => el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.page || '')), el('td', { class: 'adm-msg' }, plain(n.message)), el('td', {}, plain(device(n.ua))), el('td', {}, plain(n.email || 'Visitor')),
         el('td', { class: 'adm-acts' }, btn(n.status === 'done' ? 'Reopen' : 'Mark fixed', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') })))), 'No errors reported. Reports older than 90 days are removed.'); },

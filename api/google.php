@@ -8,7 +8,7 @@ function back(string $why = ''): never
 {
     setcookie('pdfmoosie_g', '', ['expires' => 1, 'path' => '/api/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
     header('Cache-Control: no-store');
-    header('Location: ' . base_url() . '/#/' . ($why === '' ? 'account' : 'login?notice=' . $why), true, 302);
+    header('Location: ' . base_url() . '/#/' . ($why === '' ? '' : 'login?notice=' . $why), true, 302);
     exit;
 }
 function post_form(string $url, array $fields): ?array

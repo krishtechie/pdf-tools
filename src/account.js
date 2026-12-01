@@ -118,7 +118,7 @@ export function loginPage(root, params) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password', 'Your password');
   const resend = el('p', { class: 'muted', hidden: true }); const why = NOTICES[params?.get('notice')];
   shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', why ? el('p', { class: 'form-note bad auth-notice', role: 'alert', text: why }) : null, googleBlock(), form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
-    try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/account'; }
+    try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/'; }
     catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { await api('resend', { method: 'POST', body: { email: email.value, lang: lang() } }); toast('We sent the confirmation link again. Check your inbox and spam folder.', 'info'); } catch (x) { toast(x); } } })); } throw e; }
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }

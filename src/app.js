@@ -1,10 +1,10 @@
 import { SITE, HOME_URL } from './config.js';
-import { el, icon, btn, toast, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
-import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 
@@ -130,12 +130,29 @@ function dashboard() {
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
   const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
   const [chips, grid] = toolGrid(ic);
-  const st = { q: '', sort: 'new', where: 'all', shown: 8, items: [], ready: false };
+  const st = { q: '', sort: 'new', where: 'all', shown: 8, items: [], ready: false, sel: new Set(), menu: null };
   const tiles = el('div', { class: 'dash-tiles' }), soon = el('div', { class: 'dash-soon', hidden: true }), rows = el('div', { class: 'ftable', role: 'table', 'aria-label': 'Your files' });
   const daysLeft = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
   const act = (title, name, fn, cls = '') => btn('', { class: 'icon ghost ' + cls, icon: name, title, onclick: async () => { try { await fn(); } catch (e) { toast(e); } } });
   const pdf = (x) => /\.pdf$/i.test(x.name);
   const getFile = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
+  // Choose how long one saved file stays in the account.
+  const keepFor = async (x) => {
+    const u = auth.user || {}, max = u.retention_days || 30, opts = [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].filter(([n]) => n <= max || u.keeps_files); if (!opts.some(([n]) => n === max) && !u.keeps_files) opts.push([max, `${max} days`]);
+    if (u.keeps_files) opts.push([0, 'Until I delete it']);
+    const box = el('div', { class: 'keep-box' }, el('p', { class: 'muted', text: u.keeps_files ? 'Counted from today. The file is deleted automatically when the time is up.' : `Counted from today, up to ${max} days. The file is deleted automatically when the time is up.` }),
+      opts.map(([n, label], i) => el('label', { class: 'keep-opt' }, el('input', { type: 'radio', name: 'keep', value: String(n), checked: x.expires ? n === Math.max(...opts.map((o) => o[0]).filter((v) => v > 0 && v <= Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)))) : n === 0 }), el('span', { text: label }))));
+    const pick = await modal('Keep this file for', box, [{ label: 'Cancel' }, { label: 'Save', primary: true, value: () => Number((box.querySelector('input:checked') || {}).value ?? -1) }]);
+    if (pick === null || pick < 0) return;
+    try { x.expires = await setDocExpiry(x.doc.id, pick); draw(); toast(x.expires ? 'Updated. The file will be deleted when the time is up.' : 'Updated. The file is kept until you delete it.', 'ok'); } catch (e) { toast(e); }
+  };
+  const up = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/jpeg,image/png,.txt', multiple: true, hidden: true, onchange: async () => {
+    const files = [...up.files]; up.value = ''; let added = 0, dup = 0;
+    for (const f of files) { try { const j = await uploadDoc(f); if (j.duplicate) dup++; else added++; } catch (e) { toast(e); } }
+    if (added) toast(added === 1 ? 'Uploaded to your account.' : `${added} files uploaded to your account.`, 'ok'); if (dup) toast(dup === 1 ? 'This file is already in your saved documents.' : `${dup} files were already in your saved documents.`, 'info');
+    if (added || dup) load(); } });
+  const bulk = el('div', { class: 'f-bulk', hidden: true, role: 'region', 'aria-label': 'Selected files' });
+  document.addEventListener('click', (e) => { if (st.menu && rows.isConnected && !e.target.closest('.f-morewrap')) { st.menu = null; draw(); } }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.menu && rows.isConnected) { st.menu = null; draw(); } });
   const drawTiles = () => {
     const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, total = TOOLS.length, lv = trail.level(n);
     const nextTool = TOOLS.find((x) => !set.has(x.id) && ['edit', 'sign', 'merge', 'compress', 'organize', 'read', 'protect'].includes(x.id)) || TOOLS.find((x) => !set.has(x.id));
@@ -156,21 +173,37 @@ function dashboard() {
     const q = st.q.trim().toLowerCase();
     let list = st.items.filter((x) => (st.where === 'all' || x.kind === st.where) && (!q || x.name.toLowerCase().includes(q)));
     list.sort(st.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : st.sort === 'size' ? (a, b) => b.size - a.size : (a, b) => b.when - a.when);
-    const head = el('div', { class: 'frow fhead', role: 'row' }, ['Name', 'Kept in', 'Size', 'Status', 'Changed', ''].map((h) => el('span', { role: 'columnheader', text: h })));
+    const visible = list.slice(0, st.shown); for (const x of [...st.sel]) if (!st.items.includes(x)) st.sel.delete(x);
+    const allOn = visible.length > 0 && visible.every((x) => st.sel.has(x));
+    const head = el('div', { class: 'frow fhead', role: 'row' }, el('label', { class: 'f-allwrap', role: 'columnheader' }, el('input', { type: 'checkbox', class: 'f-check', 'aria-label': 'Select all files shown', checked: allOn, onchange: (e) => { visible.forEach((x) => e.target.checked ? st.sel.add(x) : st.sel.delete(x)); draw(); } }), el('span', { class: 'f-all', text: 'Select all' })),
+      ['Name', 'Kept in', 'Size', 'Status', 'Changed', ''].map((h) => el('span', { role: 'columnheader', text: h })));
+    const chosen = [...st.sel];
+    bulk.hidden = !chosen.length;
+    bulk.replaceChildren(el('strong', {}, document.createTextNode(chosen.length === 1 ? t('1 file selected') : t(`${chosen.length} files selected`))),
+      btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { if (chosen.length === 1) download(await getFile(chosen[0]), chosen[0].name); else { const files = [], seen = new Map(); for (const x of chosen) { const k = seen.get(x.name) || 0; seen.set(x.name, k + 1); files.push({ name: k ? x.name.replace(/(\.[^.]+)?$/, ` (${k + 1})$1`) : x.name, blob: await getFile(x) }); } download(await zipFiles(files), 'pdfmoosie-files.zip'); } } catch (e) { toast(e); } } }),
+      btn('Delete', { class: 'ghost danger', icon: 'trash-2', onclick: async () => { const ok = await modal(chosen.length === 1 ? 'Delete 1 file?' : `Delete ${chosen.length} files?`, el('p', { class: 'muted', text: 'Files in your account are deleted for good. Files on this device are removed from the list.' }), [{ label: 'Cancel' }, { label: 'Delete', primary: true, value: () => true }]); if (!ok) return;
+        let n = 0; for (const x of chosen) { try { await x.del(); st.items = st.items.filter((y) => y !== x); n++; } catch (e) { toast(e); } } st.sel.clear(); draw(); if (n) toast(n === 1 ? '1 file deleted.' : `${n} files deleted.`, 'ok'); } }),
+      el('button', { type: 'button', class: 'linkbtn', text: 'Clear selection', onclick: () => { st.sel.clear(); draw(); } }));
     const empty = !st.ready ? 'Loading your files...' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
-    rows.replaceChildren(...[head, ...(list.length ? list.slice(0, st.shown).map((x) => {
+    rows.replaceChildren(...[head, ...(list.length ? visible.map((x) => {
       const tool = TOOLS.find((y) => y.id === x.tool), d = daysLeft(x);
-      return el('div', { class: 'frow', role: 'row' },
+      const item = (label, name, fn, cls = '') => el('button', { type: 'button', class: 'umenu-item ' + cls, role: 'menuitem', onclick: async () => { st.menu = null; draw(); try { await fn(); } catch (e) { toast(e); } } }, icon(name, 18), el('span', { text: label }));
+      return el('div', { class: 'frow' + (st.sel.has(x) ? ' picked' : ''), role: 'row' },
+        el('span', { role: 'cell' }, el('input', { type: 'checkbox', class: 'f-check', 'aria-label': 'Select ' + x.name, checked: st.sel.has(x), onchange: (e) => { if (e.target.checked) st.sel.add(x); else st.sel.delete(x); draw(); } })),
         el('div', { class: 'f-name', role: 'cell' }, el('span', { class: 'f-ic', 'data-group': tool ? tool.group : '' }, icon(tool ? tool.icon : 'file', 18)), el('div', {}, el('div', { class: 'result-name' }, document.createTextNode(x.name)), tool ? el('div', { class: 'muted', text: tool.name }) : null)),
         el('span', { role: 'cell' }, el('span', { class: 'pill-s ' + (x.kind === 'cloud' ? 'acct' : 'dev') }, icon(x.kind === 'cloud' ? 'cloud-upload' : 'monitor', 14), el('span', { text: x.kind === 'cloud' ? 'Account' : 'This device' }))),
         el('span', { class: 'f-size', role: 'cell' }, document.createTextNode(fmtSize(x.size))),
-        el('span', { role: 'cell' }, x.kind === 'local' ? el('span', { class: 'pill-s', text: 'Until cleared' }) : d === null ? el('span', { class: 'pill-s good', text: 'Kept' }) : el('span', { class: 'pill-s ' + (d <= 7 ? 'bad' : 'good'), text: d === 1 ? '1 day left' : `${d} days left` })),
+        el('span', { role: 'cell' }, x.kind === 'local' ? el('span', { class: 'pill-s', text: 'Until cleared' }) : el('button', { type: 'button', class: 'pill-s pill-btn ' + (d !== null && d <= 7 ? 'bad' : 'good'), title: 'Change how long this file is kept', onclick: () => keepFor(x) }, el('span', { text: d === null ? 'Kept' : d === 1 ? '1 day left' : `${d} days left` }), icon('chevron-down', 14))),
         el('span', { class: 'f-when muted', role: 'cell', text: ago(x.when) }),
         el('div', { class: 'f-acts', role: 'cell' }, act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name)),
-          pdf(x) ? act('Read ' + x.name, 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
-          pdf(x) ? act('Edit ' + x.name, 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
-          act('Rename ' + x.name, 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
-          act((x.kind === 'cloud' ? 'Delete ' : 'Remove ') + x.name, 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'danger')));
+          el('div', { class: 'f-morewrap' }, btn('', { class: 'icon ghost f-more', icon: 'ellipsis', title: 'More actions for ' + x.name, 'aria-haspopup': 'menu', 'aria-expanded': String(st.menu === x), onclick: (e) => { e.stopPropagation(); st.menu = st.menu === x ? null : x; draw(); } }),
+            st.menu === x ? el('div', { class: 'f-menu', role: 'menu' },
+              pdf(x) ? item('Read', 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
+              pdf(x) ? item('Edit', 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
+              item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
+              x.kind === 'cloud' ? item('Keep for...', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
+              el('div', { class: 'umenu-sep' }),
+              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null)));
     }) : [el('p', { class: 'muted f-empty', text: empty })]),
       list.length > st.shown ? el('button', { type: 'button', class: 'linkbtn more', text: `Show ${Math.min(8, list.length - st.shown)} more`, onclick: () => { st.shown += 8; draw(); } }) : null].filter(Boolean));
   };
@@ -188,7 +221,7 @@ function dashboard() {
     el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted', text: 'Pick up where you left off, or start something new.' }))),
       el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
     tiles, soon,
-    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort)), rows),
+    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, rows),
     el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
   draw(); load(); queueMicrotask(() => watchIcons(page));
   return page;

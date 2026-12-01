@@ -190,6 +190,17 @@ switch ("$method $a") {
         q('UPDATE docs SET name = ? WHERE id = ?', [$name, $d['id']]);
         out(['ok' => true, 'name' => $name]);
 
+    case 'POST doc_expiry':
+        // How long one saved document is kept. Anyone may choose a shorter time; only accounts allowed to keep files may choose "until I delete it".
+        $u = need_user(); $in = body(); $max = (int) cfg()['retention_days'];
+        $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) ($in['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found.', 404, 'missing');
+        $days = (int) ($in['days'] ?? -1);
+        if ($days === 0) { if (!keeps_files($u)) fail('Your account deletes saved documents after ' . $max . ' days at most.', 403, 'forbidden'); $expires = null; }
+        elseif ($days >= 1 && ($days <= $max || keeps_files($u)) && $days <= 3650) $expires = time() + $days * 86400;
+        else fail('Choose between 1 and ' . $max . ' days.', 400, 'bad_days');
+        q('UPDATE docs SET expires = ? WHERE id = ?', [$expires, $d['id']]);
+        out(['ok' => true, 'expires' => $expires]);
+
     case 'POST doc_delete':
         $u = need_user();
         $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) (body()['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found.', 404, 'missing');

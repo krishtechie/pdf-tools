@@ -150,6 +150,9 @@ export function verifyPage(root, params) {
 export async function savedDocs() { const j = await api('docs'); auth.usage = j.usage; return j.docs; }
 export const fetchDoc = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
 export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, name } })).name; }
+export async function setDocExpiry(id, days) { return (await api('doc_expiry', { method: 'POST', body: { id, days } })).expires; }
+// Puts a file from this device straight into the account. Returns what the server says, including whether it was already there.
+export async function uploadDoc(file) { const j = await api('doc', { method: 'PUT', raw: file, query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
 export async function signOut() { try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; announce(); location.hash = '#/'; }
 

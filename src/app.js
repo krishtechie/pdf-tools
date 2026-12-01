@@ -404,6 +404,11 @@ window.addEventListener('pdfmoosie:used', () => {
   }, 600 + n * 900));
 });
 initAccount();
+// The logo and Home link always do something: on the home page they scroll back to the top.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || a.getAttribute('href') !== '#/') return;
+  if (location.hash.replace(/^#\/?/, '') === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+});
 // The foot of the side menu stays small: trail progress, and for signed-out visitors the legal links.
 const sideFoot = document.querySelector('.side-foot');
 function drawSideFoot() {

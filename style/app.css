@@ -1088,3 +1088,9 @@ html[data-theme=dark] .xfa-stage{background:#0a0d13}html[data-theme=dark] .xfa-k
   body.xfa-print .xfa-page{box-shadow:none;margin:0;break-after:page;page-break-after:always}
   @page{margin:0}
 }
+
+/* ----- offline, but still signed in ----- */
+.umenu-btn.off{position:relative}.umenu-btn.off::after{content:"";position:absolute;right:2px;bottom:2px;width:12px;height:12px;border-radius:50%;background:#b96a12;border:2px solid #fff}
+.umenu-offline{display:flex;gap:8px;align-items:flex-start;margin:0 0 6px;padding:10px;border-radius:10px;background:#fff4e6;color:#8a4b06;font-size:13.5px;font-weight:500}.umenu-offline svg{flex:none;margin-top:1px}
+.off-pill{background:#fff1dc;color:#8a4b06;vertical-align:middle}.f-offline{margin:0 0 12px}
+html[data-theme=dark] .umenu-offline,html[data-theme=dark] .off-pill{background:#2a2010;color:#f2c27a}html[data-theme=dark] .umenu-btn.off::after{border-color:var(--card)}

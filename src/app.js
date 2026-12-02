@@ -229,10 +229,10 @@ function dashboard() {
   const where = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show files kept in' }, [['all', 'All'], ['cloud', 'Account'], ['local', 'This device']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === 'all' ? ' on' : ''), 'aria-pressed': String(v === 'all'), text: label, onclick: (e) => { st.where = v; st.shown = 8; where.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); draw(); } })));
   window.addEventListener('pdfmoosie:trail', () => { if (tiles.isConnected) drawTiles(); });
   const page = el('div', { class: 'tool wide dash' },
-    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted', text: 'Pick up where you left off, or start something new.' }))),
+    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted' }, auth.offline ? el('span', { class: 'pill-s off-pill' }, icon('info', 14), el('span', { text: 'Offline' })) : null, auth.offline ? ' ' : null, el('span', { text: auth.offline ? 'Tools and files on this device still work.' : 'Pick up where you left off, or start something new.' })))),
       el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
     tiles, soon,
-    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, rows),
+    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, auth.offline ? el('p', { class: 'notice info f-offline', text: 'You are offline, so only files on this device are listed. Your account files will appear when you reconnect.' }) : null, rows),
     el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
   draw(); load(); queueMicrotask(() => watchIcons(page));
   return page;
@@ -369,7 +369,7 @@ async function renderRecent(host) {
 let homeKind = '';
 // Signing in or out while on the home page swaps the landing page and the dashboard.
 let homeWho = '';
-const whoKey = () => auth.user ? [auth.user.email, auth.user.first_name, auth.user.avatar.length].join('|') : '';
+const whoKey = () => auth.user ? [auth.user.email, auth.user.first_name, (auth.user.avatar || '').length, auth.offline ? 'off' : 'on'].join('|') : '';
 window.addEventListener('pdfmoosie:auth', () => { if (homeKind && (homeKind !== (signedIn() ? 'dash' : 'land') || (homeKind === 'dash' && homeWho !== whoKey()))) route(); });
 function route() {
   closeMenu(); document.body.classList.remove('sitemenu-open', 'umenu-open');

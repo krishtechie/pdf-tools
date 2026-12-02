@@ -7,7 +7,10 @@ import { privacyPage, termsPage } from './pages.js';
 
 export const auth = { user: null, usage: null, ready: null, google: false };
 const HINT = 'pdftools.signed';
-const announce = () => { try { if (auth.user) localStorage.setItem(HINT, '1'); else localStorage.removeItem(HINT); } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:auth')); };
+const ME = 'pdftools.me';
+// The last known profile is kept on this device so the app can still show who is signed in when there is no connection. It is removed on sign-out.
+const announce = () => { try { if (auth.user) { localStorage.setItem(HINT, '1'); if (!auth.offline) localStorage.setItem(ME, JSON.stringify(auth.user)); } else { localStorage.removeItem(HINT); localStorage.removeItem(ME); } } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:auth')); };
+const keptProfile = () => { try { if (localStorage.getItem(HINT) !== '1') return null; const u = JSON.parse(localStorage.getItem(ME) || 'null'); return u && typeof u.email === 'string' ? { first_name: '', last_name: '', avatar: '', ...u } : null; } catch { return null; } };
 // Until the server answers, go by how the last visit ended, so signed-in people do not see the public page flash by.
 export function signedIn() { if (auth.user) return true; if (auth.settled) return false; try { return localStorage.getItem(HINT) === '1'; } catch { return false; } }
 
@@ -15,7 +18,7 @@ async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
   let res;
   try {
     res = await fetch(`api/?a=${a}${query}`, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'X-PDFMoosie': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: raw ?? (body ? JSON.stringify(body) : undefined) });
-  } catch { throw new UserError('You seem to be offline. Accounts need an internet connection.'); }
+  } catch { const e = new UserError('You are offline. This will work again when you reconnect.'); e.kind = 'offline'; throw e; }
   if (a === 'doc' && method === 'GET' && res.ok) return res.blob();
   let j = null; try { j = await res.json(); } catch { /* not JSON */ }
   if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || 'The account service is not available right now.'); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; announce(); } throw e; }
@@ -23,7 +26,13 @@ async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
 }
 
 export function initAccount() {
-  auth.ready = api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; announce(); if (auth.user) sync(); }).catch(() => { /* signed out, or no account service on this host */ });
+  // Asks the server who is signed in. With no connection, the person stays signed in as far as this device knows, marked offline.
+  const check = () => api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; auth.offline = false; announce(); if (auth.user) sync(); })
+    .catch((e) => { if (e.kind !== 'offline') return; /* otherwise: no account service on this host */ const kept = auth.user || keptProfile(); if (kept) { auth.user = kept; auth.offline = true; announce(); } });
+  auth.ready = check();
+  // The moment the connection drops or returns, the app says so and catches up by itself.
+  window.addEventListener('offline', () => { if (auth.user && !auth.offline) { auth.offline = true; announce(); } });
+  window.addEventListener('online', () => { if (auth.offline || !auth.settled) { auth.ready = check(); } });
   ['pdfmoosie:data', 'pdfmoosie:trail'].forEach((ev) => window.addEventListener(ev, () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); }));
   setSaver(async (r, tool, b) => {
     await auth.ready;
@@ -180,7 +189,7 @@ window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' +
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
 // Counts which tool produced a result. No name, no account, no file: just the tool and the day.
 export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
-export async function signOut() { clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
+export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
 export function userMenu() {
@@ -193,12 +202,13 @@ export function userMenu() {
     const link = (href, ic, text) => el('a', { class: 'umenu-item', href, role: 'menuitem', onclick: shut }, icon(ic, 18), el('span', { text }));
     const pop = el('div', { class: 'umenu-pop', role: 'menu', hidden: true },
       el('div', { class: 'umenu-who' }, avatar(u, 40), el('div', {}, displayName(u) ? el('strong', {}, document.createTextNode(displayName(u))) : null, el('span', {}, document.createTextNode(u.email)))),
+      auth.offline ? el('p', { class: 'umenu-offline' }, icon('info', 16), el('span', { text: 'You are offline. Account features return when you reconnect.' })) : null,
       link('#/account', 'user', 'My account'), link('#/settings', 'settings', 'Settings'), u.admin ? link('#/admin', 'users', 'Administrator') : null,
       el('div', { class: 'umenu-row' }, el('span', { text: 'Language and appearance' }), el('span', { class: 'umenu-pair' }, langButton(), themeButton())),
       el('button', { type: 'button', class: 'umenu-item umenu-fb', role: 'menuitem', onclick: () => { shut(); sendFeedback(); } }, icon('mail', 18), el('span', { text: 'Send feedback' })),
       el('div', { class: 'umenu-sep' }), el('button', { type: 'button', class: 'umenu-item umenu-out', role: 'menuitem', onclick: signOut }, icon('log-out', 18), el('span', { text: 'Sign out' })),
       el('div', { class: 'umenu-legal' }, ['about', 'privacy', 'terms'].map((h) => el('a', { href: '#/' + h, role: 'menuitem', text: h[0].toUpperCase() + h.slice(1), onclick: shut }))));
-    const b = el('button', { type: 'button', class: 'umenu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; lock(open); b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; scrim.hidden = !open; } }, avatar(u, 36));
+    const b = el('button', { type: 'button', class: 'umenu-btn' + (auth.offline ? ' off' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': auth.offline ? 'Account menu, offline' : 'Account menu', onclick: (e) => { e.stopPropagation(); open = !open; lock(open); b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; scrim.hidden = !open; } }, avatar(u, 36));
     const scrim = el('div', { class: 'umenu-scrim', hidden: true, onclick: shut }); scrim.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     wrap.replaceChildren(b, scrim, pop);
   };

@@ -1,5 +1,5 @@
 // Organize pages: reorder by dragging, rotate, delete, and combine pages from several PDFs.
-import { PDFLib, UserError, el, btn, icon, toast, rememberPdf, forgetPdf, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName } from './core.js';
+import { PDFLib, UserError, el, btn, icon, toast, rememberPdf, forgetPdf, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName, XFA_ONLY } from './core.js';
 
 export function organize(root) {
   const st = { pages: [] };
@@ -13,7 +13,7 @@ export function organize(root) {
 
   async function add(files) {
     const prog = progressView('Reading…'); body.replaceChildren(prog.node);
-    try { for (const f of files) { const d = await readPdf(f); for (let i = 0; i < d.pages; i++) st.pages.push({ doc: d, index: i, rot: 0 }); rememberPdf(f); } } catch (e) { forgetPdf(); toast(e); }
+    try { for (const f of files) { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); for (let i = 0; i < d.pages; i++) st.pages.push({ doc: d, index: i, rot: 0 }); rememberPdf(f); } } catch (e) { forgetPdf(); toast(e); }
     render();
   }
   function card(p) {

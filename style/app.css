@@ -1073,3 +1073,18 @@ html[data-theme=dark] .ow-tool{background:var(--card);border-color:var(--line);c
 .ed-page,.rd-page{margin-inline:auto}
 .ed-stage{padding:14px 8px}
 button.zoom-label{border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);min-width:52px;min-height:44px;border-radius:10px;cursor:pointer;font-variant-numeric:tabular-nums}button.zoom-label:hover{background:var(--accent-soft);color:var(--ink)}
+
+/* ----- Adobe dynamic forms ----- */
+.xfa-stage{background:#dfe3ee;border-radius:12px;padding:14px 8px;overflow-x:auto;display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:300px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.xfa-page{position:relative;flex:none;margin-inline:auto;background:#fff;color:#000;box-shadow:0 2px 10px rgba(12,26,60,.18);overflow:hidden}
+.xfa-page .xfaLayer{position:absolute;left:0;top:0;transform-origin:0 0}
+.xfa-kind{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--navy);padding:0 6px}
+.xfa-note{margin:12px 0}.xfa-note p{margin:0}.xfa-note p+p{margin-top:6px;font-size:14px}
+html[data-theme=dark] .xfa-stage{background:#0a0d13}html[data-theme=dark] .xfa-kind{color:var(--ink)}
+@media print{
+  body.xfa-print #side,body.xfa-print #bar,body.xfa-print #top,body.xfa-print #toasts,body.xfa-print .toolbar,body.xfa-print .tool-head,body.xfa-print .back,body.xfa-print .xfa-note,body.xfa-print .badge-pop{display:none!important}
+  body.xfa-print,body.xfa-print #main,body.xfa-print .tool,body.xfa-print .tool-body{margin:0!important;padding:0!important;max-width:none!important;background:#fff!important}
+  body.xfa-print .xfa-stage{background:none;padding:0;gap:0;display:block;overflow:visible}
+  body.xfa-print .xfa-page{box-shadow:none;margin:0;break-after:page;page-break-after:always}
+  @page{margin:0}
+}

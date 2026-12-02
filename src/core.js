@@ -121,6 +121,20 @@ export async function openPdfjs(bytes, password) {
   }).promise;
 }
 
+// Adobe dynamic forms (XFA) carry their real pages as form data and show only a "Please wait..." page to ordinary viewers.
+// When a file looks like one, it is opened a second time with the engine's form support, which gives the real pages.
+async function openXfa(bytes, password, pdf) {
+  try {
+    let marker = false; for (let i = 0, n = bytes.length - 3; i < n; i++) if (bytes[i] === 47 && bytes[i + 1] === 88 && bytes[i + 2] === 70 && bytes[i + 3] === 65) { marker = true; break; } // "/XFA"
+    if (!marker) { if (pdf.numPages > 2) return null; const text = (await (await pdf.getPage(1)).getTextContent()).items.map((x) => x.str).join(' '); if (!/please wait/i.test(text)) return null; }
+    const lib = await pdfjs();
+    const x = await lib.getDocument({ data: bytes.slice(), password, enableXfa: true, cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true, standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'), isEvalSupported: false }).promise;
+    if (x.isPureXfa && x.allXfaHtml) return x;
+    x.destroy(); return null;
+  } catch { return null; }
+}
+export const XFA_ONLY = (name) => `"${name}" is an Adobe dynamic form. Open it with Read PDF or Fill and sign to read and fill it in. The other tools cannot change this kind of file.`;
+
 // Reads a File into {name, bytes, password, pdf, pages}. Prompts for a password when needed.
 export async function readPdf(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -128,7 +142,7 @@ export async function readPdf(file) {
   for (;;) {
     try {
       const pdf = await openPdfjs(bytes, password);
-      return { file, name: file.name, bytes, password, pdf, pages: pdf.numPages, size: file.size };
+      return { file, name: file.name, bytes, password, pdf, pages: pdf.numPages, size: file.size, xfa: await openXfa(bytes, password, pdf) };
     } catch (e) {
       if (e && e.name === 'PasswordException') {
         password = await askPassword(file.name, password !== undefined);
@@ -454,7 +468,7 @@ export function fileTool(root, cfg) {
     try {
       const loaded = [];
       for (const f of list) {
-        if (kind === 'pdf') loaded.push(await readPdf(f));
+        if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
         else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
       }

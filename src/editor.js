@@ -42,7 +42,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
-    try { st.f = await readPdf(file); rememberPdf(file); await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
+    try { st.f = await readPdf(file); rememberPdf(file);
+      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: location.hash.replace(/^#\/?/, '').split('?')[0] || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
+      await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
 
   /* ----- layout ----- */

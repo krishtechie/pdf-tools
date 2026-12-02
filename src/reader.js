@@ -13,7 +13,9 @@ export function reader(root) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF to read', onFiles: async ([file]) => {
     body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
-    try { st.f = await readPdf(file); rememberPdf(file); lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
+    try { st.f = await readPdf(file); rememberPdf(file);
+      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
+      lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
   } }));
 
   const posKey = () => 'pdftools.read.' + st.f.name + '.' + st.f.size;

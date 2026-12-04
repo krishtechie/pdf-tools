@@ -473,7 +473,13 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.
 if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
   const tip = el('div', { id: 'ptr', 'aria-hidden': 'true' }, icon('refresh-cw', 22)); document.body.append(tip); let y0 = null, pull = 0;
-  window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
-  window.addEventListener('touchmove', (e) => { if (y0 === null) return; pull = Math.max(0, e.touches[0].clientY - y0); if (window.scrollY > 0) { y0 = null; pull = 0; } tip.style.transform = `translate(-50%, ${Math.min(90, pull * 0.5) - 60}px) rotate(${pull * 2}deg)`; tip.classList.toggle('ready', pull > 150); }, { passive: true });
+  // A swipe that starts on something that scrolls sideways (tab bars, wide tables), or that moves more sideways than down, is never a pull.
+  const sideways = (n) => { for (; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+  let x0 = 0, locked = false;
+  window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') && !sideways(e.target) ? e.touches[0].clientY : null; x0 = e.touches[0]?.clientX || 0; locked = false; pull = 0; }, { passive: true });
+  window.addEventListener('touchmove', (e) => { if (y0 === null) return; const dx = Math.abs(e.touches[0].clientX - x0), dy = e.touches[0].clientY - y0;
+    if (!locked) { if (dx < 10 && Math.abs(dy) < 10) return; if (dx > Math.abs(dy) * 0.7 || dy < 0) { y0 = null; pull = 0; tip.style.transform = ''; return; } locked = true; }
+    pull = Math.max(0, dy); if (window.scrollY > 0) { y0 = null; pull = 0; } tip.style.transform = `translate(-50%, ${Math.min(90, pull * 0.5) - 60}px) rotate(${pull * 2}deg)`; tip.classList.toggle('ready', pull > 150); }, { passive: true });
+  window.addEventListener('touchcancel', () => { y0 = null; pull = 0; tip.style.transform = ''; tip.classList.remove('ready'); });
   window.addEventListener('touchend', () => { if (pull > 150) { tip.classList.add('spin'); (window.pdfmoosieRefresh || (() => location.reload()))(); } else tip.style.transform = ''; y0 = null; pull = 0; });
 }

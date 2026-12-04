@@ -5,6 +5,8 @@ import * as trail from './trail.js';
 import { SITE } from './config.js';
 import { privacyPage, termsPage } from './pages.js';
 
+// If a cached older copy of the dashboard code is served (it can happen for a few minutes after an update), load it again fresh.
+const freshStats = async () => { const m = await import('./adminstats.js'); return m.securityView ? m : import('./adminstats.js?fresh=' + Date.now()); };
 export const auth = { user: null, usage: null, ready: null, google: false };
 const HINT = 'pdftools.signed';
 const ME = 'pdftools.me';
@@ -277,7 +279,7 @@ export async function adminPage(root) {
   const device = (ua) => { ua = ua || ''; const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''; return [br, os].filter(Boolean).join(', ') || 'Unknown'; };
   const setNote = async (n, status) => { try { await api('admin_note', { method: 'POST', body: { id: n.id, status } }); if (status === 'delete') j.notes = j.notes.filter((x) => x !== n); else n.status = status; draw(); } catch (e) { toast(e); } };
   const views = {
-    visitors: () => { const box = el('div', { class: 'vis' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading visitor numbers…' }))); import('./adminstats.js').then((m) => m.visitorsView(box, api, (id) => { tab = id; q = find.value = ''; draw(); window.scrollTo({ top: 0 }); })).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
+    visitors: () => { const box = el('div', { class: 'vis' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading visitor numbers…' }))); freshStats().then((m) => m.visitorsView(box, api, (id) => { tab = id; q = find.value = ''; draw(); window.scrollTo({ top: 0 }); })).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
     accounts: () => { const list = j.users.filter((u) => !q || (u.email + ' ' + u.first_name + ' ' + u.last_name).toLowerCase().includes(q));
       return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files'], list.map((u) => {
         const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); u.keep_files = t.checked ? 1 : 0; toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
@@ -293,7 +295,7 @@ export async function adminPage(root) {
     errors: () => { const list = j.notes.filter((n) => n.kind === 'error' && (!q || (n.message + ' ' + (n.page || '')).toLowerCase().includes(q)));
       return table(['When', 'Page', 'What went wrong', 'Device', 'Who', ''], list.map((n) => el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.page || '')), el('td', { class: 'adm-msg' }, plain(n.message)), el('td', {}, plain(device(n.ua))), el('td', {}, plain(n.email || 'Visitor')),
         el('td', { class: 'adm-acts' }, btn(n.status === 'done' ? 'Reopen' : 'Mark fixed', { class: 'ghost', onclick: () => setNote(n, n.status === 'done' ? 'open' : 'done') })))), 'No errors reported. Reports older than 90 days are removed.'); },
-    security: () => { const box = el('div', { class: 'vis sec' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading the security log…' }))); import('./adminstats.js').then((m) => m.securityView(box, api)).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
+    security: () => { const box = el('div', { class: 'vis sec' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading the security log…' }))); freshStats().then((m) => m.securityView(box, api)).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
     activity: () => { const list = j.activity.filter((a) => !q || ((a.email || '') + ' ' + a.kind + ' ' + (a.ip || '')).toLowerCase().includes(q));
       return table(['When', 'Account', 'What happened', 'Device', 'Network address'], list.map((a) => el('tr', {}, el('td', { text: when(a.at) }), el('td', {}, plain(a.email || 'Deleted account')), el('td', { text: a.kind }), el('td', {}, plain(device(a.ua))), el('td', {}, plain(a.ip || '')))), 'Nothing recorded yet.'); },
     tools: () => { const max = Math.max(1, ...j.tools.map((x) => +x.month));

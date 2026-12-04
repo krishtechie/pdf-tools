@@ -95,7 +95,7 @@ export function visitorsView(box, api, go = () => {}) {
     const avg = (rows) => { const v = sum(rows, 'visits'); return v ? sum(rows, 'secs') / v : 0; };
     const spanLabel = days === 1 ? t('vs yesterday') : `${t('vs previous')} ${days} ${t('days')}`;
     const kpi = (cls, label, value, curV, prevV, sub, key, color) => el('div', { class: 'kpi ' + cls }, el('div', { class: 'kpi-top' }, el('span', { class: 'kpi-label', text: label }), trend(curV, prevV)),
-      el('div', { class: 'kpi-row' }, el('div', {}, el('div', { class: 'kpi-big' }, plain(value)), el('div', { class: 'muted kpi-sub' }, plain(sub))), spark(d.series.slice(-Math.max(days, 7)).map((r) => key === 'secs' ? (r.visits ? r.secs / r.visits : 0) : r[key]), color)));
+      el('div', { class: 'kpi-row' }, el('div', { class: 'kpi-big' }, plain(value)), spark(d.series.slice(-Math.max(days, 7)).map((r) => key === 'secs' ? (r.visits ? r.secs / r.visits : 0) : r[key]), color)), el('div', { class: 'muted kpi-sub' }, plain(sub)));
     const kpis = el('div', { class: 'kpis adm-tiles' },
       kpi('t-visitors', days === 1 ? t('Visitors today') : t('Visitors'), num(days === 1 ? d.today : sum(cur, 'visitors')), sum(cur, 'visitors'), sum(prev, 'visitors'), days === 1 ? spanLabel : `${t(`About ${(() => { const a = sum(cur, 'visitors') / days; return a >= 1 || !a ? num(Math.round(a)) : a.toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 1 }); })()} a day`)} · ${spanLabel}`, 'visitors', '#E52427'),
       kpi('t-visits', t('Visits'), num(d.sessions), sum(cur, 'visits'), sum(prev, 'visits'), `${num(d.hits)} ${t('actions')} · ${spanLabel}`, 'visits', '#102B60'),

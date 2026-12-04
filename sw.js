@@ -1,7 +1,7 @@
 // Offline support for PDFMoosie. App files: network first, so updates show immediately.
 // App files are always asked for fresh (never from the browser's own HTTP cache), so one visit can never mix files from two releases.
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
-const VERSION = 'v56';
+const VERSION = 'v57';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
@@ -28,6 +28,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(VENDOR).then(async (c) => (await c.match(req, { ignoreSearch: true })) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
     return;
   }
-  e.respondWith(fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-store' })).then((res) => { if (res.ok) caches.open(APP).then((c) => c.put(req, res.clone())); return res; })
+  // App files are fetched with the release number added, so no cache between here and the server can hand back a file from an older release.
+  const bust = (r) => { const u = new URL(r.url); if (u.origin === location.origin && !u.search && /\.(js|css)$/.test(u.pathname)) { u.searchParams.set('v', VERSION); return new Request(u, { cache: 'no-store', credentials: r.credentials }); } return new Request(r, { cache: 'no-store' }); };
+  e.respondWith(fetch(req.mode === 'navigate' ? req : bust(req)).then((res) => { if (res.ok) caches.open(APP).then((c) => c.put(req, res.clone())); return res; })
     .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())));
 });

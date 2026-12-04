@@ -1163,12 +1163,21 @@ html[data-theme=dark] .pbar-track,html[data-theme=dark] .rate-track,html[data-th
 .vis-daily+*{margin-top:0}
 @media(max-width:1180px){.health{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.health{grid-template-columns:1fr;gap:10px}
-  .vis-daily tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}.vis-daily tbody td:first-child{grid-column:1/-1;font-weight:700;color:var(--navy)}
-  .vis-card .vis-daily td[data-label]{display:block;margin:0;text-align:left}.vis-daily td,.vis-daily th{text-align:left}
   .sec-log td[data-label]{display:inline-block;margin:2px 14px 0 0}}
 html[data-theme=dark] .hcard{background:var(--card);border-color:var(--line)}html[data-theme=dark] .hc-body strong{color:var(--ink)}html[data-theme=dark] .hc-ic{background:#232b3a;color:var(--ink)}html[data-theme=dark] .sec-log code,html[data-theme=dark] .sec-ip code{background:#232b3a}
 
 .adm-view{min-height:100vh} /* a short tab never pulls the page up under the reader when switching tabs */
-@media(max-width:700px){.sec .kpis{grid-template-columns:1fr 1fr;gap:10px}.sec .kpi{padding:14px}.sec .kpi .kpi-big{font-size:26px}
+@media(max-width:700px){
   .sec-log tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;border-left:3px solid transparent;padding-left:10px}.sec-log tr.lv-alert{border-left-color:#E52427}.sec-log tr.lv-warn{border-left-color:#e0a040}.sec-log tr td:first-child{box-shadow:none!important}
   .sec-log td{margin:0!important;min-width:0}.sec-log td.sec-lv{text-align:right}.sec-log td:nth-child(3){grid-column:1/-1}.sec-log td[data-label]{display:block}}
+
+/* Stat cards: the explanation runs the full width under the number, so it stays on one line. */
+.kpi-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:8px}.kpi-row{align-items:center;margin-top:10px}
+@media(max-width:700px){.kpis{grid-template-columns:1fr;gap:10px}.kpi{padding:14px 16px 12px}.kpi-big{font-size:28px}.spark{height:36px;max-width:120px}
+  /* Daily summary stays a real table on phones and scrolls sideways inside its card, with the date column pinned. */
+  .vis-card .table-wrap:has(.vis-daily){overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -20px;padding:0 20px}
+  .vis .vis-card .acct-table.vis-daily{display:table;min-width:620px;border-collapse:collapse}.vis .vis-card .acct-table.vis-daily thead{display:table-header-group;position:static;width:auto;height:auto;overflow:visible;clip:auto}
+  .vis .vis-card .acct-table.vis-daily tbody{display:table-row-group}.vis .vis-card .acct-table.vis-daily tr{display:table-row;padding:0;border:0}
+  .vis .vis-card .acct-table.vis-daily td,.vis .vis-card .acct-table.vis-daily th{display:table-cell;padding:10px 12px;margin:0;border-bottom:1px solid var(--line);white-space:nowrap;font-size:14px;text-align:right}
+  .vis .vis-card .acct-table.vis-daily td[data-label]::before{content:none}.vis .vis-card .acct-table.vis-daily td:first-child,.vis .vis-card .acct-table.vis-daily th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;font-weight:600;box-shadow:6px 0 6px -6px rgba(16,43,96,.25)}
+  html[data-theme=dark] .vis .vis-card .acct-table.vis-daily td:first-child,html[data-theme=dark] .vis .vis-card .acct-table.vis-daily th:first-child{background:var(--card)}}

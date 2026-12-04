@@ -307,7 +307,7 @@ export async function adminPage(root) {
     const s = j.stats, open = j.notes.filter((n) => n.status === 'open' && n.kind !== 'error').length;
     const tile = (label, big, sub) => el('div', { class: 'dash-tile' }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, plain(big)), el('p', { class: 'muted' }, plain(sub)));
     tiles.replaceChildren(tile('Accounts', s.users, `${s.new7} new and ${s.active7} signed in during the last 7 days`), tile('Saved files', s.docs, `${fmtSize(s.bytes)} of ${fmtSize(s.quota)} used`), tile('Open requests', open, s.errors7 === 1 ? '1 error reported in the last 7 days' : `${s.errors7} errors reported in the last 7 days`), tile('Tool results, 30 days', s.uses30, 'Counted anonymously'));
-    find.hidden = tab === 'visitors';
+    find.hidden = tab === 'visitors'; tiles.hidden = tab === 'visitors'; // the Visitors tab has its own, fuller summary
     strip.replaceChildren(...tabs.map(([id, label]) => el('button', { type: 'button', class: 'f-tab' + (id === tab ? ' on' : ''), 'aria-pressed': String(id === tab), 'data-tab': id, onclick: () => { tab = id; q = find.value = ''; draw(); } }, el('span', { text: label }), id === 'requests' && open ? el('span', { class: 'adm-count' }, plain(open)) : null)));
     view.replaceChildren(views[tab]());
   };

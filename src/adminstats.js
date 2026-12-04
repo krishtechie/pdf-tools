@@ -14,70 +14,129 @@ let regionNames; const country = (c) => { if (!c) return t('Unknown'); try { reg
 const page = (p) => t(NAMES[p] || p || 'Home');
 const plain = (v) => document.createTextNode(v == null ? '' : String(v));
 
+// ---- small drawing helpers (plain SVG, nothing loaded from outside) ----
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v); n.append(...kids.flat().filter(Boolean)); return n; };
+// A smooth line through the points (Catmull-Rom turned into curves), so charts read as trends rather than jagged steps.
+const smooth = (pts) => pts.length < 2 ? (pts.length ? `M${pts[0][0]},${pts[0][1]}` : '') : pts.reduce((d, p, i, a) => { if (!i) return `M${p[0]},${p[1]}`; const p0 = a[i - 2] || a[i - 1], p1 = a[i - 1], p2 = p, p3 = a[i + 1] || p; const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]; return `${d} C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`; }, '');
+let gid = 0;
+function spark(values, color) {
+  const w = 120, h = 44, max = Math.max(1, ...values), pts = values.map((v, i) => [values.length < 2 ? w : (i / (values.length - 1)) * w, h - 4 - (v / max) * (h - 10)]), id = 'sg' + (++gid), line = smooth(pts);
+  return svg('svg', { class: 'spark', viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true', preserveAspectRatio: 'none' }, svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': color, 'stop-opacity': '.22' }), svg('stop', { offset: '1', 'stop-color': color, 'stop-opacity': '0' }))),
+    line ? svg('path', { d: `${line} L${w},${h} L0,${h} Z`, fill: `url(#${id})` }) : null, line ? svg('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }) : null);
+}
+const trend = (cur, prev) => { if (!prev && !cur) return null; if (!prev) return el('span', { class: 'trend up', text: 'New' }); const p = ((cur - prev) / prev) * 100, r = Math.abs(p) < 10 ? p.toFixed(1) : Math.round(p);
+  return el('span', { class: 'trend ' + (p >= 0 ? 'up' : 'down'), title: t('Compared with the period before') }, plain((p >= 0 ? '+' : '') + String(r).replace('.0', '') + '%')); };
+const flag = (c) => /^[A-Z]{2}$/.test(c || '') ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : '🌐';
+
 export function visitorsView(box, api) {
-  let days = 7, mine = false, data = null, timer = null;
+  let days = 7, mine = false, data = null, timer = null, metric = 'visitors', place = 'countries';
   const range = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Period' }, [[1, 'Today'], [7, '7 days'], [30, '30 days']].map(([d, label]) => el('button', { type: 'button', class: 'f-tab' + (d === days ? ' on' : ''), 'aria-pressed': String(d === days), 'data-days': d, text: label, onclick: (e) => { days = d; range.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } })));
   const me = el('input', { type: 'checkbox', onchange: () => { mine = me.checked; load(); } });
-  const head = el('div', { class: 'vis-head' }, range, el('label', { class: 'vis-mine' }, me, el('span', { text: 'Include my own visits' })));
+  const livePill = el('span', { class: 'live-pill', role: 'status' });
+  const head = el('div', { class: 'vis-head' }, range, livePill, el('label', { class: 'vis-mine' }, me, el('span', { text: 'Include my own visits' })));
   const out = el('div', { class: 'vis-body' });
   box.replaceChildren(head, out);
-  const tile = (cls, ic, label, big, sub) => el('div', { class: 'dash-tile ' + cls }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-ic' }, icon(ic, 20)), el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, plain(big)), sub ? el('p', { class: 'muted' }, plain(sub)) : null);
-  const card = (title, rows, empty, wide) => el('section', { class: 'vis-card' + (wide ? ' wide' : '') }, el('h3', { text: title }), rows && rows.length ? rows : el('p', { class: 'muted', text: empty || 'Nothing yet.' }));
-  const bars = (list, label, total) => { const max = Math.max(1, ...list.map((x) => +x.n)); return list.map((x) => el('div', { class: 'adm-bar' }, el('span', { class: 'adm-bar-name' }, plain(label(x))), el('span', { class: 'adm-bar-track' }, el('i', { style: { width: Math.max(2, (+x.n / max) * 100) + '%' } })), el('span', { class: 'adm-bar-n' }, plain(total ? `${num(x.n)} · ${Math.round((+x.n / total) * 100)}%` : num(x.n))))); };
-  const hours = (h) => { const max = Math.max(1, ...h); const when = (i) => new Intl.DateTimeFormat(lang() === 'fr' ? 'fr-CA' : 'en-CA', { hour: 'numeric' }).format(new Date(2026, 0, 1, i));
-    return el('section', { class: 'vis-card' }, el('h3', { text: 'Busiest hours' }), el('div', { class: 'vis-chart small', role: 'img', 'aria-label': t('Busiest hours') + ': ' + h.map((n, i) => `${when(i)} ${n}`).join(', ') }, h.map((n, i) => el('div', { class: 'vis-col', title: `${when(i)}: ${n}` }, el('i', { style: { height: Math.max(n ? 3 : 0, (n / max) * 100) + '%' } })))),
-      el('div', { class: 'vis-axis' }, [0, 6, 12, 18, 23].map((i) => el('span', {}, plain(when(i))))), el('p', { class: 'muted vis-note', text: 'Visits started in each hour of the day.' })); };
-  const lengths = (l, total) => card('Visit length', bars([['Under 10 seconds', l.a], ['10 to 60 seconds', l.b], ['1 to 5 minutes', l.c], ['5 to 15 minutes', l.d], ['Over 15 minutes', l.e]].map(([k, n]) => ({ k, n: +n || 0 })), (x) => t(x.k), total));
+  const card = (title, kids, opts = {}) => el('section', { class: 'vis-card' + (opts.cls ? ' ' + opts.cls : '') }, el('div', { class: 'vis-cardhead' }, el('h3', { text: title }), opts.tool || null), ...(kids && [].concat(kids).filter(Boolean).length ? [].concat(kids) : [el('p', { class: 'muted vis-empty', text: opts.empty || 'Nothing yet.' })]));
+  const bars = (list, label, total, color) => { const max = Math.max(1, ...list.map((x) => +x.n)); return list.map((x) => el('div', { class: 'pbar' }, el('div', { class: 'pbar-top' }, el('span', { class: 'pbar-name' }, plain(label(x))), el('span', { class: 'pbar-n' }, plain(total ? `${num(x.n)} · ${Math.round((+x.n / total) * 100)}%` : num(x.n)))), el('span', { class: 'pbar-track' }, el('i', { style: { width: Math.max(2, (+x.n / (total || max)) * 100) + '%', ...(color ? { background: color } : {}) } })))); };
+  const pick = (opts, value, onchange, label) => { const s = el('select', { class: 'vis-select', 'aria-label': t(label), onchange: (e) => onchange(e.target.value) }, opts.map(([v, l]) => el('option', { value: v, text: l }))); s.value = value; return s; };
+
+  // The big chart: one metric over 30 days as a smooth line with a soft fill. Hover or tap a day to see its numbers.
+  function overview(series) {
+    // On a phone the chart is drawn at phone size, so its labels stay readable instead of shrinking with it.
+    const narrow = (out.clientWidth || innerWidth) < 560, rows = series.slice(-30), W = narrow ? 340 : 720, H = narrow ? 220 : 250, L = narrow ? 30 : 34, B = 28, T = 12, vals = rows.map((r) => metric === 'secs' ? Math.round(r.secs / Math.max(1, r.visits)) : r[metric]);
+    const max = Math.max(4, ...vals), step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step;
+    const x = (i) => L + (i / (rows.length - 1)) * (W - L - 8), y = (v) => T + (1 - v / top) * (H - T - B), pts = vals.map((v, i) => [x(i), y(v)]), line = smooth(pts), id = 'ov' + (++gid);
+    const tip = el('div', { class: 'ov-tip', hidden: true }), dot = svg('circle', { r: 5, class: 'ov-dot', visibility: 'hidden' }), guide = svg('line', { class: 'ov-guide', y1: T, y2: H - B, visibility: 'hidden' });
+    const fmt = (v) => metric === 'secs' ? dur(v) : num(v);
+    const show = (i) => { const [px, py] = pts[i], prev = i ? vals[i - 1] : null; dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('visibility', 'visible'); guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.setAttribute('visibility', 'visible');
+      const ch = prev ? Math.round(((vals[i] - prev) / prev) * 100) : null; tip.replaceChildren(el('span', {}, plain(new Date(rows[i].day + 'T12:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }))), el('strong', {}, plain(fmt(vals[i]))), ch != null && isFinite(ch) ? el('span', { class: 'trend ' + (ch >= 0 ? 'up' : 'down') }, plain((ch >= 0 ? '+' : '') + ch + '%')) : null);
+      tip.hidden = false; tip.style.left = (px / W) * 100 + '%'; tip.style.top = (py / H) * 100 + '%'; };
+    const hide = () => { tip.hidden = true; dot.setAttribute('visibility', 'hidden'); guide.setAttribute('visibility', 'hidden'); };
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => [svg('line', { class: 'ov-grid', x1: L, x2: W - 8, y1: y(top * f), y2: y(top * f) }), svg('text', { class: 'ov-y', x: L - 8, y: y(top * f) + 4 }, metric === 'secs' ? dur(top * f) : num(Math.round(top * f)))]);
+    const ticks = rows.map((r, i) => (i % (narrow ? 10 : 5) === 0 || i === rows.length - 1) ? svg('text', { class: 'ov-x', x: x(i), y: H - 6 }, new Date(r.day + 'T12:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' })) : null);
+    const hits = rows.map((r, i) => svg('rect', { x: x(i) - (W - L) / rows.length / 2, y: T, width: (W - L) / rows.length, height: H - T - B, fill: 'transparent', onmouseenter: null }));
+    hits.forEach((h, i) => { h.addEventListener('mouseenter', () => show(i)); h.addEventListener('click', () => show(i)); });
+    const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ov-svg', role: 'img', 'aria-label': `${t(metricLabel())}: ` + rows.map((r, i) => `${r.day} ${fmt(vals[i])}`).join(', ') },
+      svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': '#E52427', 'stop-opacity': '.20' }), svg('stop', { offset: '1', 'stop-color': '#E52427', 'stop-opacity': '0' }))),
+      grid, ticks, svg('path', { d: `${line} L${x(rows.length - 1)},${H - B} L${L},${H - B} Z`, fill: `url(#${id})` }), svg('path', { d: line, class: 'ov-line' }), guide, dot, hits);
+    chart.addEventListener('mouseleave', hide);
+    return el('div', { class: 'ov-wrap' }, chart, tip);
+  }
+  const metricLabel = () => ({ visitors: 'Visitors', visits: 'Visits', finished: 'Tool results', secs: 'Average time' })[metric];
+
+  // Busiest hours: the peak hour stands out in brand red, the rest stay quiet.
+  function hoursChart(h) {
+    const max = Math.max(1, ...h), peak = h.indexOf(Math.max(...h)), when = (i) => new Intl.DateTimeFormat(lang() === 'fr' ? 'fr-CA' : 'en-CA', { hour: 'numeric' }).format(new Date(2026, 0, 1, i));
+    return [el('div', { class: 'hr-top' }, el('strong', {}, plain(h.some(Boolean) ? when(peak) : '-')), el('span', { class: 'muted', text: 'busiest hour' })),
+      el('div', { class: 'hr-chart', role: 'img', 'aria-label': t('Busiest hours') + ': ' + h.map((n, i) => `${when(i)} ${n}`).join(', ') }, h.map((n, i) => el('div', { class: 'hr-col' + (i === peak && n ? ' peak' : ''), title: `${when(i)}: ${n}` }, el('i', { style: { height: Math.max(6, (n / max) * 100) + '%' } })))),
+      el('div', { class: 'vis-axis' }, [0, 6, 12, 18, 23].map((i) => el('span', {}, plain(when(i)))))];
+  }
+  // Devices as a ring with the total in the middle, and a bar for each kind.
+  function devices(list, apps, total) {
+    const colors = { desktop: '#102B60', phone: '#E52427', tablet: '#B96A32' }, R = 54, C = 2 * Math.PI * R; let off = 0;
+    const rings = list.map((x) => { const len = total ? (+x.n / total) * C : 0, seg = svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', stroke: colors[x.k] || '#8a93a8', 'stroke-width': 16, 'stroke-dasharray': `${Math.max(0, len - 3)} ${C}`, 'stroke-dashoffset': -off, transform: 'rotate(-90 70 70)', 'stroke-linecap': 'round' }); off += len; return seg; });
+    const inst = (apps.find((x) => +x.k === 1) || {}).n || 0, lead = list[0];
+    return el('div', { class: 'dev' }, el('div', { class: 'dev-ring' }, svg('svg', { viewBox: '0 0 140 140', 'aria-hidden': 'true' }, svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', class: 'dev-bg', 'stroke-width': 16 }), rings), el('div', { class: 'dev-mid' }, el('span', { text: 'Total' }), el('strong', {}, plain(num(total))))),
+      el('div', { class: 'dev-list' }, bars(list, (x) => t(x.k), total, null).map((b, i) => { b.querySelector('i').style.background = colors[list[i].k] || '#8a93a8'; return b; }),
+        el('p', { class: 'muted vis-note' }, plain(lead ? `${t('Most visits come from')} ${t(lead.k === 'phone' ? 'phones' : lead.k === 'tablet' ? 'tablets' : 'computers')}${inst ? `, ${num(inst)} ${t('from the installed app')}` : ''}.` : ''))));
+  }
+  function locations(d, total) {
+    const list = d[place], label = place === 'countries' ? (x) => country(x.k) : place === 'regions' ? (x) => `${x.k}, ${country(x.c)}` : (x) => [x.k, x.r].filter(Boolean).join(', ');
+    if (!list.length) return [el('p', { class: 'muted vis-empty', text: place !== 'countries' && d.sessions ? 'Turn on Cloudflare visitor location to see provinces and cities.' : 'Nothing yet.' })];
+    return list.map((x) => { const code = place === 'countries' ? x.k : x.c, b = bars([x], label, total)[0]; return el('div', { class: 'loc' }, el('span', { class: 'loc-flag', 'aria-hidden': 'true' }, plain(flag(code))), b); });
+  }
+
+  const draw = () => {
+    const d = data, live = d.live.length, bots = Object.entries(d.counters).filter(([k]) => /^(bot|blk)_/.test(k)), botTotal = bots.reduce((a, [, n]) => a + n, 0), total = d.sessions;
+    livePill.replaceChildren(el('i'), plain(live === 1 ? t('1 live now') : `${live} ${t('live now')}`)); livePill.classList.toggle('none', !live);
+    const cur = d.series.slice(-days), prev = d.series.slice(-2 * days, -days), sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
+    const avg = (rows) => { const v = sum(rows, 'visits'); return v ? sum(rows, 'secs') / v : 0; };
+    const spanLabel = days === 1 ? t('vs yesterday') : `${t('vs previous')} ${days} ${t('days')}`;
+    const kpi = (cls, label, value, curV, prevV, sub, key, color) => el('div', { class: 'kpi ' + cls }, el('div', { class: 'kpi-top' }, el('span', { class: 'kpi-label', text: label }), trend(curV, prevV)),
+      el('div', { class: 'kpi-row' }, el('div', {}, el('div', { class: 'kpi-big' }, plain(value)), el('div', { class: 'muted kpi-sub' }, plain(sub))), spark(d.series.slice(-Math.max(days, 7)).map((r) => key === 'secs' ? (r.visits ? r.secs / r.visits : 0) : r[key]), color)));
+    const kpis = el('div', { class: 'kpis adm-tiles' },
+      kpi('t-visitors', days === 1 ? t('Visitors today') : t('Visitors'), num(days === 1 ? d.today : sum(cur, 'visitors')), sum(cur, 'visitors'), sum(prev, 'visitors'), days === 1 ? spanLabel : `${t(`About ${(() => { const a = sum(cur, 'visitors') / days; return a >= 1 || !a ? num(Math.round(a)) : a.toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 1 }); })()} a day`)} · ${spanLabel}`, 'visitors', '#E52427'),
+      kpi('t-visits', t('Visits'), num(d.sessions), sum(cur, 'visits'), sum(prev, 'visits'), `${num(d.hits)} ${t('actions')} · ${spanLabel}`, 'visits', '#102B60'),
+      kpi('t-time', t('Average visit'), dur(total ? d.secs / total : 0), avg(cur), avg(prev), spanLabel, 'secs', '#B96A32'),
+      kpi('t-results', t('Tool results'), num(sum(cur, 'finished')), sum(cur, 'finished'), sum(prev, 'finished'), `${num(botTotal)} ${t('bots stopped')}`, 'finished', '#12824a'));
+    const toolRows = d.tools.length ? [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-tools' }, el('thead', {}, el('tr', {}, ['Tool', 'Opened', 'Finished', 'Finished %', 'Average time'].map((h) => el('th', { text: h })))),
+      el('tbody', {}, d.tools.map((x) => { const pc = x.opens ? Math.min(100, Math.round((x.done / x.opens) * 100)) : 0; return el('tr', {}, el('td', {}, el('strong', {}, plain(page(x.tool)))), el('td', { 'data-label': t('Opened') }, plain(num(x.opens))), el('td', { 'data-label': t('Finished') }, plain(num(x.done))),
+        el('td', { 'data-label': t('Finished %') }, el('span', { class: 'rate' }, el('span', { class: 'rate-track' }, el('i', { style: { width: pc + '%' } })), plain(x.opens ? pc + '%' : ''))), el('td', { 'data-label': t('Average time') }, plain(x.opens ? dur(x.secs / x.opens) : ''))); }))))] : null;
+    const liveRows = live ? [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-live' }, el('thead', {}, el('tr', {}, ['Where', 'Device', 'Now on', 'Time here', ''].map((h) => el('th', { text: h })))),
+      el('tbody', {}, d.live.map((x) => el('tr', {}, el('td', {}, plain(`${flag(x.country)} ` + [x.city, x.region, country(x.country)].filter(Boolean).join(', '))), el('td', { 'data-label': t('Device') }, plain(t(x.device) + (+x.app ? ' · ' + t('installed app') : ''))), el('td', { 'data-label': t('Now on') }, plain(page(x.page))), el('td', { 'data-label': t('Time here') }, plain(dur(x.last - x.started))), el('td', {}, +x.signed ? el('span', { class: 'pill-s acct', text: 'Signed in' }) : null))))))] : null;
+    const req = d.counters.req || 0;
+    const ovSel = pick([['visitors', t('Visitors')], ['visits', t('Visits')], ['finished', t('Tool results')], ['secs', t('Average time')]], metric, (v) => { metric = v; draw(); }, 'Show');
+    const locSel = pick([['countries', t('Countries')], ['regions', t('Provinces and states')], ['cities', t('Cities')]], place, (v) => { place = v; draw(); }, 'Show');
+    out.replaceChildren(kpis, el('div', { class: 'vis-grid' },
+      card('Overview, last 30 days', [overview(d.series)], { cls: 'span2 ov-card', tool: ovSel }),
+      card('Busiest hours', hoursChart(d.hours), { cls: 'hr-card' }),
+      card('Top locations', locations(d, total), { cls: 'span-half', tool: locSel }),
+      card('Visits by device', total ? [devices(d.devices, d.apps, total)] : null, { cls: 'span-half', empty: 'No visits yet.' }),
+      card('How the tools are used', toolRows, { cls: 'span3', empty: 'No tool has been opened yet in this period.' }),
+      card('Live now', liveRows, { cls: 'span3', empty: 'Nobody is using the site right now.' }),
+      card('Where they came from', bars(d.refs, (x) => x.k || t('Direct, bookmark or app'), total)),
+      card('First page', bars(d.entries, (x) => page(x.k), total)),
+      card('Visit length', bars([['Under 10 seconds', d.lengths.a], ['10 to 60 seconds', d.lengths.b], ['1 to 5 minutes', d.lengths.c], ['5 to 15 minutes', d.lengths.d], ['Over 15 minutes', d.lengths.e]].map(([k, n]) => ({ k, n: +n || 0 })), (x) => t(x.k), total, '#B96A32')),
+      card('Browsers', bars(d.browsers, (x) => x.k || t('Other'), total, '#102B60')),
+      card('Operating systems', bars(d.oses, (x) => x.k || t('Other'), total, '#102B60')),
+      card('Languages', bars(d.langs, (x) => (x.k === 'fr' ? 'Français' : 'English'), total)),
+      card('Bots and abuse stopped', bots.length ? bars(bots.sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n })), (x) => t(LABELS[x.k] || x.k), 0, '#8a93a8') : null, { empty: 'Nothing stopped in this period.' }),
+      card('Requests to the server', [el('div', { class: 'vis-req' }, ...[[req, 'requests'], [d.counters.req_fail || 0, 'refused or invalid'], [d.counters.req_500 || 0, 'server errors']].map(([n, l]) => el('div', {}, el('strong', {}, plain(num(n))), el('span', { text: l }))))]),
+      card('Accounts', [el('div', { class: 'vis-req' }, ...[[d.accounts.total, 'accounts'], [d.accounts.verified, 'confirmed'], [d.accounts.google, 'Google sign-in only'], [d.accounts.keep, 'keep files']].map(([n, l]) => el('div', {}, el('strong', {}, plain(num(n))), el('span', { text: l }))))]),
+      daily(d.daily)),
+      el('p', { class: 'muted vis-foot', text: `Counted without cookies. A visitor is one person on one device on one day, so the same person on a phone and a laptop counts twice. Detailed visits are kept for 30 days. Days end at midnight, ${d.tz} time.` }));
+  };
   const daily = (rows) => { const cols = [['day', 'Day'], ['visitors', 'Visitors'], ['visits', 'Visits'], ['finished', 'Tool results'], ['signups', 'Sign-ups'], ['saved', 'Files saved'], ['feedback', 'Feedback'], ['errors', 'Errors'], ['requests', 'Requests']];
     const csv = () => { const lines = [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map((c) => r[c[0]]).join(','))]; const a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: `pdfmoosie-daily-${rows[rows.length - 1].day}.csv` }); document.body.append(a); a.click(); a.remove(); };
     const shown = rows.slice().reverse().filter((r, i) => i < 14 || r.visitors || r.signups);
-    return el('section', { class: 'vis-card wide' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Daily summary' }), el('button', { type: 'button', class: 'btn ghost', onclick: csv }, icon('download', 16), el('span', { text: 'Download 30 days (CSV)' }))),
-      el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-daily' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { text: c[1] })))),
-        el('tbody', {}, shown.map((r) => el('tr', {}, cols.map(([k, label], i) => el('td', i ? { 'data-label': t(label) } : {}, plain(i ? num(r[k]) : r[k])))))))));
-  };
-  const draw = () => {
-    const d = data, live = d.live.length, bots = Object.entries(d.counters).filter(([k]) => /^(bot|blk)_/.test(k)), botTotal = bots.reduce((a, [, n]) => a + n, 0);
-    const avgDay = Math.round(d.visitor_days / Math.max(1, Math.min(days, d.chart.filter((x) => x.visitors).length || 1)));
-    const tiles = el('div', { class: 'dash-tiles adm-tiles' },
-      tile('t-live', 'users', 'Live now', live, live === 1 ? '1 person active in the last 5 minutes' : `${live} people active in the last 5 minutes`),
-      tile('t-cloud', 'calendar', 'Visitors today', num(d.today), days > 1 ? `About ${num(avgDay)} a day over ${days} days` : 'Each person counted once a day'),
-      tile('t-local', 'clock', days === 1 ? 'Visits today' : `Visits, ${days} days`, num(d.sessions), d.sessions ? `${dur(d.secs / d.sessions)} on average per visit` : 'No visits yet'),
-      tile('t-trail', 'shield-check', days === 1 ? 'Bots stopped today' : `Bots stopped, ${days} days`, num(botTotal), 'Not counted as visitors'));
-    const max = Math.max(1, ...d.chart.map((x) => x.visitors));
-    const chart = el('section', { class: 'vis-card wide' }, el('h3', { text: 'Visitors per day, last 30 days' }),
-      el('div', { class: 'vis-chart', role: 'img', 'aria-label': t('Visitors per day, last 30 days') + ': ' + d.chart.map((x) => `${x.day} ${x.visitors}`).join(', ') },
-        d.chart.map((x) => el('div', { class: 'vis-col', title: `${x.day}: ${x.visitors} visitors, ${x.sessions} visits, ${x.requests} requests` }, el('i', { style: { height: Math.max(x.visitors ? 3 : 0, (x.visitors / max) * 100) + '%' } }))),
-      ), el('div', { class: 'vis-axis' }, el('span', {}, plain(d.chart[0].day)), el('span', {}, plain(d.chart[d.chart.length - 1].day))));
-    const total = d.sessions;
-    const noPlace = d.sessions > 0 && !d.regions.length && !d.cities.length;
-    const toolRows = d.tools.length ? [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-tools' }, el('thead', {}, el('tr', {}, ['Tool', 'Opened', 'Finished', 'Finished %', 'Average time'].map((h) => el('th', { text: h })))),
-      el('tbody', {}, d.tools.map((x) => el('tr', {}, el('td', {}, el('strong', {}, plain(page(x.tool)))), el('td', { 'data-label': t('Opened') }, plain(num(x.opens))), el('td', { 'data-label': t('Finished') }, plain(num(x.done))), el('td', { 'data-label': t('Finished %') }, plain(x.opens ? Math.min(100, Math.round((x.done / x.opens) * 100)) + '%' : '')), el('td', { 'data-label': t('Average time') }, plain(x.opens ? dur(x.secs / x.opens) : '')))))))] : null;
-    const liveRows = live ? [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-live' }, el('thead', {}, el('tr', {}, ['Where', 'Device', 'Now on', 'Time here', ''].map((h) => el('th', { text: h })))),
-      el('tbody', {}, d.live.map((x) => el('tr', {}, el('td', {}, plain([x.city, x.region, country(x.country)].filter(Boolean).join(', '))), el('td', { 'data-label': t('Device') }, plain(t(x.device) + (+x.app ? ' · ' + t('installed app') : ''))), el('td', { 'data-label': t('Now on') }, plain(page(x.page))), el('td', { 'data-label': t('Time here') }, plain(dur(x.last - x.started))), el('td', {}, +x.signed ? el('span', { class: 'pill-s acct', text: 'Signed in' }) : null))))))] : null;
-    const req = d.counters.req || 0;
-    out.replaceChildren(tiles, el('div', { class: 'vis-grid' }, chart,
-      card('Live now', liveRows, 'Nobody is using the site right now.', true),
-      card('How the tools are used', toolRows, 'No tool has been opened yet in this period.', true),
-      card('Countries', bars(d.countries, (x) => country(x.k), total)),
-      card('Provinces and states', bars(d.regions, (x) => `${x.k}, ${country(x.c)}`, total), noPlace ? 'Turn on Cloudflare visitor location to see provinces and cities.' : 'No provinces or states yet.'),
-      card('Cities', bars(d.cities, (x) => [x.k, x.r].filter(Boolean).join(', '), total), noPlace ? 'Turn on Cloudflare visitor location to see provinces and cities.' : 'No cities yet.'),
-      card('Where they came from', bars(d.refs, (x) => x.k || t('Direct, bookmark or app'), total)),
-      card('First page', bars(d.entries, (x) => page(x.k), total)),
-      card('Devices', [...bars(d.devices, (x) => t(x.k), total), ...bars(d.apps.filter((x) => +x.k === 1), () => t('Installed app'), total)]),
-      card('Languages', bars(d.langs, (x) => (x.k === 'fr' ? 'Français' : 'English'), total)),
-      card('Browsers', bars(d.browsers, (x) => x.k || t('Other'), total)),
-      card('Operating systems', bars(d.oses, (x) => x.k || t('Other'), total)),
-      hours(d.hours), lengths(d.lengths, total),
-      card('Accounts', [el('div', { class: 'vis-req' }, ...[[d.accounts.total, 'accounts'], [d.accounts.verified, 'confirmed'], [d.accounts.google, 'Google sign-in only'], [d.accounts.keep, 'keep files']].map(([n, l]) => el('div', {}, el('strong', {}, plain(num(n))), el('span', { text: l }))))]),
-      daily(d.daily),
-      card('Bots and abuse stopped', bots.length ? bars(bots.sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n })), (x) => t(LABELS[x.k] || x.k)) : null, 'Nothing stopped in this period.'),
-      card('Requests to the server', [el('div', { class: 'vis-req' }, el('div', {}, el('strong', {}, plain(num(req))), el('span', { text: 'requests' })), el('div', {}, el('strong', {}, plain(num(d.counters.req_fail || 0))), el('span', { text: 'refused or invalid' })), el('div', {}, el('strong', {}, plain(num(d.counters.req_500 || 0))), el('span', { text: 'server errors' })))], null)),
-      el('p', { class: 'muted vis-foot', text: `Counted without cookies. A visitor is one person on one device on one day, so the same person on a phone and a laptop counts twice. Detailed visits are kept for 30 days. Days end at midnight, ${d.tz} time.` }));
+    return card('Daily summary', [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-daily' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { text: c[1] })))),
+      el('tbody', {}, shown.map((r) => el('tr', {}, cols.map(([k, label], i) => el('td', i ? { 'data-label': t(label) } : {}, plain(i ? num(r[k]) : r[k]))))))))], { cls: 'span3', tool: el('button', { type: 'button', class: 'btn ghost csv-btn', onclick: csv }, icon('download', 16), el('span', { text: 'Download 30 days (CSV)' })) });
   };
   async function load() {
     try { data = await api('admin_stats', { query: `&days=${days}${mine ? '&mine=1' : ''}` }); draw(); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); }
   }
   load();
-  // The live list refreshes on its own while this view is open.
+  // Live numbers refresh on their own while this view is open.
   timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, 30000);
 }

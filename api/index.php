@@ -348,6 +348,18 @@ switch ("$method $a") {
                 $byDay("SELECT created t FROM notes WHERE kind != 'error' AND created >= ?", 'feedback'); $byDay("SELECT created t FROM notes WHERE kind = 'error' AND created >= ?", 'errors');
                 foreach (q('SELECT day, n FROM daystat WHERE day >= ? AND k = ?', [$from, 'req'])->fetchAll() as $r) if (isset($rows[$r['day']])) $rows[$r['day']]['requests'] = (int) $r['n'];
                 $out = []; foreach ($rows as $d => $r) $out[] = ['day' => $d] + $r; return $out; })(),
+            // 60 days of daily totals, so each number can be compared with the period before it.
+            'series' => (function () use ($now, $adm) {
+                $ds = []; for ($i = 59; $i >= 0; $i--) $ds[stats_day($now - $i * 86400)] = ['visitors' => 0, 'visits' => 0, 'secs' => 0, 'finished' => 0];
+                $from = array_key_first($ds);
+                foreach (q('SELECT day, COUNT(DISTINCT vid) v, COUNT(*) s, COALESCE(SUM(MAX(secs, last - started)), 0) t FROM visits WHERE day >= ?' . $adm . ' GROUP BY day', [$from])->fetchAll() as $r) if (isset($ds[$r['day']])) $ds[$r['day']] = ['visitors' => (int) $r['v'], 'visits' => (int) $r['s'], 'secs' => (int) $r['t'], 'finished' => 0];
+                foreach (q('SELECT t.day, SUM(t.done) d FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day >= ?' . str_replace('admin', 'v.admin', $adm) . ' GROUP BY t.day', [$from])->fetchAll() as $r) if (isset($ds[$r['day']])) $ds[$r['day']]['finished'] = (int) $r['d'];
+                // older days survive only as daily totals
+                foreach (q("SELECT day, k, SUM(n) n FROM daystat WHERE day >= ? AND (k IN ('v_visitors', 'v_sessions', 'v_secs') OR k LIKE 'done\\_%' ESCAPE '\\') GROUP BY day, k", [$from])->fetchAll() as $r) {
+                    if (!isset($ds[$r['day']])) continue; $k = $r['k'];
+                    if ($k === 'v_visitors') $ds[$r['day']]['visitors'] = max($ds[$r['day']]['visitors'], (int) $r['n']); elseif ($k === 'v_sessions') $ds[$r['day']]['visits'] = max($ds[$r['day']]['visits'], (int) $r['n']); elseif ($k === 'v_secs') $ds[$r['day']]['secs'] = max($ds[$r['day']]['secs'], (int) $r['n']); else $ds[$r['day']]['finished'] += (int) $r['n'];
+                }
+                $out = []; foreach ($ds as $d => $r) $out[] = ['day' => $d] + $r; return $out; })(),
             'accounts' => q("SELECT COUNT(*) total, SUM(verified = 1) verified, SUM(pass = '') google, SUM(keep_files = 1) keep FROM users")->fetch(),
             'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
 

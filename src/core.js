@@ -17,6 +17,11 @@ export class UserError extends Error {}
 
 /* ---------- DOM ---------- */
 const WORDS = new Set(['text', 'title', 'placeholder', 'aria-label', 'alt']);
+// Empty slots (a condition that came out false) are skipped when adding to the page, instead of showing up as the word "null".
+for (const proto of [Element.prototype, DocumentFragment.prototype]) for (const m of ['append', 'prepend', 'replaceChildren', 'before', 'after']) {
+  const orig = proto[m]; if (orig) proto[m] = function (...n) { return orig.apply(this, n.flat().filter((x) => x != null && x !== false)); };
+}
+
 export function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (let [k, v] of Object.entries(attrs || {})) {
@@ -205,7 +210,8 @@ export function stripMetadata(doc) {
 
 // Files made here say so in their details. An author already on the document is kept; PDFMoosie is only filled in when there is none.
 export function signDoc(doc) {
-  try { doc.setProducer('PDFMoosie'); if (!doc.getCreator()) doc.setCreator('PDFMoosie'); if (!doc.getAuthor()) doc.setAuthor('PDFMoosie'); } catch { /* unusual info section, leave it */ }
+  // The PDF library stamps its own name as Creator on files it makes; that is replaced too. A creator set by another app is left alone.
+  try { doc.setProducer('PDFMoosie'); const c = doc.getCreator(); if (!c || /^pdf-lib\b/i.test(c)) doc.setCreator('PDFMoosie'); if (!doc.getAuthor()) doc.setAuthor('PDFMoosie'); } catch { /* unusual info section, leave it */ }
 }
 
 export async function saveDoc(doc) {

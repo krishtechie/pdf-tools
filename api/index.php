@@ -304,6 +304,10 @@ switch ("$method $a") {
             $w = (int) ($in['w'] ?? 0); $device = preg_match('/iPad|Tablet/i', $ua) || ($w >= 700 && $w < 1100 && preg_match('/Mobile|Android/i', $ua)) ? 'tablet' : ($w > 0 && $w < 700 ? 'phone' : 'desktop');
             $ref = strtolower((string) parse_url((string) ($in['ref'] ?? ''), PHP_URL_HOST)); $ref = preg_replace('/^www\./', '', $ref) ?? '';
             if ($ref === '' || $ref === strtolower((string) ($_SERVER['HTTP_HOST'] ?? '')) || preg_match('/(^|\.)pdfmoosie\.com$/', $ref)) $ref = '';
+            // No referring site: say what we can instead. A tagged link (?utm_source=instagram), the in-app browser of a social app, or the installed app.
+            if ($ref === '') { $tag = strtolower(preg_replace('/[^a-z0-9._-]+/i', '', (string) ($in['src'] ?? '')) ?? '');
+                $inapp = ['instagram' => '/Instagram/i', 'facebook' => '/FBAN|FBAV|FB_IAB/', 'linkedin' => '/LinkedInApp/i', 'tiktok' => '/musical_ly|BytedanceWebview|TikTok/i', 'snapchat' => '/Snapchat/i', 'pinterest' => '/Pinterest/i', 'reddit' => '/Reddit/i', 'line' => '/\bLine\//', 'google' => '/\bGSA\//'];
+                if ($tag !== '') $ref = 'link:' . substr($tag, 0, 40); else { foreach ($inapp as $k => $re) if (preg_match($re, $ua)) { $ref = 'inapp:' . $k; break; } if ($ref === '' && !empty($in['app'])) $ref = 'app:installed'; } }
             $first = null; foreach ($ev as $e) if (($e['t'] ?? '') === 'page') { $first = $page($e['p'] ?? ''); break; }
             [$browser, $os] = ua_family($ua);
             q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin, browser, os) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',

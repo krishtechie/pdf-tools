@@ -320,6 +320,10 @@ const exact = {
   "Cloudflare is sending the location, but the server cannot confirm the request came from Cloudflare, so it is ignored. Send this screenshot to your developer.": "Cloudflare envoie la localisation, mais le serveur ne peut pas confirmer que la requête vient de Cloudflare, elle est donc ignorée. Envoyez cette capture à votre développeur.",
   "Cloudflare is not sending the province or city yet. In Cloudflare, open Rules, then Settings, then Managed Transforms, and make sure \"Add visitor location headers\" is on. It can take a few minutes, then make a new visit.": "Cloudflare n'envoie pas encore la province ou la ville. Dans Cloudflare, ouvrez Rules, puis Settings, puis Managed Transforms, et vérifiez que « Add visitor location headers » est activé. Cela peut prendre quelques minutes, puis faites une nouvelle visite.",
   "Everything is in place. New visits will show their province and city.": "Tout est en place. Les nouvelles visites afficheront leur province et leur ville.",
+  "Typed in or bookmarked": "Adresse tapée ou favori",
+  "PDFMoosie app on the home screen": "Application PDFMoosie sur l'écran d'accueil",
+  "app": "application",
+  "Tagged link": "Lien marqué",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

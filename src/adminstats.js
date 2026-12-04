@@ -27,6 +27,11 @@ function spark(values, color) {
 }
 const trend = (cur, prev) => { if (!prev && !cur) return null; if (!prev) return el('span', { class: 'trend up', text: 'New' }); const p = ((cur - prev) / prev) * 100, r = Math.abs(p) < 10 ? p.toFixed(1) : Math.round(p);
   return el('span', { class: 'trend ' + (p >= 0 ? 'up' : 'down'), title: t('Compared with the period before') }, plain((p >= 0 ? '+' : '') + String(r).replace('.0', '') + '%')); };
+// Plain names for where a visit came from.
+const APPS = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', reddit: 'Reddit', line: 'LINE', google: 'Google' };
+const PKGS = { 'com.google.android.gm': 'Gmail', 'com.google.android.googlequicksearchbox': 'Google', 'com.linkedin.android': 'LinkedIn', 'com.slack': 'Slack', 'org.telegram.messenger': 'Telegram', 'com.whatsapp': 'WhatsApp', 'com.microsoft.office.outlook': 'Outlook', 'com.facebook.katana': 'Facebook', 'com.instagram.android': 'Instagram' };
+const SITES = { 'google.com': 'Google search', 'google.ca': 'Google search', 'bing.com': 'Bing search', 'duckduckgo.com': 'DuckDuckGo search', 'search.yahoo.com': 'Yahoo search', 'chatgpt.com': 'ChatGPT', 'claude.ai': 'Claude', 'facebook.com': 'Facebook', 'm.facebook.com': 'Facebook', 'l.facebook.com': 'Facebook', 'lm.facebook.com': 'Facebook', 'instagram.com': 'Instagram', 'l.instagram.com': 'Instagram', 't.co': 'X (Twitter)', 'linkedin.com': 'LinkedIn', 'lnkd.in': 'LinkedIn', 'reddit.com': 'Reddit', 'krishdesigns.com': 'krishdesigns.com' };
+const source = (k) => !k ? t('Typed in or bookmarked') : k === 'app:installed' ? t('PDFMoosie app on the home screen') : k.startsWith('inapp:') ? `${APPS[k.slice(6)] || k.slice(6)} ${t('app')}` : k.startsWith('link:') ? `${t('Tagged link')}: ${k.slice(5)}` : PKGS[k] ? `${PKGS[k]} ${t('app')}` : SITES[k] || k;
 const fmtSize = (n) => n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 const flag = (c) => /^[A-Z]{2}$/.test(c || '') ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : '🌐';
 
@@ -136,7 +141,7 @@ export function visitorsView(box, api, go = () => {}) {
       card('Visits by device', total ? [devices(d.devices, d.apps, total)] : null, { cls: 'span-half', empty: 'No visits yet.' }),
       card('How the tools are used', toolRows, { cls: 'span3', empty: 'No tool has been opened yet in this period.' }),
       card('Live now', liveRows, { cls: 'span3', empty: 'Nobody is using the site right now.' }),
-      card('Where they came from', bars(d.refs, (x) => x.k || t('Direct, bookmark or app'), total)),
+      card('Where they came from', bars(d.refs, (x) => source(x.k), total)),
       card('First page', bars(d.entries, (x) => page(x.k), total)),
       card('Visit length', bars([['Under 10 seconds', d.lengths.a], ['10 to 60 seconds', d.lengths.b], ['1 to 5 minutes', d.lengths.c], ['5 to 15 minutes', d.lengths.d], ['Over 15 minutes', d.lengths.e]].map(([k, n]) => ({ k, n: +n || 0 })), (x) => t(x.k), total, '#B96A32')),
       card('Browsers', bars(d.browsers, (x) => x.k || t('Other'), total, '#102B60')),

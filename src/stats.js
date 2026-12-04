@@ -8,7 +8,7 @@ const takeTime = () => { if (!cur || !cur.tool || !shownAt) return; const s = Ma
 function flush(closing) {
   if (!queue.length || !navigator.onLine) return;
   const body = { sid, ev: queue.splice(0, 60), w: Math.round(window.innerWidth), app: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, lang: document.documentElement.lang || 'en', wd: navigator.webdriver === true };
-  if (first) { body.ref = document.referrer || ''; first = false; }
+  if (first) { body.ref = document.referrer || ''; const q = new URLSearchParams(location.search); body.src = q.get('utm_source') || q.get('ref') || ''; first = false; }
   // As the page closes or hides, the browser's beacon is used: it is the one kind of request that is reliably delivered then.
   if (closing && navigator.sendBeacon && navigator.sendBeacon('api/?a=hit', new Blob([JSON.stringify(body)], { type: 'text/plain' }))) return;
   fetch('api/?a=hit', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-PDFMoosie': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});

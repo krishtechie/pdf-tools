@@ -72,9 +72,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: another }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
       btn('', { class: 'icon ghost', icon: 'redo-2', title: 'Redo', onclick: redo }),
-      btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) }),
-      (ui.zoom = el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } })),
-      btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) }),
+      keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) })),
+      (ui.zoom = keepFocus(el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }))),
+      keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) })),
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
     stage = el('div', { class: 'ed-stage' });
     const hint = el('p', { class: 'muted', text: redact
@@ -113,17 +113,27 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
   // Zooming keeps the same spot of the document in the middle of the screen (or under the fingers), and the page can then be moved in every direction.
+  // Pressing a zoom control must not take the cursor out of the text being typed.
+  function keepFocus(b) { ['mousedown', 'pointerdown'].forEach((ev) => b.addEventListener(ev, (e) => { if (st.sel && st.sel.editing) e.preventDefault(); })); return b; }
+  // Scrolls just enough to show an item, both across the page and down the screen.
+  function reveal(it, centre) { const n = it && (it.node || it.el); if (n && n.isConnected) n.scrollIntoView({ block: centre ? 'center' : 'nearest', inline: centre ? 'center' : 'nearest' }); }
   function zoomTo(scale, quick, cx, cy) {
     const r = stage.getBoundingClientRect(), old = st.scale; scale = Math.max(0.3, Math.min(4, scale)); if (scale === old) return;
+    // With an item selected, zoom around it, so the thing being worked on stays where it is.
+    const selNode = cx == null && st.sel && (st.sel.node || st.sel.el); const sr = selNode && selNode.isConnected ? selNode.getBoundingClientRect() : null;
+    if (sr && sr.bottom > 0 && sr.top < window.innerHeight) { cx = sr.left + Math.min(sr.width, 160) / 2; cy = sr.top + sr.height / 2; }
     cx = cx ?? r.left + stage.clientWidth / 2; cy = cy ?? (Math.max(0, r.top) + Math.min(window.innerHeight, r.bottom)) / 2;
     const first = st.pages[0] && st.pages[0].wrap.getBoundingClientRect(); const px = first ? (cx - first.left) / old : 0, py = (cy - r.top) / old;
     st.scale = scale; layout(quick);
     const now = st.pages[0] && st.pages[0].wrap.getBoundingClientRect(), r2 = stage.getBoundingClientRect();
     if (now) stage.scrollLeft += now.left + px * scale - cx;
     window.scrollBy(0, r2.top + py * scale - cy);
+    if (!quick && st.sel) { reveal(st.sel); if (st.sel.editing && document.activeElement !== st.sel.txt) st.sel.txt.focus({ preventScroll: true }); }
   }
   function zoom(k) { zoomTo(st.scale * k); }
   // Two fingers on the document zoom the document itself, the way people expect on a phone.
+  // When the phone keyboard opens it covers part of the page; the line being typed is brought back into view.
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (st.sel && st.sel.editing && stage.isConnected) setTimeout(() => reveal(st.sel, true), 60); });
   function bindPinch() {
     let p0 = null; const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
     stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { p0 = { d: gap(e.touches), s: st.scale }; e.preventDefault(); } }, { passive: false });
@@ -189,7 +199,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     it.editing = true; it.node.classList.add('editing');
     try { it.txt.contentEditable = 'plaintext-only'; } catch { it.txt.contentEditable = 'true'; }
     if (it.txt.contentEditable !== 'plaintext-only') it.txt.contentEditable = 'true';
-    it.txt.focus();
+    it.txt.focus({ preventScroll: true }); reveal(it);
     const r = document.createRange(); r.selectNodeContents(it.txt); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   }
   function endEdit(it) {

@@ -72,7 +72,7 @@ function db(): PDO
         CREATE TABLE IF NOT EXISTS daystat (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k));
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
-    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"]];
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
         $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
         foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
@@ -209,6 +209,14 @@ function daily_salt(): string
     q('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', ['salt', json_encode(['day' => $d, 'salt' => $salt])]);
     return $salt;
 }
+// The browser and system family only (for example "Safari" and "iOS"), never the full browser string.
+function ua_family(string $ua): array
+{
+    $b = preg_match('~Edg/~', $ua) ? 'Edge' : (preg_match('~OPR/|Opera~', $ua) ? 'Opera' : (preg_match('~SamsungBrowser~', $ua) ? 'Samsung Internet' : (preg_match('~Firefox/|FxiOS~', $ua) ? 'Firefox' : (preg_match('~Chrome/|CriOS~', $ua) ? 'Chrome' : (preg_match('~Safari/~', $ua) ? 'Safari' : 'Other')))));
+    $o = preg_match('~iPhone|iPad|iPod~', $ua) ? 'iOS' : (preg_match('~Android~', $ua) ? 'Android' : (preg_match('~Windows~', $ua) ? 'Windows' : (preg_match('~Mac OS X|Macintosh~', $ua) ? 'macOS' : (preg_match('~CrOS~', $ua) ? 'ChromeOS' : (preg_match('~Linux~', $ua) ? 'Linux' : 'Other')))));
+    return [$b, $o];
+}
+
 function is_bot_ua(string $ua): bool
 {
     return $ua === '' || (bool) preg_match('~bot\b|bot/|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|curl|wget|python|scrapy|httpclient|okhttp|java/|go-http|phantom|selenium|puppeteer|playwright|facebookexternalhit|embedly|monitor|uptime~i', $ua);

@@ -294,8 +294,9 @@ switch ("$method $a") {
             $ref = strtolower((string) parse_url((string) ($in['ref'] ?? ''), PHP_URL_HOST)); $ref = preg_replace('/^www\./', '', $ref) ?? '';
             if ($ref === '' || $ref === strtolower((string) ($_SERVER['HTTP_HOST'] ?? '')) || preg_match('/(^|\.)pdfmoosie\.com$/', $ref)) $ref = '';
             $first = null; foreach ($ev as $e) if (($e['t'] ?? '') === 'page') { $first = $page($e['p'] ?? ''); break; }
-            q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$sid, $day, substr(hash_hmac('sha256', client_ip() . '|' . $ua, daily_salt()), 0, 20), $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0]);
+            [$browser, $os] = ua_family($ua);
+            q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin, browser, os) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$sid, $day, substr(hash_hmac('sha256', client_ip() . '|' . $ua, daily_salt()), 0, 20), $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0, $browser, $os]);
         }
         $secs = 0; $n = 0;
         foreach ($ev as $e) {
@@ -335,6 +336,19 @@ switch ("$method $a") {
             'cities' => q("SELECT city k, region r, country c, COUNT(*) n FROM visits WHERE $w AND city != '' GROUP BY city, region, country ORDER BY n DESC LIMIT 10", $days)->fetchAll(),
             'devices' => $count('device'), 'apps' => $count('app'), 'langs' => $count('lang'), 'refs' => $count('ref'), 'entries' => $count('entry'),
             'tools' => q("SELECT t.tool, SUM(t.opens) opens, SUM(t.done) done, SUM(t.secs) secs FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day IN ($in)" . ($mine ? '' : ' AND v.admin = 0') . ' GROUP BY t.tool ORDER BY opens DESC, done DESC', $days)->fetchAll(),
+            'browsers' => $count('browser'), 'oses' => $count('os'),
+            'hours' => (function () use ($w, $days) { $h = array_fill(0, 24, 0); $tz = new DateTimeZone((string) cfg()['stats_tz']); foreach (q("SELECT started FROM visits WHERE $w", $days)->fetchAll() as $r) $h[(int) (new DateTime('@' . $r['started']))->setTimezone($tz)->format('G')]++; return $h; })(),
+            'lengths' => q("SELECT SUM(l < 10) a, SUM(l >= 10 AND l < 60) b, SUM(l >= 60 AND l < 300) c, SUM(l >= 300 AND l < 900) d, SUM(l >= 900) e FROM (SELECT MAX(secs, last - started) l FROM visits WHERE $w)", $days)->fetch(),
+            'daily' => (function () use ($chart, $adm) {
+                $from = $chart[0]; $rows = array_fill_keys($chart, ['visitors' => 0, 'visits' => 0, 'finished' => 0, 'signups' => 0, 'saved' => 0, 'feedback' => 0, 'errors' => 0, 'requests' => 0]);
+                foreach (q('SELECT day, COUNT(DISTINCT vid) v, COUNT(*) s FROM visits WHERE day >= ?' . $adm . ' GROUP BY day', [$from])->fetchAll() as $r) if (isset($rows[$r['day']])) { $rows[$r['day']]['visitors'] = (int) $r['v']; $rows[$r['day']]['visits'] = (int) $r['s']; }
+                foreach (q('SELECT t.day, SUM(t.done) d FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day >= ?' . str_replace('admin', 'v.admin', $adm) . ' GROUP BY t.day', [$from])->fetchAll() as $r) if (isset($rows[$r['day']])) $rows[$r['day']]['finished'] = (int) $r['d'];
+                $byDay = function (string $sql, string $key) use (&$rows, $from) { $since = (new DateTime($from . ' 00:00:00', new DateTimeZone((string) cfg()['stats_tz'])))->getTimestamp(); foreach (q($sql, [$since])->fetchAll() as $r) { $d = stats_day((int) $r['t']); if (isset($rows[$d])) $rows[$d][$key]++; } };
+                $byDay('SELECT created t FROM users WHERE created >= ?', 'signups'); $byDay('SELECT created t FROM docs WHERE created >= ?', 'saved');
+                $byDay("SELECT created t FROM notes WHERE kind != 'error' AND created >= ?", 'feedback'); $byDay("SELECT created t FROM notes WHERE kind = 'error' AND created >= ?", 'errors');
+                foreach (q('SELECT day, n FROM daystat WHERE day >= ? AND k = ?', [$from, 'req'])->fetchAll() as $r) if (isset($rows[$r['day']])) $rows[$r['day']]['requests'] = (int) $r['n'];
+                $out = []; foreach ($rows as $d => $r) $out[] = ['day' => $d] + $r; return $out; })(),
+            'accounts' => q("SELECT COUNT(*) total, SUM(verified = 1) verified, SUM(pass = '') google, SUM(keep_files = 1) keep FROM users")->fetch(),
             'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
 
     case 'GET admin_overview':

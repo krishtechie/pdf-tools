@@ -47,7 +47,7 @@ if (!isset($_GET['code']) && !isset($_GET['error'])) {
 // Step 2: back from Google.
 if (isset($_GET['error'])) back('google_cancelled');
 $state = (string) ($_COOKIE['pdfmoosie_g'] ?? '');
-if ($state === '' || !hash_equals($state, (string) ($_GET['state'] ?? ''))) back('google_failed');
+if ($state === '' || !hash_equals($state, (string) ($_GET['state'] ?? ''))) { sec_log('alert', 'Google sign-in refused: wrong or missing check code'); back('google_failed'); }
 
 $tok = post_form($c['google_token_url'] ?? 'https://oauth2.googleapis.com/token', ['code' => (string) $_GET['code'], 'client_id' => $id, 'client_secret' => $secret, 'redirect_uri' => $redirect, 'grant_type' => 'authorization_code']);
 $parts = explode('.', (string) ($tok['id_token'] ?? ''));
@@ -64,7 +64,7 @@ if (!$u) {
     // New here: Google has already confirmed the address, so no confirmation email is needed. No password is set.
     q('INSERT INTO users (email, pass, verified, first_name, last_name, created) VALUES (?, ?, 1, ?, ?, ?)', [$email, '', clean_name($p['given_name'] ?? ''), clean_name($p['family_name'] ?? ''), time()]);
     $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-    record((int) $u['id'], 'Account created with Google');
+    record((int) $u['id'], 'Account created with Google'); sec_log('info', 'Account created with Google', (int) $u['id'], $email);
 } elseif (!(int) $u['verified']) {
     // Someone started an account with this address but never confirmed it. Google proves who owns it, so the unconfirmed password is discarded.
     q('UPDATE users SET verified = 1, pass = ?, epoch = epoch + 1 WHERE id = ?', ['', $u['id']]);
@@ -75,5 +75,5 @@ if (!$u) {
 if ((string) ($u['first_name'] ?? '') === '' && clean_name($p['given_name'] ?? '') !== '') q('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', [clean_name($p['given_name']), clean_name($p['family_name'] ?? ''), $u['id']]);
 start_session(); session_regenerate_id(true);
 $_SESSION['uid'] = (int) $u['id']; $_SESSION['epoch'] = (int) $u['epoch'];
-record((int) $u['id'], 'Signed in with Google');
+record((int) $u['id'], 'Signed in with Google'); $fresh = !known_device((int) $u['id']); sec_log($fresh ? 'warn' : 'info', $fresh ? 'Signed in from a new device' : 'Signed in with Google', (int) $u['id'], $email, 'Google');
 back();

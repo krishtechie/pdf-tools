@@ -31,6 +31,7 @@ switch ("$method $a") {
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         if (!$u) {
             q('INSERT INTO users (email, pass, first_name, last_name, created) VALUES (?, ?, ?, ?, ?)', [$email, password_hash($pass, PASSWORD_DEFAULT), clean_name($in['first_name'] ?? ''), clean_name($in['last_name'] ?? ''), time()]);
+            sec_log('info', 'Account created', (int) db()->lastInsertId(), $email);
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         }
         if (!(int) $u['verified']) {
@@ -51,7 +52,7 @@ switch ("$method $a") {
     case 'POST verify':
         $row = take_token(body()['token'] ?? '', 'verify') ?? fail('This confirmation link has expired or was already used. Ask for a new one from the sign-in page.', 400, 'bad_token');
         q('UPDATE users SET verified = 1 WHERE id = ?', [$row['user_id']]);
-        record((int) $row['user_id'], 'Email confirmed');
+        record((int) $row['user_id'], 'Email confirmed'); sec_log('info', 'Email confirmed', (int) $row['user_id']);
         out(['ok' => true]);
 
     case 'POST login':
@@ -63,6 +64,7 @@ switch ("$method $a") {
         if (!$ok) {
             q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?), (?, ?, ?)', ['login', $email, time(), 'login_ip', client_ip(), time()]);
             if ($u) record((int) $u['id'], 'Failed sign-in attempt');
+            sec_log('warn', $u ? 'Failed sign-in: wrong password' : 'Failed sign-in: no such account', $u ? (int) $u['id'] : null, $u ? $u['email'] : mask_email($email));
             fail('That email and password do not match.', 401, 'bad_login');
         }
         if (!(int) $u['verified']) fail('Please confirm your email address first. Check your inbox, or ask for a new link.', 403, 'unverified');
@@ -70,7 +72,7 @@ switch ("$method $a") {
         start_session(); session_regenerate_id(true);
         $_SESSION['uid'] = (int) $u['id']; $_SESSION['epoch'] = (int) $u['epoch'];
         q('DELETE FROM hits WHERE kind = ? AND k = ?', ['login', $email]);
-        record((int) $u['id'], 'Signed in');
+        record((int) $u['id'], 'Signed in'); $fresh = !known_device((int) $u['id']); sec_log($fresh ? 'warn' : 'info', $fresh ? 'Signed in from a new device' : 'Signed in', (int) $u['id'], $u['email']);
         out(['ok' => true, 'user' => public_user($u), 'usage' => usage((int) $u['id'])]);
 
     case 'POST logout':
@@ -84,6 +86,7 @@ switch ("$method $a") {
         $in = body(); $email = clean_email($in['email'] ?? ''); limit('forgot', $email, 3, 3600); limit('forgot_ip', client_ip(), 10, 3600);
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         // Every request gets an email, so the page can say one was sent without revealing whether the address has an account.
+        sec_log('info', $u ? 'Password reset requested' : 'Password reset asked for an unknown address', $u ? (int) $u['id'] : null, $u ? $email : mask_email($email));
         if ($u) { $t = make_token((int) $u['id'], 'reset', 3600); notify($email, 'reset', base_url() . "/#/reset?token=$t", mail_lang($in['lang'] ?? '')); }
         else notify($email, 'noaccount', base_url() . '/#/signup', mail_lang($in['lang'] ?? ''));
         out(['ok' => true, 'message' => $GENERIC]);
@@ -92,7 +95,7 @@ switch ("$method $a") {
         $in = body(); $pass = clean_password($in['password'] ?? '');
         $row = take_token($in['token'] ?? '', 'reset') ?? fail('This reset link has expired or was already used. Ask for a new one.', 400, 'bad_token');
         q('UPDATE users SET pass = ?, verified = 1, epoch = epoch + 1 WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $row['user_id']]);
-        record((int) $row['user_id'], 'Password reset by email');
+        record((int) $row['user_id'], 'Password reset by email'); sec_log('warn', 'Password reset by email', (int) $row['user_id']);
         out(['ok' => true]);
 
     case 'POST password':
@@ -103,7 +106,7 @@ switch ("$method $a") {
         $new = clean_password($in['password'] ?? '');
         q('UPDATE users SET pass = ?, epoch = epoch + 1 WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
         $_SESSION['epoch'] = (int) $u['epoch'] + 1; // stay signed in here, sign out everywhere else
-        record((int) $u['id'], 'Password changed');
+        record((int) $u['id'], 'Password changed'); sec_log('warn', 'Password changed', (int) $u['id'], $u['email']);
         out(['ok' => true]);
 
     case 'POST profile':
@@ -220,7 +223,7 @@ switch ("$method $a") {
         $in = body();
         if ($u['pass'] === '') { if (strcasecmp(trim((string) ($in['confirm'] ?? '')), $u['email']) !== 0) fail('Type your email address exactly to confirm, so the account was not deleted.', 403, 'bad_login'); }
         elseif (!password_verify((string) ($in['password'] ?? ''), $u['pass'])) fail('Your password is not right, so the account was not deleted.', 403, 'bad_login');
-        remove_docs((int) $u['id']); q('DELETE FROM users WHERE id = ?', [$u['id']]);
+        sec_log('warn', 'Account deleted by its owner', null, $u['email']); remove_docs((int) $u['id']); q('DELETE FROM users WHERE id = ?', [$u['id']]);
         $_SESSION = []; session_destroy();
         out(['ok' => true]);
 
@@ -360,8 +363,21 @@ switch ("$method $a") {
                     if ($k === 'v_visitors') $ds[$r['day']]['visitors'] = max($ds[$r['day']]['visitors'], (int) $r['n']); elseif ($k === 'v_sessions') $ds[$r['day']]['visits'] = max($ds[$r['day']]['visits'], (int) $r['n']); elseif ($k === 'v_secs') $ds[$r['day']]['secs'] = max($ds[$r['day']]['secs'], (int) $r['n']); else $ds[$r['day']]['finished'] += (int) $r['n'];
                 }
                 $out = []; foreach ($ds as $d => $r) $out[] = ['day' => $d] + $r; return $out; })(),
+            'health' => ['new7' => (int) q('SELECT COUNT(*) FROM users WHERE created > ?', [$now - 7 * 86400])->fetchColumn(), 'bytes' => (int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn(), 'quota' => (int) cfg()['server_quota_bytes'], 'docs' => (int) q('SELECT COUNT(*) FROM docs')->fetchColumn(),
+                'open' => (int) q("SELECT COUNT(*) FROM notes WHERE status = 'open' AND kind != 'error'")->fetchColumn(), 'errors7' => (int) q("SELECT COUNT(*) FROM notes WHERE kind = 'error' AND created > ?", [$now - 7 * 86400])->fetchColumn(),
+                'alerts7' => (int) q("SELECT COUNT(*) FROM security WHERE level = 'alert' AND at > ?", [$now - 7 * 86400])->fetchColumn(), 'warn7' => (int) q("SELECT COUNT(*) FROM security WHERE level = 'warn' AND at > ?", [$now - 7 * 86400])->fetchColumn()],
             'accounts' => q("SELECT COUNT(*) total, SUM(verified = 1) verified, SUM(pass = '') google, SUM(keep_files = 1) keep FROM users")->fetch(),
             'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
+
+    case 'GET admin_security':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
+        $lv = (string) ($_GET['level'] ?? ''); $days = max(1, min(90, (int) ($_GET['days'] ?? 7))); $since = time() - $days * 86400;
+        $where = 'WHERE s.at > ?' . ($lv === 'warn' ? " AND s.level IN ('warn', 'alert')" : ($lv === 'alert' ? " AND s.level = 'alert'" : ''));
+        $sum = fn (string $cond, int $secs) => (int) q("SELECT COUNT(*) FROM security WHERE at > ? AND $cond", [time() - $secs])->fetchColumn();
+        out(['ok' => true, 'days' => $days,
+            'summary' => ['failed24' => $sum("kind LIKE 'Failed sign-in%'", 86400), 'blocked24' => $sum("kind LIKE 'Blocked:%'", 86400), 'newdev7' => $sum("kind = 'Signed in from a new device'", 7 * 86400), 'alerts7' => $sum("level = 'alert'", 7 * 86400), 'pw7' => $sum("kind IN ('Password changed', 'Password reset by email')", 7 * 86400)],
+            'top' => q("SELECT ip, COUNT(*) n, MAX(at) last FROM security WHERE at > ? AND level IN ('warn', 'alert') AND kind NOT IN ('Signed in from a new device', 'Password changed', 'Password reset by email', 'Account deleted by its owner') GROUP BY ip ORDER BY n DESC LIMIT 5", [time() - 7 * 86400])->fetchAll(),
+            'events' => q("SELECT s.at, s.level, s.kind, s.who, s.detail, s.ip, s.device, s.country, u.email FROM security s LEFT JOIN users u ON u.id = s.user_id $where ORDER BY s.id DESC LIMIT 400", [$since])->fetchAll()]);
 
     case 'GET admin_overview':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
@@ -383,7 +399,7 @@ switch ("$method $a") {
     case 'POST admin_note':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $in = body(); $st = ($in['status'] ?? '') === 'open' ? 'open' : 'done';
-        if (($in['status'] ?? '') === 'delete') { q('DELETE FROM notes WHERE id = ?', [(int) ($in['id'] ?? 0)]); out(['ok' => true]); }
+        if (($in['status'] ?? '') === 'delete') { q('DELETE FROM notes WHERE id = ?', [(int) ($in['id'] ?? 0)]); sec_log('info', 'Administrator deleted a message', null, '', 'by ' . $u['email']); out(['ok' => true]); }
         q('UPDATE notes SET status = ? WHERE id = ?', [$st, (int) ($in['id'] ?? 0)]);
         out(['ok' => true]);
 
@@ -400,7 +416,7 @@ switch ("$method $a") {
         q('UPDATE users SET keep_files = ? WHERE id = ?', [$keep, $id]);
         // Granting keeps their existing documents; removing it starts the normal countdown from today.
         q('UPDATE docs SET expires = ? WHERE user_id = ?', [$keep || is_admin($t) ? null : time() + cfg()['retention_days'] * 86400, $id]);
-        record($id, $keep ? 'An administrator allowed this account to keep files' : 'An administrator removed the keep-files permission');
+        record($id, $keep ? 'An administrator allowed this account to keep files' : 'An administrator removed the keep-files permission'); sec_log('info', $keep ? 'Administrator allowed keep files' : 'Administrator removed keep files', $id, (string) (q('SELECT email FROM users WHERE id = ?', [$id])->fetchColumn() ?: ''), 'by ' . $u['email']);
         out(['ok' => true]);
 
     default:

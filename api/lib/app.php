@@ -70,7 +70,9 @@ function db(): PDO
         CREATE INDEX IF NOT EXISTS visits_last ON visits(last);
         CREATE TABLE IF NOT EXISTS toolstat (sid TEXT NOT NULL, day TEXT NOT NULL, tool TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sid, tool));
         CREATE TABLE IF NOT EXISTS daystat (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k));
-        CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);');
+        CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS security (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER, who TEXT NOT NULL DEFAULT \'\', detail TEXT NOT NULL DEFAULT \'\', ip TEXT, device TEXT, country TEXT);
+        CREATE INDEX IF NOT EXISTS security_at ON security(at);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
     $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
@@ -171,7 +173,7 @@ function body(): array
 function guard_write(bool $beacon = false): void
 {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1' && !($beacon && $origin !== '')) fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
+    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1' && !($beacon && $origin !== '') && (sec_log('alert', 'Request not sent by the app', null, '', (string) ($_GET['a'] ?? '')) || true)) fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
     if ($origin !== '' && strtolower((string) parse_url($origin, PHP_URL_HOST)) !== strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''))) fail('Cross-site requests are not allowed.', 403, 'forbidden');
 }
 
@@ -179,7 +181,7 @@ function limit(string $kind, string $key, int $max, int $seconds, bool $count = 
 {
     $since = time() - $seconds;
     if (random_int(1, 50) === 1) q('DELETE FROM hits WHERE at < ?', [time() - 86400]);
-    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max && bump('blk_limit_' . $kind)) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
+    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max && bump('blk_limit_' . $kind) && (!in_array($kind, ['login', 'login_ip', 'forgot', 'forgot_ip', 'signup', 'google', 'pwchange'], true) || sec_log('alert', 'Blocked: too many tries (' . $kind . ')', null, str_contains($kind, 'ip') ? '' : mask_email($key)) || true)) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
     if ($count) q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', [$kind, $key, time()]);
 }
 
@@ -187,6 +189,27 @@ function record(?int $userId, string $kind): void
 {
     q('INSERT INTO activity (user_id, kind, ip, ua, at) VALUES (?, ?, ?, ?, ?)', [$userId, $kind, client_ip(), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), time()]);
     if (random_int(1, 30) === 1) q('DELETE FROM activity WHERE at < ?', [time() - cfg()['activity_days'] * 86400]);
+}
+
+// ---- Security log --------------------------------------------------------------------------------------
+// One line per security-relevant event, for the administrator: failed and blocked sign-ins, sign-ins from a new device,
+// password and account changes, administrator actions and requests that did not come from the app. Kept for 90 days.
+// level: info (routine), warn (worth a look), alert (likely an attack or misuse).
+function mask_email(string $e): string { $e = strtolower(trim($e)); if (!str_contains($e, '@')) return $e === '' ? '' : mb_substr($e, 0, 1) . '•••'; [$a, $d] = explode('@', $e, 2); return mb_substr($a, 0, 1) . '•••@' . mb_substr($d, 0, 60); }
+function sec_log(string $level, string $kind, ?int $userId = null, string $who = '', string $detail = ''): void
+{
+    try {
+        $today = time() - 86400; if ((int) q('SELECT COUNT(*) FROM security WHERE at > ?', [$today])->fetchColumn() > 2000) return; // a flood cannot fill the disk
+        $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''); [$b, $o] = ua_family($ua); [$c] = visitor_place();
+        q('INSERT INTO security (at, level, kind, user_id, who, detail, ip, device, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [time(), $level, $kind, $userId, mb_substr($who, 0, 120), mb_substr($detail, 0, 300), client_ip(), $ua === '' ? 'Unknown' : "$b, $o", $c]);
+        if (random_int(1, 50) === 1) q('DELETE FROM security WHERE at < ?', [time() - (int) cfg()['activity_days'] * 86400]);
+    } catch (Throwable $e) { /* logging must never break the request */ }
+}
+// Has this account signed in before from this kind of device in this country?
+function known_device(int $userId): bool
+{
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''); [$b, $o] = ua_family($ua); [$c] = visitor_place();
+    return (bool) q("SELECT 1 FROM security WHERE user_id = ? AND kind IN ('Signed in', 'Signed in with Google', 'Signed in from a new device', 'Account created', 'Account created with Google') AND device = ? AND IFNULL(country, '') = ? LIMIT 1", [$userId, "$b, $o", $c])->fetch();
 }
 
 // ---- Visitor numbers ---------------------------------------------------------------------------------

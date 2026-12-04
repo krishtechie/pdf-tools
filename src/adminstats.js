@@ -27,12 +27,13 @@ function spark(values, color) {
 }
 const trend = (cur, prev) => { if (!prev && !cur) return null; if (!prev) return el('span', { class: 'trend up', text: 'New' }); const p = ((cur - prev) / prev) * 100, r = Math.abs(p) < 10 ? p.toFixed(1) : Math.round(p);
   return el('span', { class: 'trend ' + (p >= 0 ? 'up' : 'down'), title: t('Compared with the period before') }, plain((p >= 0 ? '+' : '') + String(r).replace('.0', '') + '%')); };
+const fmtSize = (n) => n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 const flag = (c) => /^[A-Z]{2}$/.test(c || '') ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : '🌐';
 
-export function visitorsView(box, api) {
+export function visitorsView(box, api, go = () => {}) {
   let days = 7, mine = false, data = null, timer = null, metric = 'visitors', place = 'countries';
-  const range = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Period' }, [[1, 'Today'], [7, '7 days'], [30, '30 days']].map(([d, label]) => el('button', { type: 'button', class: 'f-tab' + (d === days ? ' on' : ''), 'aria-pressed': String(d === days), 'data-days': d, text: label, onclick: (e) => { days = d; range.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } })));
-  const me = el('input', { type: 'checkbox', onchange: () => { mine = me.checked; load(); } });
+  const range = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Period' }, [[1, 'Today'], [7, '7 days'], [30, '30 days']].map(([d, label]) => el('button', { type: 'button', class: 'f-tab' + (d === days ? ' on' : ''), 'aria-pressed': String(d === days), 'data-days': d, text: label, onclick: (e) => { days = d; range.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(true); } })));
+  const me = el('input', { type: 'checkbox', onchange: () => { mine = me.checked; load(true); } });
   const livePill = el('span', { class: 'live-pill', role: 'status' });
   const head = el('div', { class: 'vis-head' }, range, livePill, el('label', { class: 'vis-mine' }, me, el('span', { text: 'Include my own visits' })));
   const out = el('div', { class: 'vis-body' });
@@ -108,7 +109,14 @@ export function visitorsView(box, api) {
     const req = d.counters.req || 0;
     const ovSel = pick([['visitors', t('Visitors')], ['visits', t('Visits')], ['finished', t('Tool results')], ['secs', t('Average time')]], metric, (v) => { metric = v; draw(); }, 'Show');
     const locSel = pick([['countries', t('Countries')], ['regions', t('Provinces and states')], ['cities', t('Cities')]], place, (v) => { place = v; draw(); }, 'Show');
-    out.replaceChildren(kpis, el('div', { class: 'vis-grid' },
+    const h = d.health, used = h.quota ? Math.min(100, (h.bytes / h.quota) * 100) : 0;
+    const hcard = (cls, ic, label, big, sub, target, extra) => el('button', { type: 'button', class: 'hcard ' + cls, onclick: () => target && go(target), disabled: !target }, el('span', { class: 'hc-ic' }, icon(ic, 20)), el('span', { class: 'hc-body' }, el('span', { class: 'hc-label', text: label }), el('strong', {}, plain(big)), el('span', { class: 'muted hc-sub' }, plain(sub)), extra || null), target ? icon('chevron-right', 18) : null);
+    const health = el('div', { class: 'health' },
+      hcard('h-acc', 'users', t('Accounts'), num(d.accounts.total), `+${num(h.new7)} ${t('in the last 7 days')}`, 'accounts'),
+      hcard('h-store', 'cloud-upload', t('Storage used'), `${Math.round(used)}%`, `${num(h.docs)} ${t('files')} · ${fmtSize(h.bytes)} / ${fmtSize(h.quota)}`, null, el('span', { class: 'pbar-track' }, el('i', { style: { width: Math.max(used ? 2 : 0, used) + '%' } }))),
+      hcard('h-req', 'mail', t('Open requests'), num(h.open), `${num(h.errors7)} ${t(h.errors7 === 1 ? 'error in 7 days' : 'errors in 7 days')}`, h.open ? 'requests' : 'errors'),
+      hcard('h-sec' + (h.alerts7 ? ' alert' : h.warn7 ? ' warn' : ''), 'shield-check', t('Security'), h.alerts7 ? `${num(h.alerts7)} ${t(h.alerts7 === 1 ? 'alert' : 'alerts')}` : t('All clear'), `${num(h.warn7)} ${t(h.warn7 === 1 ? 'warning in 7 days' : 'warnings in 7 days')}`, 'security'));
+    out.replaceChildren(kpis, health, el('div', { class: 'vis-grid' },
       card('Overview, last 30 days', [overview(d.series)], { cls: 'span2 ov-card', tool: ovSel }),
       card('Busiest hours', hoursChart(d.hours), { cls: 'hr-card' }),
       card('Top locations', locations(d, total), { cls: 'span-half', tool: locSel }),
@@ -129,14 +137,46 @@ export function visitorsView(box, api) {
   };
   const daily = (rows) => { const cols = [['day', 'Day'], ['visitors', 'Visitors'], ['visits', 'Visits'], ['finished', 'Tool results'], ['signups', 'Sign-ups'], ['saved', 'Files saved'], ['feedback', 'Feedback'], ['errors', 'Errors'], ['requests', 'Requests']];
     const csv = () => { const lines = [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map((c) => r[c[0]]).join(','))]; const a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: `pdfmoosie-daily-${rows[rows.length - 1].day}.csv` }); document.body.append(a); a.click(); a.remove(); };
-    const shown = rows.slice().reverse().filter((r, i) => i < 14 || r.visitors || r.signups);
-    return card('Daily summary', [el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-daily' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { text: c[1] })))),
+    const busy = (r) => cols.slice(1).some(([k]) => r[k]), shown = rows.slice().reverse().filter((r, i) => !i || busy(r));
+    return card('Daily summary', [el('p', { class: 'muted vis-note', text: 'Days with no activity are left out here. The download has all 30 days.' }), el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table vis-daily' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { text: c[1] })))),
       el('tbody', {}, shown.map((r) => el('tr', {}, cols.map(([k, label], i) => el('td', i ? { 'data-label': t(label) } : {}, plain(i ? num(r[k]) : r[k]))))))))], { cls: 'span3', tool: el('button', { type: 'button', class: 'btn ghost csv-btn', onclick: csv }, icon('download', 16), el('span', { text: 'Download 30 days (CSV)' })) });
   };
+  async function load(force) {
+    try { const j = await api('admin_stats', { query: `&days=${days}${mine ? '&mine=1' : ''}` }); const same = data && JSON.stringify(j) === JSON.stringify(data); data = j; if (same && !force) return;
+      const y = window.scrollY; draw(); window.scrollTo(0, y); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); } // a refresh with nothing new changes nothing, and never moves the page
+  }
+  load(true);
+  // Live numbers refresh on their own while this view is open.
+  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, window.__pdfmoosieRefreshMs || 30000);
+}
+
+// The security log: who tried to get in, what was blocked, and which account changes happened.
+export function securityView(box, api) {
+  let days = 7, level = '', timer = null;
+  const LEVELS = { info: ['Routine', 'good'], warn: ['Worth a look', 'warnp'], alert: ['Alert', 'bad'] };
+  const head = el('div', { class: 'vis-head' },
+    el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Period' }, [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']].map(([d, label]) => el('button', { type: 'button', class: 'f-tab' + (d === days ? ' on' : ''), 'data-days': d, 'aria-pressed': String(d === days), text: label, onclick: (e) => { days = d; e.currentTarget.parentNode.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } }))),
+    el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show' }, [['', 'Everything'], ['warn', 'Warnings and alerts'], ['alert', 'Alerts only']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === level ? ' on' : ''), 'data-level': v, 'aria-pressed': String(v === level), text: label, onclick: (e) => { level = v; e.currentTarget.parentNode.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } }))));
+  const out = el('div', { class: 'vis-body' }); box.replaceChildren(head, out);
+  const when = (s) => new Date(s * 1000).toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   async function load() {
-    try { data = await api('admin_stats', { query: `&days=${days}${mine ? '&mine=1' : ''}` }); draw(); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); }
+    let d; try { d = await api('admin_security', { query: `&days=${days}&level=${level}` }); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+    const s = d.summary, tile = (cls, label, n, sub) => el('div', { class: 'kpi sec-kpi ' + cls }, el('span', { class: 'kpi-label', text: label }), el('div', { class: 'kpi-big' }, plain(num(n))), el('div', { class: 'muted kpi-sub', text: sub }));
+    const y = window.scrollY;
+    out.replaceChildren(el('div', { class: 'kpis' },
+        tile(s.failed24 ? 'warnp' : '', t('Failed sign-ins'), s.failed24, t('last 24 hours')), tile(s.blocked24 ? 'bad' : '', t('Blocked after too many tries'), s.blocked24, t('last 24 hours')),
+        tile(s.newdev7 ? 'warnp' : '', t('Sign-ins from a new device'), s.newdev7, t('last 7 days')), tile(s.alerts7 ? 'bad' : '', t('Alerts'), s.alerts7, `${num(s.pw7)} ${t('password changes or resets in 7 days')}`)),
+      d.top.length ? el('section', { class: 'vis-card sec-top' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Network addresses with the most warnings, last 7 days' })),
+        d.top.map((x) => el('div', { class: 'sec-ip' }, el('code', {}, plain(x.ip || t('Unknown'))), el('span', { class: 'muted' }, plain(`${num(x.n)} ${t(x.n === 1 ? 'event' : 'events')} · ${t('last')} ${when(x.last)}`))))) : null,
+      el('section', { class: 'vis-card' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Security log' }), el('span', { class: 'muted', text: 'Kept for 90 days' })),
+        d.events.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table sec-log' }, el('thead', {}, el('tr', {}, ['When', 'Level', 'What happened', 'Account', 'Device', 'Place', 'Network address'].map((x) => el('th', { text: x })))),
+          el('tbody', {}, d.events.map((e) => el('tr', { class: 'lv-' + e.level }, el('td', {}, plain(when(e.at))), el('td', { class: 'sec-lv' }, el('span', { class: 'pill-s ' + LEVELS[e.level][1], text: LEVELS[e.level][0] })),
+            el('td', {}, el('strong', {}, plain(t(e.kind))), e.detail ? el('span', { class: 'muted sec-detail' }, plain(' ' + e.detail)) : null), el('td', { 'data-label': t('Account') }, plain(e.email || e.who || '-')),
+            el('td', { 'data-label': t('Device') }, plain(e.device || '')), el('td', { 'data-label': t('Place') }, plain(e.country ? `${flag(e.country)} ${country(e.country)}` : '')), el('td', { 'data-label': t('Network address') }, el('code', {}, plain(e.ip || ''))))))))
+          : el('p', { class: 'muted vis-empty', text: 'Nothing recorded in this period.' })),
+      el('p', { class: 'muted vis-foot', text: 'Failed and blocked sign-ins, sign-ins from a device or country an account has not used before, password and account changes, administrator actions, and requests that did not come from the app. Addresses typed by people without an account are partly hidden.' }));
+    window.scrollTo(0, y);
   }
   load();
-  // Live numbers refresh on their own while this view is open.
-  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, 30000);
+  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, 60000);
 }

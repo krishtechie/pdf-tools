@@ -271,12 +271,13 @@ export async function adminPage(root) {
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
   let j; const load = async () => { j = await api('admin_overview'); };
   try { await load(); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
-  let tab = 'accounts', q = '';
+  let tab = 'visitors', q = '';
   const table = (heads, rows, empty) => rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table' }, el('thead', {}, el('tr', {}, heads.map((h) => el('th', { text: h })))), el('tbody', {}, rows))) : el('p', { class: 'muted', text: empty });
   const plain = (v) => document.createTextNode(v == null ? '' : String(v));
   const device = (ua) => { ua = ua || ''; const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''; return [br, os].filter(Boolean).join(', ') || 'Unknown'; };
   const setNote = async (n, status) => { try { await api('admin_note', { method: 'POST', body: { id: n.id, status } }); if (status === 'delete') j.notes = j.notes.filter((x) => x !== n); else n.status = status; draw(); } catch (e) { toast(e); } };
   const views = {
+    visitors: () => { const box = el('div', { class: 'vis' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading visitor numbers…' }))); import('./adminstats.js').then((m) => m.visitorsView(box, api)).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
     accounts: () => { const list = j.users.filter((u) => !q || (u.email + ' ' + u.first_name + ' ' + u.last_name).toLowerCase().includes(q));
       return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files'], list.map((u) => {
         const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); u.keep_files = t.checked ? 1 : 0; toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
@@ -298,7 +299,7 @@ export async function adminPage(root) {
       return j.tools.length ? el('div', { class: 'adm-bars' }, j.tools.map((x) => el('div', { class: 'adm-bar' }, el('span', { class: 'adm-bar-name' }, plain(x.tool)), el('span', { class: 'adm-bar-track' }, el('i', { style: { width: Math.max(2, (+x.month / max) * 100) + '%' } })), el('span', { class: 'adm-bar-n' }, plain(`${x.month} · ${x.total}`)))),
         el('p', { class: 'muted', text: 'Results produced in the last 30 days, then all time. Counted without knowing who used the tool.' })) : el('p', { class: 'muted', text: 'No tool use counted yet. Counting started when this view was added.' }); },
   };
-  const tabs = [['accounts', 'Accounts'], ['requests', 'Requests and feedback'], ['errors', 'Errors'], ['activity', 'Activity'], ['tools', 'Top tools']];
+  const tabs = [['visitors', 'Visitors'], ['accounts', 'Accounts'], ['requests', 'Requests and feedback'], ['errors', 'Errors'], ['activity', 'Activity'], ['tools', 'Top tools']];
   const view = el('div', { class: 'adm-view' }), strip = el('div', { class: 'f-tabs adm-tabs', role: 'group', 'aria-label': 'Administrator views' });
   const find = el('input', { class: 'input f-search', type: 'search', placeholder: 'Filter this list', 'aria-label': 'Filter this list', oninput: () => { q = find.value.trim().toLowerCase(); view.replaceChildren(views[tab]()); } });
   const tiles = el('div', { class: 'dash-tiles adm-tiles' });
@@ -306,6 +307,7 @@ export async function adminPage(root) {
     const s = j.stats, open = j.notes.filter((n) => n.status === 'open' && n.kind !== 'error').length;
     const tile = (label, big, sub) => el('div', { class: 'dash-tile' }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, plain(big)), el('p', { class: 'muted' }, plain(sub)));
     tiles.replaceChildren(tile('Accounts', s.users, `${s.new7} new and ${s.active7} signed in during the last 7 days`), tile('Saved files', s.docs, `${fmtSize(s.bytes)} of ${fmtSize(s.quota)} used`), tile('Open requests', open, s.errors7 === 1 ? '1 error reported in the last 7 days' : `${s.errors7} errors reported in the last 7 days`), tile('Tool results, 30 days', s.uses30, 'Counted anonymously'));
+    find.hidden = tab === 'visitors';
     strip.replaceChildren(...tabs.map(([id, label]) => el('button', { type: 'button', class: 'f-tab' + (id === tab ? ' on' : ''), 'aria-pressed': String(id === tab), 'data-tab': id, onclick: () => { tab = id; q = find.value = ''; draw(); } }, el('span', { text: label }), id === 'requests' && open ? el('span', { class: 'adm-count' }, plain(open)) : null)));
     view.replaceChildren(views[tab]());
   };

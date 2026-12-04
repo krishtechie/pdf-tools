@@ -1,5 +1,5 @@
 import { SITE, HOME_URL } from './config.js';
-import { el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
@@ -7,6 +7,7 @@ import { reader } from './reader.js';
 import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
+import { trackPage } from './stats.js';
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
@@ -37,6 +38,7 @@ const TOOLS = [
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
   account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
+Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
@@ -381,6 +383,7 @@ function route() {
     return;
   }
   const [id, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
+  trackPage(id || 'home', TOOLS.some((x) => x.id === id));
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   { const cur = TOOLS.find((x) => x.id === id); if (cur && !navOpen.has(cur.group)) setNav(cur.group, true, false); } // the section holding the open tool is always unfolded

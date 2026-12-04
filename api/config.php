@@ -9,6 +9,7 @@ return [
     'allowed_hosts' => ['pdfmoosie.com', 'www.pdfmoosie.com', 'pdf.krishdesigns.com', 'localhost', '127.0.0.1'],
     'site_name' => 'PDFMoosie',
     'mail_from' => 'hello@pdfmoosie.com', // a real mailbox on the domain; empty = no-reply@<host>
+    'stats_tz' => 'America/Toronto',      // the time zone that decides where one day of visitor numbers ends and the next begins
     'notify_email' => '',                  // where new feedback and requests are announced; empty = the mail_from address
     'max_file_bytes' => 25 * 1024 * 1024, // largest single saved document
     'user_quota_bytes' => 200 * 1024 * 1024,

@@ -4,13 +4,14 @@ declare(strict_types=1);
 require __DIR__ . '/lib/app.php';
 
 set_exception_handler(function (Throwable $e) {
-    error_log('PDFMoosie API: ' . $e->getMessage());
+    error_log('PDFMoosie API: ' . $e->getMessage()); bump('req_500');
     out(['ok' => false, 'error' => 'server', 'message' => 'Something went wrong on the server. Please try again.'], 500);
 });
 
 $a = preg_replace('/[^a-z_]/', '', (string) ($_GET['a'] ?? ''));
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-if ($method !== 'GET') guard_write();
+if ($a !== 'hit') bump('req');
+if ($method !== 'GET') guard_write($a === 'hit');
 if (random_int(1, 25) === 1) purge_expired();
 $GENERIC = 'If that address can be used, we have sent it an email. Check your inbox and spam folder.';
 
@@ -257,12 +258,13 @@ switch ("$method $a") {
         if ($u) limit('feedback', 'u' . $u['id'], 10, 3600);
         else {
             // Visitors may write too. A hidden field that only automated senders fill in, and a tighter limit, keep the junk out.
-            if (trim((string) ($in['website'] ?? '')) !== '') out(['ok' => true]);
+            if (trim((string) ($in['website'] ?? '')) !== '') { bump('blk_contact_trap'); out(['ok' => true]); }
             // The form must have been opened here, at least 3 seconds and at most an hour ago. Scripts that post straight to this address have no pass.
             $t = (int) ($in['t'] ?? 0); $age = time() - $t;
-            if (!hash_equals(hash_hmac('sha256', "fb|$t|" . client_ip(), file_key()), (string) ($in['sig'] ?? '')) || $age < 3 || $age > 3600) fail('Please open the contact form again and resend your message.', 400, 'stale');
+            $passOk = hash_equals(hash_hmac('sha256', "fb|$t|" . client_ip(), file_key()), (string) ($in['sig'] ?? ''));
+            if (!$passOk || $age < 3 || $age > 3600) { bump(!$passOk ? 'blk_contact_nopass' : ($age < 3 ? 'blk_contact_fast' : 'blk_contact_stale')); fail('Please open the contact form again and resend your message.', 400, 'stale'); }
             // Too many links is the mark of junk mail.
-            if (preg_match_all('~https?://|www\.~i', $msg) > 2) fail('Please remove some of the links and send again.', 400, 'links');
+            if (preg_match_all('~https?://|www\.~i', $msg) > 2 && bump('blk_contact_links')) fail('Please remove some of the links and send again.', 400, 'links');
             limit('feedback', client_ip(), 5, 3600);
             // A ceiling for all visitors together, so the worst day is still a short list.
             if ((int) q('SELECT COUNT(*) FROM notes WHERE user_id IS NULL AND kind = ? AND created > ?', ['feedback', time() - 86400])->fetchColumn() >= 100) fail('The contact form is busy today. Please email us instead.', 429, 'slow_down');
@@ -273,6 +275,67 @@ switch ("$method $a") {
         if ($u) record((int) $u['id'], $kind === 'keep' ? 'Asked to keep files longer' : 'Sent feedback');
         notify_owner($kind === 'keep' ? 'Request to keep files longer' : 'New feedback', $u ? $u['email'] : ($contact !== '' ? "$contact (visitor)" : 'A visitor, no email given'), $msg);
         out(['ok' => true]);
+
+    case 'POST hit':
+        // Visitor numbers from the app: which page or tool is open, for how long, and whether a tool finished. No cookies, no addresses stored.
+        $in = body(); $sid = (string) ($in['sid'] ?? ''); $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300);
+        if (!preg_match('/^[a-z0-9]{12,32}$/', $sid)) fail('Bad request.');
+        $bot = is_bot_ua($ua) ? 'bot_ua' : (!empty($in['wd']) ? 'bot_driver' : '');
+        if ($bot) { if (!q('SELECT 1 FROM hits WHERE kind = ? AND k = ?', ['botsid', $sid])->fetch()) { q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', ['botsid', $sid, time()]); bump($bot); } out(['ok' => true]); }
+        limit('hit', client_ip(), 900, 3600);
+        $now = time(); $day = stats_day($now); $ev = array_slice(is_array($in['ev'] ?? null) ? $in['ev'] : [], 0, 60);
+        $page = static fn ($p) => preg_match('/^[a-z0-9-]{1,30}$/', (string) $p) ? (string) $p : 'home';
+        $v = q('SELECT sid, user_id FROM visits WHERE sid = ?', [$sid])->fetch(); $cu = current_user();
+        // A visit that signs in part-way is linked then, so the owner's own visits can be left out of the numbers.
+        if ($v && $cu && $v['user_id'] === null) q('UPDATE visits SET user_id = ?, admin = ? WHERE sid = ?', [$cu['id'], is_admin($cu) ? 1 : 0, $sid]);
+        if (!$v) {
+            [$country, $region, $city] = visitor_place();
+            $w = (int) ($in['w'] ?? 0); $device = preg_match('/iPad|Tablet/i', $ua) || ($w >= 700 && $w < 1100 && preg_match('/Mobile|Android/i', $ua)) ? 'tablet' : ($w > 0 && $w < 700 ? 'phone' : 'desktop');
+            $ref = strtolower((string) parse_url((string) ($in['ref'] ?? ''), PHP_URL_HOST)); $ref = preg_replace('/^www\./', '', $ref) ?? '';
+            if ($ref === '' || $ref === strtolower((string) ($_SERVER['HTTP_HOST'] ?? '')) || preg_match('/(^|\.)pdfmoosie\.com$/', $ref)) $ref = '';
+            $first = null; foreach ($ev as $e) if (($e['t'] ?? '') === 'page') { $first = $page($e['p'] ?? ''); break; }
+            q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$sid, $day, substr(hash_hmac('sha256', client_ip() . '|' . $ua, daily_salt()), 0, 20), $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0]);
+        }
+        $secs = 0; $n = 0;
+        foreach ($ev as $e) {
+            $t = (string) ($e['t'] ?? ''); $tool = $page($e['tool'] ?? ''); $n++;
+            if ($t === 'page') q('UPDATE visits SET page = ? WHERE sid = ?', [$page($e['p'] ?? ''), $sid]);
+            elseif ($t === 'beat') $secs += max(0, min(120, (int) ($e['s'] ?? 0)));
+            elseif (in_array($t, ['open', 'done', 'time'], true) && $tool !== 'home') {
+                $col = ['open' => 'opens', 'done' => 'done', 'time' => 'secs'][$t]; $add = $t === 'time' ? max(0, min(3600, (int) ($e['s'] ?? 0))) : 1;
+                q("INSERT INTO toolstat (sid, day, tool, $col) VALUES (?, ?, ?, ?) ON CONFLICT(sid, tool) DO UPDATE SET $col = $col + excluded.$col", [$sid, $day, $tool, $add]);
+            }
+        }
+        q('UPDATE visits SET last = ?, secs = secs + ?, hits = hits + ? WHERE sid = ?', [$now, $secs, $n, $sid]);
+        if (random_int(1, 100) === 1) roll_up_visits();
+        out(['ok' => true]);
+
+    case 'GET admin_stats':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
+        $range = max(1, min(30, (int) ($_GET['days'] ?? 7))); $mine = !empty($_GET['mine']); $now = time();
+        $days = []; for ($i = $range - 1; $i >= 0; $i--) $days[] = stats_day($now - $i * 86400);
+        $chart = []; for ($i = 29; $i >= 0; $i--) $chart[] = stats_day($now - $i * 86400);
+        $in = implode(',', array_fill(0, count($days), '?')); $adm = $mine ? '' : ' AND admin = 0';
+        $w = "day IN ($in)$adm";
+        $count = fn (string $col, int $lim = 10) => q("SELECT $col k, COUNT(*) n FROM visits WHERE $w GROUP BY $col ORDER BY n DESC LIMIT $lim", $days)->fetchAll();
+        $sum = q("SELECT COUNT(*) s, COALESCE(SUM(MAX(secs, last - started)), 0) t, COALESCE(SUM(hits), 0) h FROM visits WHERE $w", $days)->fetch();
+        $perDay = []; foreach (q('SELECT day, COUNT(DISTINCT vid) v, COUNT(*) s FROM visits WHERE day >= ?' . $adm . ' GROUP BY day', [$chart[0]])->fetchAll() as $r) $perDay[$r['day']] = [(int) $r['v'], (int) $r['s']];
+        foreach (q('SELECT day, k, n FROM daystat WHERE day >= ? AND k IN (?, ?)', [$chart[0], 'v_visitors', 'v_sessions'])->fetchAll() as $r) if (!isset($perDay[$r['day']])) $perDay[$r['day']] = [0, 0];
+        $counters = []; foreach (q("SELECT k, SUM(n) n FROM daystat WHERE day IN ($in) AND (k LIKE 'bot\_%' ESCAPE '\\' OR k LIKE 'blk\_%' ESCAPE '\\' OR k LIKE 'req%') GROUP BY k", $days)->fetchAll() as $r) $counters[$r['k']] = (int) $r['n'];
+        $reqDay = []; foreach (q('SELECT day, n FROM daystat WHERE day >= ? AND k = ?', [$chart[0], 'req'])->fetchAll() as $r) $reqDay[$r['day']] = (int) $r['n'];
+        $today = stats_day($now);
+        out(['ok' => true, 'days' => $range, 'tz' => cfg()['stats_tz'],
+            'live' => q('SELECT country, region, city, device, app, page, started, last, secs, lang, (user_id IS NOT NULL) signed FROM visits WHERE last > ?' . $adm . ' ORDER BY last DESC LIMIT 50', [$now - 300])->fetchAll(),
+            'today' => (int) q('SELECT COUNT(DISTINCT vid) FROM visits WHERE day = ?' . $adm, [$today])->fetchColumn(),
+            'sessions' => (int) $sum['s'], 'secs' => (int) $sum['t'], 'hits' => (int) $sum['h'],
+            'visitor_days' => (int) q("SELECT COALESCE(SUM(v), 0) FROM (SELECT COUNT(DISTINCT vid) v FROM visits WHERE $w GROUP BY day)", $days)->fetchColumn(),
+            'chart' => array_map(fn ($d) => ['day' => $d, 'visitors' => $perDay[$d][0] ?? 0, 'sessions' => $perDay[$d][1] ?? 0, 'requests' => $reqDay[$d] ?? 0], $chart),
+            'countries' => $count('country'), 'regions' => q("SELECT region k, country c, COUNT(*) n FROM visits WHERE $w AND region != '' GROUP BY region, country ORDER BY n DESC LIMIT 10", $days)->fetchAll(),
+            'cities' => q("SELECT city k, region r, country c, COUNT(*) n FROM visits WHERE $w AND city != '' GROUP BY city, region, country ORDER BY n DESC LIMIT 10", $days)->fetchAll(),
+            'devices' => $count('device'), 'apps' => $count('app'), 'langs' => $count('lang'), 'refs' => $count('ref'), 'entries' => $count('entry'),
+            'tools' => q("SELECT t.tool, SUM(t.opens) opens, SUM(t.done) done, SUM(t.secs) secs FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day IN ($in)" . ($mine ? '' : ' AND v.admin = 0') . ' GROUP BY t.tool ORDER BY opens DESC, done DESC', $days)->fetchAll(),
+            'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
 
     case 'GET admin_overview':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');

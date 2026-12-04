@@ -24,6 +24,7 @@ function out(array $data, int $code = 200): never
 
 function fail(string $message, int $code = 400, string $kind = 'error'): never
 {
+    bump($code >= 500 ? 'req_500' : 'req_fail');
     out(['ok' => false, 'error' => $kind, 'message' => $message], $code);
 }
 
@@ -62,7 +63,14 @@ function db(): PDO
         CREATE INDEX IF NOT EXISTS docs_user ON docs(user_id, created);
         CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, message TEXT NOT NULL, page TEXT, ua TEXT, status TEXT NOT NULL DEFAULT \'open\', created INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS notes_kind ON notes(kind, created);
-        CREATE TABLE IF NOT EXISTS tooluse (tool TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tool, day));');
+        CREATE TABLE IF NOT EXISTS tooluse (tool TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tool, day));
+        CREATE TABLE IF NOT EXISTS visits (sid TEXT PRIMARY KEY, day TEXT NOT NULL, vid TEXT NOT NULL, started INTEGER NOT NULL, last INTEGER NOT NULL, secs INTEGER NOT NULL DEFAULT 0, hits INTEGER NOT NULL DEFAULT 0,
+            page TEXT, entry TEXT, ref TEXT, country TEXT, region TEXT, city TEXT, device TEXT, app INTEGER NOT NULL DEFAULT 0, lang TEXT, user_id INTEGER, admin INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS visits_day ON visits(day);
+        CREATE INDEX IF NOT EXISTS visits_last ON visits(last);
+        CREATE TABLE IF NOT EXISTS toolstat (sid TEXT NOT NULL, day TEXT NOT NULL, tool TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sid, tool));
+        CREATE TABLE IF NOT EXISTS daystat (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k));
+        CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
     $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
@@ -159,10 +167,11 @@ function body(): array
 }
 
 // Every request that changes something must come from this site's own pages.
-function guard_write(): void
+// $beacon: the visitor counter's last message as a page closes cannot carry the app's header, so for it the browser's own Origin header must match instead.
+function guard_write(bool $beacon = false): void
 {
-    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1') fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1' && !($beacon && $origin !== '')) fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
     if ($origin !== '' && strtolower((string) parse_url($origin, PHP_URL_HOST)) !== strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''))) fail('Cross-site requests are not allowed.', 403, 'forbidden');
 }
 
@@ -170,7 +179,7 @@ function limit(string $kind, string $key, int $max, int $seconds, bool $count = 
 {
     $since = time() - $seconds;
     if (random_int(1, 50) === 1) q('DELETE FROM hits WHERE at < ?', [time() - 86400]);
-    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
+    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max && bump('blk_limit_' . $kind)) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
     if ($count) q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', [$kind, $key, time()]);
 }
 
@@ -178,6 +187,52 @@ function record(?int $userId, string $kind): void
 {
     q('INSERT INTO activity (user_id, kind, ip, ua, at) VALUES (?, ?, ?, ?, ?)', [$userId, $kind, client_ip(), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), time()]);
     if (random_int(1, 30) === 1) q('DELETE FROM activity WHERE at < ?', [time() - cfg()['activity_days'] * 86400]);
+}
+
+// ---- Visitor numbers ---------------------------------------------------------------------------------
+// The day used for visitor numbers, in the site owner's time zone.
+function stats_day(?int $t = null): string { return ((new DateTime('@' . ($t ?? time())))->setTimezone(new DateTimeZone((string) (cfg()['stats_tz'] ?? 'UTC'))))->format('Y-m-d'); }
+// Adds to one of the day's counters (requests, bots stopped and so on). Never lets counting break a request.
+function bump(string $k, int $n = 1): bool
+{
+    try { q('INSERT INTO daystat (day, k, n) VALUES (?, ?, ?) ON CONFLICT(day, k) DO UPDATE SET n = n + excluded.n', [stats_day(), substr($k, 0, 40), $n]); } catch (Throwable $e) { /* counting is best effort */ }
+    return true;
+}
+// A secret that changes every day and is then thrown away. Visitors are counted by a scrambled code made from it,
+// so one person counts once a day, and nobody can be followed from one day to the next. Addresses are never stored.
+function daily_salt(): string
+{
+    $d = stats_day(); $row = q('SELECT v FROM meta WHERE k = ?', ['salt'])->fetch();
+    $cur = $row ? json_decode((string) $row['v'], true) : null;
+    if (is_array($cur) && ($cur['day'] ?? '') === $d) return (string) $cur['salt'];
+    $salt = bin2hex(random_bytes(32));
+    q('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', ['salt', json_encode(['day' => $d, 'salt' => $salt])]);
+    return $salt;
+}
+function is_bot_ua(string $ua): bool
+{
+    return $ua === '' || (bool) preg_match('~bot\b|bot/|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|curl|wget|python|scrapy|httpclient|okhttp|java/|go-http|phantom|selenium|puppeteer|playwright|facebookexternalhit|embedly|monitor|uptime~i', $ua);
+}
+// Where the visitor is, as Cloudflare reports it. Only trusted when the request really came through Cloudflare.
+function visitor_place(): array
+{
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $ok = false;
+    foreach ((array) cfg()['trusted_proxies'] as $range) if (ip_in($remote, $range)) { $ok = true; break; }
+    if (!$ok) return ['', '', ''];
+    $h = function (string $name): string { $v = (string) ($_SERVER[$name] ?? ''); if (str_contains($v, '%')) $v = rawurldecode($v); return mb_substr(trim(preg_replace('/[\x00-\x1f<>]+/u', '', $v) ?? ''), 0, 60); };
+    $c = strtoupper($h('HTTP_CF_IPCOUNTRY')); if (!preg_match('/^[A-Z][A-Z0-9]$/', $c) || $c === 'XX') $c = '';
+    return [$c, $h('HTTP_CF_REGION'), $h('HTTP_CF_IPCITY')];
+}
+// Detailed visit records are kept for 30 days. Older days are reduced to daily totals, then deleted.
+function roll_up_visits(): void
+{
+    $cut = stats_day(time() - 30 * 86400);
+    foreach (q('SELECT DISTINCT day FROM visits WHERE day < ?', [$cut])->fetchAll() as $r) {
+        $d = $r['day']; $t = q('SELECT COUNT(DISTINCT vid) v, COUNT(*) s, COALESCE(SUM(secs), 0) t FROM visits WHERE day = ? AND admin = 0', [$d])->fetch();
+        foreach (['visitors' => $t['v'], 'sessions' => $t['s'], 'secs' => $t['t']] as $k => $n) q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, "v_$k", (int) $n]);
+        foreach (q('SELECT tool, SUM(opens) o, SUM(done) d FROM toolstat WHERE day = ? GROUP BY tool', [$d])->fetchAll() as $x) { q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, 'open_' . $x['tool'], (int) $x['o']]); q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, 'done_' . $x['tool'], (int) $x['d']]); }
+        q('DELETE FROM toolstat WHERE day = ?', [$d]); q('DELETE FROM visits WHERE day = ?', [$d]);
+    }
 }
 
 // A person's name as typed: no control characters or markup, one space between words, at most 60 characters.

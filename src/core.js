@@ -121,6 +121,9 @@ export async function openPdfjs(bytes, password) {
   }).promise;
 }
 
+// Names of tools and pages by their address, filled in by the app, for screens that list them.
+export const NAMES = {};
+
 // Adobe dynamic forms (XFA) carry their real pages as form data and show only a "Please wait..." page to ordinary viewers.
 // When a file looks like one, it is opened a second time with the engine's form support, which gives the real pages.
 async function openXfa(bytes, password, pdf) {

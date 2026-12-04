@@ -307,6 +307,8 @@ const exact = {
   "Security events, to protect accounts and the service: failed and blocked sign-in attempts, sign-ins from a new device or country, password and account changes, and requests that did not come from the app. Each records the time, network (IP) address, browser and operating system, and country. If an attempt uses an email address that has no account, that address is stored partly hidden. These records are deleted after 90 days.": "Événements de sécurité, pour protéger les comptes et le service : tentatives de connexion échouées ou bloquées, connexions depuis un nouvel appareil ou pays, changements de mot de passe et de compte, et requêtes qui ne venaient pas de l'application. Chacun enregistre l'heure, l'adresse réseau (IP), le navigateur et le système, et le pays. Si une tentative utilise une adresse courriel sans compte, cette adresse est conservée en partie masquée. Ces données sont supprimées après 90 jours.",
   "error in 7 days": "erreur en 7 jours", "warning in 7 days": "avertissement en 7 jours",
   "event": "événement",
+  "Your own visits are left out. Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.": "Vos propres visites sont exclues. Les provinces et villes apparaissent pour les visites faites après l'activation des en-têtes de localisation Cloudflare.",
+  "Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.": "Les provinces et villes apparaissent pour les visites faites après l'activation des en-têtes de localisation Cloudflare.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

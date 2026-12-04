@@ -84,7 +84,7 @@ export function visitorsView(box, api, go = () => {}) {
   }
   function locations(d, total) {
     const list = d[place], label = place === 'countries' ? (x) => country(x.k) : place === 'regions' ? (x) => `${x.k}, ${country(x.c)}` : (x) => [x.k, x.r].filter(Boolean).join(', ');
-    if (!list.length) return [el('p', { class: 'muted vis-empty', text: place !== 'countries' && d.sessions ? 'Turn on Cloudflare visitor location to see provinces and cities.' : 'Nothing yet.' })];
+    if (!list.length) return [el('p', { class: 'muted vis-empty', text: place !== 'countries' && d.sessions ? (mine ? '' : 'Your own visits are left out. ') + 'Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.' : 'Nothing yet.' })];
     return list.map((x) => { const code = place === 'countries' ? x.k : x.c, b = bars([x], label, total)[0]; return el('div', { class: 'loc' }, el('span', { class: 'loc-flag', 'aria-hidden': 'true' }, plain(flag(code))), b); });
   }
 

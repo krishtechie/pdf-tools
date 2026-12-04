@@ -288,7 +288,9 @@ switch ("$method $a") {
         limit('hit', client_ip(), 900, 3600);
         $now = time(); $day = stats_day($now); $ev = array_slice(is_array($in['ev'] ?? null) ? $in['ev'] : [], 0, 60);
         $page = static fn ($p) => preg_match('/^[a-z0-9-]{1,30}$/', (string) $p) ? (string) $p : 'home';
-        $v = q('SELECT sid, user_id FROM visits WHERE sid = ?', [$sid])->fetch(); $cu = current_user();
+        $v = q('SELECT sid, user_id, region, city FROM visits WHERE sid = ?', [$sid])->fetch(); $cu = current_user();
+        // A visit that began before Cloudflare sent the province and city picks them up on its next report.
+        if ($v && $v['region'] === '' && $v['city'] === '') { [, $r, $ci] = visitor_place(); if ($r !== '' || $ci !== '') q('UPDATE visits SET region = ?, city = ? WHERE sid = ?', [$r, $ci, $sid]); }
         // A visit that signs in part-way is linked then, so the owner's own visits can be left out of the numbers.
         if ($v && $cu && $v['user_id'] === null) q('UPDATE visits SET user_id = ?, admin = ? WHERE sid = ?', [$cu['id'], is_admin($cu) ? 1 : 0, $sid]);
         if (!$v) {

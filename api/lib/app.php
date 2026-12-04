@@ -68,6 +68,7 @@ function db(): PDO
             page TEXT, entry TEXT, ref TEXT, country TEXT, region TEXT, city TEXT, device TEXT, app INTEGER NOT NULL DEFAULT 0, lang TEXT, user_id INTEGER, admin INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS visits_day ON visits(day);
         CREATE INDEX IF NOT EXISTS visits_last ON visits(last);
+        CREATE INDEX IF NOT EXISTS visits_vid ON visits(vid, day);
         CREATE TABLE IF NOT EXISTS toolstat (sid TEXT NOT NULL, day TEXT NOT NULL, tool TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sid, tool));
         CREATE TABLE IF NOT EXISTS daystat (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k));
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
@@ -245,11 +246,19 @@ function is_bot_ua(string $ua): bool
     return $ua === '' || (bool) preg_match('~bot\b|bot/|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|curl|wget|python|scrapy|httpclient|okhttp|java/|go-http|phantom|selenium|puppeteer|playwright|facebookexternalhit|embedly|monitor|uptime~i', $ua);
 }
 // Where the visitor is, as Cloudflare reports it. Only trusted when the request really came through Cloudflare.
+// Location headers are believed only when the request really came through Cloudflare: either the connection is from a
+// Cloudflare address, or the host has already swapped in the visitor's own address (then it equals CF-Connecting-IP).
+function geo_trusted(): array
+{
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $proxy = false;
+    foreach ((array) cfg()['trusted_proxies'] as $range) if (ip_in($remote, $range)) { $proxy = true; break; }
+    $ray = trim((string) ($_SERVER['HTTP_CF_RAY'] ?? '')) !== ''; $real = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    $swapped = !$proxy && $ray && $real !== '' && $real === $remote;
+    return ['ok' => $proxy || $swapped, 'proxy' => $proxy, 'swapped' => $swapped, 'cloudflare' => $ray];
+}
 function visitor_place(): array
 {
-    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $ok = false;
-    foreach ((array) cfg()['trusted_proxies'] as $range) if (ip_in($remote, $range)) { $ok = true; break; }
-    if (!$ok) return ['', '', ''];
+    if (!geo_trusted()['ok']) return ['', '', ''];
     $h = function (string $name): string { $v = (string) ($_SERVER[$name] ?? ''); if (str_contains($v, '%')) $v = rawurldecode($v); return mb_substr(trim(preg_replace('/[\x00-\x1f<>]+/u', '', $v) ?? ''), 0, 60); };
     $c = strtoupper($h('HTTP_CF_IPCOUNTRY')); if (!preg_match('/^[A-Z][A-Z0-9]$/', $c) || $c === 'XX') $c = '';
     return [$c, $h('HTTP_CF_REGION'), $h('HTTP_CF_IPCITY')];

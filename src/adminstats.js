@@ -1,5 +1,5 @@
 // The Visitors view in the administrator page: who is here now, how many came, from where, and how they use the tools.
-import { NAMES, el, icon, lang, t } from './core.js';
+import { NAMES, btn, el, icon, lang, t } from './core.js';
 
 const LABELS = {
   bot_ua: 'Known bots and crawlers', bot_driver: 'Automated browsers', blk_contact_trap: 'Contact form: hidden field filled in', blk_contact_nopass: 'Contact form: sent without opening the form',
@@ -84,8 +84,21 @@ export function visitorsView(box, api, go = () => {}) {
   }
   function locations(d, total) {
     const list = d[place], label = place === 'countries' ? (x) => country(x.k) : place === 'regions' ? (x) => `${x.k}, ${country(x.c)}` : (x) => [x.k, x.r].filter(Boolean).join(', ');
-    if (!list.length) return [el('p', { class: 'muted vis-empty', text: place !== 'countries' && d.sessions ? (mine ? '' : 'Your own visits are left out. ') + 'Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.' : 'Nothing yet.' })];
+    if (!list.length) return [el('p', { class: 'muted vis-empty', text: place !== 'countries' && d.sessions ? (mine ? '' : 'Your own visits are left out. ') + 'Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.' : 'Nothing yet.' }), place !== 'countries' ? geoCheck() : null];
     return list.map((x) => { const code = place === 'countries' ? x.k : x.c, b = bars([x], label, total)[0]; return el('div', { class: 'loc' }, el('span', { class: 'loc-flag', 'aria-hidden': 'true' }, plain(flag(code))), b); });
+  }
+
+  // Asks the server what Cloudflare sent with this request, and says in plain words what is missing.
+  function geoCheck() {
+    const out = el('div', { class: 'geo-check' });
+    const run = async () => { out.replaceChildren(el('p', { class: 'muted', text: 'Checking…' })); let g; try { g = await api('admin_geo'); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+      const row = (yes, label) => el('li', { class: yes ? 'yes' : 'no' }, icon(yes ? 'check' : 'x', 16), el('span', { text: label }));
+      const verdict = !g.cloudflare ? 'This request did not come through Cloudflare. Check that the orange cloud (Proxied) is on for pdfmoosie.com in Cloudflare DNS.'
+        : !g.trusted ? 'Cloudflare is sending the location, but the server cannot confirm the request came from Cloudflare, so it is ignored. Send this screenshot to your developer.'
+        : !g.region && !g.city ? 'Cloudflare is not sending the province or city yet. In Cloudflare, open Rules, then Settings, then Managed Transforms, and make sure "Add visitor location headers" is on. It can take a few minutes, then make a new visit.'
+        : 'Everything is in place. New visits will show their province and city.';
+      out.replaceChildren(el('ul', { class: 'geo-list' }, row(g.cloudflare, 'Request came through Cloudflare'), row(g.trusted, 'Server trusts the location it was sent'), row(g.country, 'Country received'), row(g.region, 'Province or state received'), row(g.city, 'City received')), el('p', { class: 'muted', text: verdict })); };
+    out.append(btn('Check what Cloudflare sends', { class: 'ghost', icon: 'shield-check', onclick: run })); return out;
   }
 
   const draw = () => {

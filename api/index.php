@@ -293,6 +293,12 @@ switch ("$method $a") {
         if ($v && $v['region'] === '' && $v['city'] === '') { [, $r, $ci] = visitor_place(); if ($r !== '' || $ci !== '') q('UPDATE visits SET region = ?, city = ? WHERE sid = ?', [$r, $ci, $sid]); }
         // A visit that signs in part-way is linked then, so the owner's own visits can be left out of the numbers.
         if ($v && $cu && $v['user_id'] === null) q('UPDATE visits SET user_id = ?, admin = ? WHERE sid = ?', [$cu['id'], is_admin($cu) ? 1 : 0, $sid]);
+        // A reload or a new tab sends a new random code. If the same device (same daily visitor code) was here in the last 30 minutes,
+        // it is the same visit carrying on, so it takes over that visit instead of counting as another visit and another live person.
+        $vid = substr(hash_hmac('sha256', client_ip() . '|' . $ua, daily_salt()), 0, 20);
+        if (!$v) { $prev = q('SELECT sid FROM visits WHERE vid = ? AND day = ? AND last > ? ORDER BY last DESC LIMIT 1', [$vid, $day, $now - 1800])->fetchColumn();
+            if ($prev !== false) { q('UPDATE visits SET sid = ? WHERE sid = ?', [$sid, $prev]); $v = q('SELECT sid, user_id, region, city FROM visits WHERE sid = ?', [$sid])->fetch();
+                if ($v && $cu && $v['user_id'] === null) q('UPDATE visits SET user_id = ?, admin = ? WHERE sid = ?', [$cu['id'], is_admin($cu) ? 1 : 0, $sid]); } }
         if (!$v) {
             [$country, $region, $city] = visitor_place();
             $w = (int) ($in['w'] ?? 0); $device = preg_match('/iPad|Tablet/i', $ua) || ($w >= 700 && $w < 1100 && preg_match('/Mobile|Android/i', $ua)) ? 'tablet' : ($w > 0 && $w < 700 ? 'phone' : 'desktop');
@@ -301,7 +307,7 @@ switch ("$method $a") {
             $first = null; foreach ($ev as $e) if (($e['t'] ?? '') === 'page') { $first = $page($e['p'] ?? ''); break; }
             [$browser, $os] = ua_family($ua);
             q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin, browser, os) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$sid, $day, substr(hash_hmac('sha256', client_ip() . '|' . $ua, daily_salt()), 0, 20), $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0, $browser, $os]);
+                [$sid, $day, $vid, $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0, $browser, $os]);
         }
         $secs = 0; $n = 0;
         foreach ($ev as $e) {
@@ -371,6 +377,11 @@ switch ("$method $a") {
             'accounts' => q("SELECT COUNT(*) total, SUM(verified = 1) verified, SUM(pass = '') google, SUM(keep_files = 1) keep FROM users")->fetch(),
             'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
 
+    case 'GET admin_geo':
+        // What Cloudflare sent with this very request, so the owner can see why provinces or cities are missing. Only yes or no, never the values.
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
+        $g = geo_trusted(); $has = static fn ($k) => trim((string) ($_SERVER[$k] ?? '')) !== '';
+        out(['ok' => true, 'cloudflare' => $g['cloudflare'], 'trusted' => $g['ok'], 'swapped' => $g['swapped'], 'country' => $has('HTTP_CF_IPCOUNTRY'), 'region' => $has('HTTP_CF_REGION') || $has('HTTP_CF_REGION_CODE'), 'city' => $has('HTTP_CF_IPCITY')]);
     case 'GET admin_security':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $lv = (string) ($_GET['level'] ?? ''); $days = max(1, min(90, (int) ($_GET['days'] ?? 7))); $since = time() - $days * 86400;

@@ -309,6 +309,17 @@ const exact = {
   "event": "événement",
   "Your own visits are left out. Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.": "Vos propres visites sont exclues. Les provinces et villes apparaissent pour les visites faites après l'activation des en-têtes de localisation Cloudflare.",
   "Provinces and cities appear for visits made after Cloudflare visitor location headers were turned on.": "Les provinces et villes apparaissent pour les visites faites après l'activation des en-têtes de localisation Cloudflare.",
+  "Checking…": "Vérification…",
+  "Check what Cloudflare sends": "Vérifier ce que Cloudflare envoie",
+  "Request came through Cloudflare": "La requête est passée par Cloudflare",
+  "Server trusts the location it was sent": "Le serveur accepte la localisation reçue",
+  "Country received": "Pays reçu",
+  "Province or state received": "Province ou État reçu",
+  "City received": "Ville reçue",
+  "This request did not come through Cloudflare. Check that the orange cloud (Proxied) is on for pdfmoosie.com in Cloudflare DNS.": "Cette requête n'est pas passée par Cloudflare. Vérifiez que le nuage orange (Proxied) est activé pour pdfmoosie.com dans le DNS Cloudflare.",
+  "Cloudflare is sending the location, but the server cannot confirm the request came from Cloudflare, so it is ignored. Send this screenshot to your developer.": "Cloudflare envoie la localisation, mais le serveur ne peut pas confirmer que la requête vient de Cloudflare, elle est donc ignorée. Envoyez cette capture à votre développeur.",
+  "Cloudflare is not sending the province or city yet. In Cloudflare, open Rules, then Settings, then Managed Transforms, and make sure \"Add visitor location headers\" is on. It can take a few minutes, then make a new visit.": "Cloudflare n'envoie pas encore la province ou la ville. Dans Cloudflare, ouvrez Rules, puis Settings, puis Managed Transforms, et vérifiez que « Add visitor location headers » est activé. Cela peut prendre quelques minutes, puis faites une nouvelle visite.",
+  "Everything is in place. New visits will show their province and city.": "Tout est en place. Les nouvelles visites afficheront leur province et leur ville.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

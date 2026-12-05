@@ -462,6 +462,8 @@ const exact = {
   "Five new tools: Delete pages, Extract pages, Insert pages, Text to PDF and PDF to PowerPoint.": "Cinq nouveaux outils : Supprimer des pages, Extraire des pages, Insérer des pages, Texte en PDF et PDF en PowerPoint.",
   "Image to PDF now also takes TIFF files, including multi-page scans, as well as GIF, BMP and WebP.": "Image en PDF accepte maintenant les fichiers TIFF, y compris les numérisations de plusieurs pages, ainsi que GIF, BMP et WebP.",
   "Every tool has its own web address, like pdfmoosie.com/merge-pdf, with tips and answers to common questions.": "Chaque outil a sa propre adresse web, comme pdfmoosie.com/merge-pdf, avec des conseils et des réponses aux questions fréquentes.",
+  "Fixed the This device label in your file list on phones.": "Correction de l'étiquette Cet appareil dans la liste de fichiers sur téléphone.",
+  "Edit PDF on phones: tapping a line now opens it with the keyboard, repeated taps no longer open it twice, and scrolling over text no longer starts an edit.": "Modifier un PDF sur téléphone : toucher une ligne l'ouvre maintenant avec le clavier, les touches répétées ne l'ouvrent plus deux fois et le défilement sur le texte ne lance plus de modification.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

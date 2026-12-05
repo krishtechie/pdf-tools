@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '1.3', date: '2026-12-05', announce: false, items: ['Edit PDF on phones: tapping a line now opens it with the keyboard, repeated taps no longer open it twice, and scrolling over text no longer starts an edit.', 'Fixed the This device label in your file list on phones.'] },
   { v: '1.2', date: '2026-12-04', announce: true, items: [
     'Five new tools: Delete pages, Extract pages, Insert pages, Text to PDF and PDF to PowerPoint.',
     'Image to PDF now also takes TIFF files, including multi-page scans, as well as GIF, BMP and WebP.',

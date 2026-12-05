@@ -83,7 +83,7 @@ export function visitorsView(box, api, go = () => {}) {
     const colors = { desktop: '#102B60', phone: '#E52427', tablet: '#B96A32' }, R = 54, C = 2 * Math.PI * R; let off = 0;
     const rings = list.map((x) => { const len = total ? (+x.n / total) * C : 0, seg = svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', stroke: colors[x.k] || '#8a93a8', 'stroke-width': 16, 'stroke-dasharray': `${Math.max(0, len - 3)} ${C}`, 'stroke-dashoffset': -off, transform: 'rotate(-90 70 70)', 'stroke-linecap': 'round' }); off += len; return seg; });
     const inst = (apps.find((x) => +x.k === 1) || {}).n || 0, lead = list[0];
-    return el('div', { class: 'dev' }, el('div', { class: 'dev-ring' }, svg('svg', { viewBox: '0 0 140 140', 'aria-hidden': 'true' }, svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', class: 'dev-bg', 'stroke-width': 16 }), rings), el('div', { class: 'dev-mid' }, el('span', { text: 'Total' }), el('strong', {}, plain(num(total))))),
+    return el('div', { class: 'dev-wrap' }, el('div', { class: 'dev-ring' }, svg('svg', { viewBox: '0 0 140 140', 'aria-hidden': 'true' }, svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', class: 'dev-bg', 'stroke-width': 16 }), rings), el('div', { class: 'dev-mid' }, el('span', { text: 'Total' }), el('strong', {}, plain(num(total))))),
       el('div', { class: 'dev-list' }, bars(list, (x) => t(x.k), total, null).map((b, i) => { b.querySelector('i').style.background = colors[list[i].k] || '#8a93a8'; return b; }),
         el('p', { class: 'muted vis-note' }, plain(lead ? `${t('Most visits come from')} ${t(lead.k === 'phone' ? 'phones' : lead.k === 'tablet' ? 'tablets' : 'computers')}${inst ? `, ${num(inst)} ${t('from the installed app')}` : ''}.` : ''))));
   }

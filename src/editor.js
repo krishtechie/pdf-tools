@@ -137,8 +137,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (st.sel && st.sel.editing && stage.isConnected) setTimeout(() => reveal(st.sel, true), 60); });
   function bindPinch() {
     let p0 = null; const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
-    stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { p0 = { d: gap(e.touches), s: st.scale }; e.preventDefault(); } }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (!p0 || e.touches.length !== 2) return; e.preventDefault(); const [x, y] = mid(e.touches); zoomTo(p0.s * gap(e.touches) / p0.d, true, x, y); }, { passive: false });
+    stage.addEventListener('touchstart', (e) => { if (e.touches.length >= 2) st.lastPinch = Date.now(); if (e.touches.length === 2) { p0 = { d: gap(e.touches), s: st.scale }; e.preventDefault(); } }, { passive: false });
+    stage.addEventListener('touchmove', (e) => { if (!p0 || e.touches.length !== 2) return; e.preventDefault(); st.lastPinch = Date.now(); const [x, y] = mid(e.touches); zoomTo(p0.s * gap(e.touches) / p0.d, true, x, y); }, { passive: false });
     const end = (e) => { if (p0 && e.touches.length < 2) { p0 = null; layout(); } };
     stage.addEventListener('touchend', end); stage.addEventListener('touchcancel', end);
   }
@@ -376,7 +376,13 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         ln.bold = /bold|black|heavy|semibold|demi/i.test(name);
         const box = el('div', { class: 'hit', title: 'Edit this text', style: { left: ((ln.x - 1) / p.vw) * 100 + '%', top: ((ln.y - 0.9 * ln.fh) / p.vh) * 100 + '%', width: ((ln.w + 2) / p.vw) * 100 + '%', height: ((1.18 * ln.fh) / p.vh) * 100 + '%' } });
         box.dataset.font = name; box.dataset.orig = ln.orig ? '1' : '0';
-        box.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (st.sel) pick(null); editLine(p, ln, box); });
+        // A tap opens the line for editing; a swipe that happens to start on text scrolls the page as usual, and a second finger (pinch) cancels it.
+        box.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.pointerType === 'mouse') { e.preventDefault(); if (e.button === 0) { if (st.sel) pick(null); editLine(p, ln, box); } return; }
+          box._tap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now(), sy: window.scrollY, sx: stage.scrollLeft }; });
+        box.addEventListener('pointerup', (e) => { const t = box._tap; box._tap = null; if (!t || t.id !== e.pointerId || box.hidden) return;
+          if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12 || Date.now() - t.at > 700 || Math.abs(window.scrollY - t.sy) > 4 || Math.abs(stage.scrollLeft - t.sx) > 4 || (st.lastPinch || 0) > t.at - 400) return;
+          e.preventDefault(); e.stopPropagation(); if (st.sel) pick(null); editLine(p, ln, box); });
+        box.addEventListener('pointercancel', () => { box._tap = null; });
         host.append(box);
       }
       p.ov.prepend(host);
@@ -398,13 +404,18 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       return { bg: hex(bg), fg: n ? hex(fg.map((v) => v / n)) : '#111827' };
     } catch { return { bg: '#ffffff', fg: '#111827' }; }
   }
-  async function editLine(p, ln, box) {
+  // Runs straight away inside the tap, with no waiting, so phones open the keyboard on the line (they only do that during the tap itself).
+  // Each line opens once: the hit area is hidden at the start, so quick repeated taps cannot open the same line twice.
+  function editLine(p, ln, box) {
+    if (box.hidden) return; box.hidden = true;
     const page = st.pages.indexOf(p); const top = ln.y - 0.9 * ln.fh, h = 1.18 * ln.fh; const c = sampleColours(p, ln.x - 1, top, ln.w + 2, h);
     const cover = addItem({ type: 'cover', page, x: ln.x - 1, y: top, w: ln.w + 2, h, color: c.bg, hit: box });
     const size = Math.round(ln.fh * 100) / 100; const style = { font: ln.family, bold: ln.bold, italic: ln.italic, orig: ln.orig || null };
-    const base = await fontBase(style);
-    const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - base * size, text: ln.str, ...style, size, color: c.fg, cover });
-    box.hidden = true; pick(it); startEdit(it);
+    const known = bases.get(fontSpec(style, 100));
+    const it = addItem({ type: 'text', page, x: ln.x - PADV, y: ln.y - PADV - (known ?? 0.93) * size, text: ln.str, ...style, size, color: c.fg, cover });
+    pick(it); startEdit(it);
+    // The exact baseline of the document's font is measured afterwards and the line nudged into place, keeping the keyboard and cursor where they are.
+    if (known == null) fontBase(style).then((base) => { if (st.items.includes(it)) { it.y = ln.y - PADV - base * size; place(it); } }).catch(() => {});
   }
 
   /* ----- images and signatures ----- */

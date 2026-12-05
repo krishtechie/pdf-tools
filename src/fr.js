@@ -465,6 +465,12 @@ const exact = {
   "Fixed the This device label in your file list on phones.": "Correction de l'étiquette Cet appareil dans la liste de fichiers sur téléphone.",
   "Edit PDF on phones: tapping a line now opens it with the keyboard, repeated taps no longer open it twice, and scrolling over text no longer starts an edit.": "Modifier un PDF sur téléphone : toucher une ligne l'ouvre maintenant avec le clavier, les touches répétées ne l'ouvrent plus deux fois et le défilement sur le texte ne lance plus de modification.",
   "Dropdown arrows line up the same way everywhere, and the bell only shows when you are signed in.": "Les flèches des listes déroulantes sont alignées partout de la même façon, et la cloche n'apparaît que lorsque vous êtes connecté.",
+  "Files stay on your device": "Vos fichiers restent sur votre appareil",
+  "Free, no ads": "Gratuit, sans publicité",
+  "Made in Canada": "Fait au Canada",
+  "© 2026 PDFMoosie": "© 2026 PDFMoosie",
+  "Why PDFMoosie": "Pourquoi PDFMoosie",
+  "A shorter footer: our three promises, four links, language and theme.": "Un pied de page plus court : nos trois engagements, quatre liens, la langue et le thème.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

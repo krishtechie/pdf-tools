@@ -338,13 +338,13 @@ function home() {
   const shut = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.remove('sitemenu-open'); };
   menu.addEventListener('click', (e) => { if (e.target.closest('a')) shut(); });
 
-  const foot = el('footer', { class: 'sitefoot v2-foot' }, el('div', { class: 'wrap' },
-    el('div', { class: 'v2-brandcol' }, el('img', { src: 'assets/brand/logo-dark.webp', alt: SITE.name }), el('p', { text: 'PDF tools that keep your files on your own device. Made in Canada.' })),
-    el('div', {}, el('h4', { text: 'Tools' }), ['edit', 'sign', 'forms', 'merge', 'compress', 'read'].map((id) => el('a', { href: '#/' + id, text: tool(id).name }))),
-    el('div', {}, el('h4', { text: 'Account' }), el('a', { href: '#/login', text: 'Sign in' }), el('a', { href: '#/signup', text: 'Create an account' }), el('a', { href: '#/account', text: 'My account' }), el('a', { href: '#/settings', text: 'Settings' })),
-    el('div', {}, el('h4', { text: 'Company' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact')),
-    el('div', {}, el('h4', { text: 'Follow' }), Object.entries(SITE.social).map(([name, url]) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, document.createTextNode(name)))),
-    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie. All rights reserved.' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
+  // A short footer that repeats why people choose PDFMoosie. Tools live in the menu and on every tool page; sign-in is at the top.
+  // Facebook and Instagram links return here once those pages exist (SITE.social).
+  const promise = (ic, text) => el('li', {}, icon(ic, 22), el('span', { text }));
+  const foot = el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
+    el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
+    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact')),
+    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 
   const page = el('div', { class: 'home v2' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), navBtn('Security', 'security'), navBtn('Questions', 'faq')),

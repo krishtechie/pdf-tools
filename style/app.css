@@ -1225,3 +1225,17 @@ html[data-theme=dark] .seo-help{background:var(--card);border-color:var(--line)}
 .ins-other{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 @media(max-width:700px){.pp-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:460px}}
 html[data-theme=dark] .pp-cell{background:var(--card);border-color:var(--line);color:var(--ink)}html[data-theme=dark] .pp-img{background:#161b24}html[data-theme=dark] .pp-del .pp-cell.on{background:#2a1517}html[data-theme=dark] .pp-keep .pp-cell.on{background:#12251a}
+
+/* Every dropdown on the site gets the same drawn arrow, centred in the box with even space on the right.
+   Browsers draw their own arrows at different sizes and positions, which is why they looked out of line. */
+select:not([multiple]):not(.ff){-webkit-appearance:none;appearance:none;--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23102B60' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-image:var(--chev);background-repeat:no-repeat;background-position:right 12px center;background-size:16px 16px;padding-right:38px!important;text-overflow:ellipsis;cursor:pointer}
+select:not([multiple]):not(.ff)::-ms-expand{display:none}
+.appearance select,.fine-links select,.sitefoot select,html[data-theme=dark] select:not([multiple]):not(.ff){--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.bell[hidden]{display:none}
+/* Question boxes under each tool: same open and close sign as the home page, inside the box on the right. */
+.seo-faq summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:14px}.seo-faq summary::-webkit-details-marker{display:none}
+.seo-faq summary::after{content:"+";flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fdeceb;color:#E52427;font-size:19px;font-weight:500;line-height:1}
+.seo-faq details[open] summary::after{content:"\2212";background:#E52427;color:#fff}
+html[data-theme=dark] .seo-faq summary::after{background:#2a1a1c}
+/* The bell matches the language and theme buttons beside it on desktop. */
+.bar-right .bell-btn{width:44px;height:44px;border-radius:10px;background:transparent}

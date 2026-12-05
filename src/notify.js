@@ -37,14 +37,15 @@ export function bell() {
       el('button', { type: 'button', class: 'linkbtn bell-foot', text: "See what's new in PDFMoosie", onclick: () => { shut(); whatsNew(); } }));
     wrap.append(pop); markRead();
   }
-  wrap.paint = () => { const n = unread(), dot = btnEl.querySelector('.bell-dot'); dot.hidden = !n; dot.textContent = n > 9 ? '9+' : String(n); btnEl.setAttribute('aria-label', n ? `${t('Notifications')}, ${n} ${t(n === 1 ? 'new' : 'new ones')}` : t('Notifications')); };
+  // Only signed-in people get a bell: notifications are about their account, files and requests.
+  wrap.paint = () => { wrap.hidden = !auth.user; if (wrap.hidden) shut(); const n = unread(), dot = btnEl.querySelector('.bell-dot'); dot.hidden = !n; dot.textContent = n > 9 ? '9+' : String(n); btnEl.setAttribute('aria-label', n ? `${t('Notifications')}, ${n} ${t(n === 1 ? 'new' : 'new ones')}` : t('Notifications')); };
   wrap.append(btnEl); bells.add(wrap); wrap.paint();
   document.addEventListener('click', (e) => { if (open && !wrap.contains(e.target)) shut(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
   window.addEventListener('hashchange', shut);
   return wrap;
 }
-async function refresh() { await fetchServer(); bells.forEach((b) => { if (b.isConnected) b.paint(); else bells.delete(b); }); }
+async function refresh() { bells.forEach((b) => b.isConnected && b.paint()); await fetchServer(); bells.forEach((b) => { if (b.isConnected) b.paint(); else bells.delete(b); }); }
 
 // Every announced release with its notes, newest first.
 export function whatsNew() {

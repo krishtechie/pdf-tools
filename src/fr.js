@@ -464,6 +464,7 @@ const exact = {
   "Every tool has its own web address, like pdfmoosie.com/merge-pdf, with tips and answers to common questions.": "Chaque outil a sa propre adresse web, comme pdfmoosie.com/merge-pdf, avec des conseils et des réponses aux questions fréquentes.",
   "Fixed the This device label in your file list on phones.": "Correction de l'étiquette Cet appareil dans la liste de fichiers sur téléphone.",
   "Edit PDF on phones: tapping a line now opens it with the keyboard, repeated taps no longer open it twice, and scrolling over text no longer starts an edit.": "Modifier un PDF sur téléphone : toucher une ligne l'ouvre maintenant avec le clavier, les touches répétées ne l'ouvrent plus deux fois et le défilement sur le texte ne lance plus de modification.",
+  "Dropdown arrows line up the same way everywhere, and the bell only shows when you are signed in.": "Les flèches des listes déroulantes sont alignées partout de la même façon, et la cloche n'apparaît que lorsque vous êtes connecté.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -8,6 +8,7 @@ import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
+import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
@@ -112,7 +113,12 @@ function settingsPage(root) {
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organisation.'),
-    el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' }))));
+    el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
+    (() => { const v = versionInfo(), when = new Date(v.released + 'T12:00:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
+      return el('section', { class: 'panel set-card about-app' }, el('h2', { class: 'set-h', text: 'About this app' }),
+        el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Version' }), el('strong', { class: 'app-version' }, document.createTextNode('v' + v.version))),
+        el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Released' }), el('span', {}, document.createTextNode(when))),
+        el('div', { class: 'about-acts' }, btn('Check for updates', { class: 'ghost', icon: 'refresh-cw', onclick: checkForUpdate }), btn("What's new", { class: 'ghost', icon: 'sparkles', onclick: whatsNew }))); })()));
 }
 
 // One card per tool with what it does, and chips to narrow by kind. Used on the home page and the dashboard.
@@ -446,8 +452,8 @@ drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.add
   find.addEventListener('input', show); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = list.querySelector('a'); if (a) a.click(); } if (e.key === 'Escape') { find.value = ''; list.hidden = true; } });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) list.hidden = true; });
   box.append(icon('search', 18), find, list);
-  document.getElementById('main').before(el('header', { id: 'bar' }, box, el('div', { class: 'bar-right' }, langButton(), themeButton(), userMenu())));
-  document.getElementById('top').append(el('div', { class: 'top-right' }, userMenu()));
+  document.getElementById('main').before(el('header', { id: 'bar' }, box, el('div', { class: 'bar-right' }, langButton(), themeButton(), bell(), userMenu())));
+  document.getElementById('top').append(el('div', { class: 'top-right' }, bell(), userMenu())); initNotify();
 }
 window.addEventListener('hashchange', route);
 route();

@@ -1,0 +1,79 @@
+// The bell next to the profile picture: what is new in the app, saved files about to expire, replies to requests,
+// and for the administrator, new messages and security alerts. Also the one-time message after an update.
+import { el, icon, t, lang, modal, toast } from './core.js';
+import { auth, api } from './account.js';
+import { RELEASES, VERSION, RELEASED } from './version.js';
+
+const SEEN = 'pdfmoosie.notes.seen', LAST = 'pdfmoosie.version';
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const day = (iso) => new Date(iso + 'T12:00:00').getTime();
+const when = (ms) => { const d = Math.floor((Date.now() - ms) / 86400000); return d <= 0 ? t('Today') : d === 1 ? t('Yesterday') : new Date(ms).toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }); };
+const announced = () => RELEASES.filter((r) => r.announce);
+
+// Someone opening the app for the very first time has nothing to catch up on. Someone who used it before sees the newest notes.
+(() => { if (store.get(SEEN) !== null) return; let used = false; try { used = Object.keys(localStorage).some((k) => k.startsWith('pdftools') || k.startsWith('pdfmoosie')); } catch { /* ignore */ } store.set(SEEN, String(used ? 0 : Math.max(Date.now(), ...RELEASES.map((r) => day(r.date))) + 1)); })();
+
+let server = { items: [], seen: 0 }; const bells = new Set();
+const releaseItems = () => announced().map((r) => ({ id: 'rel-' + r.v, kind: 'release', at: day(r.date), title: `${t('Updated to')} v${r.v}`, body: t(r.items[0]), local: true, open: () => whatsNew() }));
+const all = () => [...releaseItems(), ...server.items.map((x) => ({ ...x, at: x.at * 1000 }))].sort((a, b) => b.at - a.at).slice(0, 12);
+// Release notes are marked read on this device; account items (files, requests, alerts) are marked read on the account, so every device agrees.
+const isNew = (x) => x.at > (x.local ? +store.get(SEEN) || 0 : (server.seen || 0) * 1000);
+const unread = () => all().filter(isNew).length;
+async function fetchServer() { if (!auth.user || auth.offline) { server = { items: [], seen: 0 }; return; } try { server = await api('notifications'); } catch { /* keep what we had */ } }
+function markRead() { store.set(SEEN, String(Date.now())); if (auth.user && !auth.offline) api('notifications', { method: 'POST', body: {} }).catch(() => {}); server.seen = Math.floor(Date.now() / 1000); bells.forEach((b) => b.paint()); }
+
+const ICONS = { release: 'sparkles', expiry: 'clock', request: 'message-circle', inbox: 'mail', security: 'shield-check' };
+export function bell() {
+  const wrap = el('div', { class: 'bell' }); let open = false, pop = null;
+  const btnEl = el('button', { type: 'button', class: 'bell-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: (e) => { e.stopPropagation(); open ? shut() : show(); } }, icon('bell', 20), el('span', { class: 'bell-dot', hidden: true }));
+  const shut = () => { if (!open) return; open = false; btnEl.setAttribute('aria-expanded', 'false'); pop?.remove(); pop = null; document.body.classList.remove('bell-open'); };
+  function show() {
+    const list = all(), fresh = new Set(list.filter(isNew)); open = true; btnEl.setAttribute('aria-expanded', 'true'); document.body.classList.add('bell-open');
+    pop = el('div', { class: 'bell-pop', role: 'dialog', 'aria-label': t('Notifications') },
+      el('div', { class: 'bell-head' }, el('strong', { text: 'Notifications' }), fresh.size ? el('button', { type: 'button', class: 'linkbtn', text: 'Mark all as read', onclick: () => { markRead(); pop.querySelectorAll('.bell-item.new').forEach((n) => n.classList.remove('new')); } }) : null),
+      list.length ? el('div', { class: 'bell-list' }, list.map((x) => el('button', { type: 'button', class: 'bell-item' + (fresh.has(x) ? ' new' : ''), onclick: () => { shut(); if (x.open) x.open(); else if (x.href) location.hash = x.href; } },
+        el('span', { class: 'bi-ic bi-' + x.kind }, icon(ICONS[x.kind] || 'info', 17)), el('span', { class: 'bi-text' }, el('span', { class: 'bi-title' }, document.createTextNode(x.title)), x.body ? el('span', { class: 'bi-body' }, document.createTextNode(x.body)) : null, el('span', { class: 'bi-when' }, document.createTextNode(when(x.at)))))))
+        : el('p', { class: 'muted bell-empty', text: 'You are all caught up.' }),
+      el('button', { type: 'button', class: 'linkbtn bell-foot', text: "See what's new in PDFMoosie", onclick: () => { shut(); whatsNew(); } }));
+    wrap.append(pop); markRead();
+  }
+  wrap.paint = () => { const n = unread(), dot = btnEl.querySelector('.bell-dot'); dot.hidden = !n; dot.textContent = n > 9 ? '9+' : String(n); btnEl.setAttribute('aria-label', n ? `${t('Notifications')}, ${n} ${t(n === 1 ? 'new' : 'new ones')}` : t('Notifications')); };
+  wrap.append(btnEl); bells.add(wrap); wrap.paint();
+  document.addEventListener('click', (e) => { if (open && !wrap.contains(e.target)) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+  window.addEventListener('hashchange', shut);
+  return wrap;
+}
+async function refresh() { await fetchServer(); bells.forEach((b) => { if (b.isConnected) b.paint(); else bells.delete(b); }); }
+
+// Every announced release with its notes, newest first.
+export function whatsNew() {
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
+  modal(t("What's new in PDFMoosie"), el('div', { class: 'whatsnew' }, announced().map((r) => el('section', {}, el('h4', {}, document.createTextNode(`v${r.v}`), el('span', { class: 'muted' }, document.createTextNode(' · ' + fmt(r.date)))), el('ul', {}, r.items.map((i) => el('li', { text: i })))))), [{ label: 'Close', primary: true }]);
+}
+
+// Checks for a newer release now. If there is one, it is fetched and the app restarts on it.
+export async function checkForUpdate() {
+  try { const r = await navigator.serviceWorker?.getRegistration(); if (!r) { toast('You have the newest version.', 'ok'); return; } await r.update(); const w = r.installing || r.waiting;
+    if (!w) { toast('You have the newest version.', 'ok'); return; } toast('A newer version is being installed. The app will restart in a moment.', 'info'); (window.pdfmoosieRefresh || (() => location.reload()))();
+  } catch { toast('Could not check for updates. Check your connection and try again.'); }
+}
+export const versionInfo = () => ({ version: VERSION, released: RELEASED });
+
+// After an update: one short message, only when a release in between was announced.
+function afterUpdate() {
+  const last = store.get(LAST); store.set(LAST, VERSION); if (!last || last === VERSION) return;
+  const num = (v) => v.split('.').map(Number).reduce((a, b) => a * 100 + b, 0);
+  if (!RELEASES.some((r) => r.announce && num(r.v) > num(last) && num(r.v) <= num(VERSION))) return;
+  let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
+  const note = el('div', { class: 'toast info update-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', {}, document.createTextNode(`${t('PDFMoosie was updated to')} v${VERSION}`)), el('button', { type: 'button', class: 'linkbtn', text: "See what's new", onclick: () => { note.remove(); whatsNew(); } })),
+    el('button', { type: 'button', class: 'un-close', 'aria-label': t('Close'), onclick: () => note.remove() }, icon('x', 16)));
+  host.append(note); setTimeout(() => note.remove(), 12000);
+}
+
+export function initNotify() {
+  if (!store.get(LAST)) store.set(LAST, VERSION); else afterUpdate();
+  window.addEventListener('pdfmoosie:auth', refresh); auth.ready?.then(refresh);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 5 * 60000);
+}

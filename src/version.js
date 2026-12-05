@@ -1,0 +1,14 @@
+// The app's version and its release notes.
+// Numbering: 1.0, 1.1 … 1.9, then 2.0. Every release goes up by one step.
+// Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
+// Newest first. Keep "items" short and written for people using the app, not for developers.
+export const RELEASES = [
+  { v: '1.0', date: '2026-12-04', announce: true, items: [
+    'PDFMoosie is now version 1.0, our first stable release.',
+    'The app opens much faster, even on a slow connection.',
+    'Locked PDFs keep their title, author and form answers readable in every PDF reader.',
+    'A bell next to your profile shows what is new, files about to expire and replies to your requests.',
+  ] },
+];
+export const VERSION = RELEASES[0].v;
+export const RELEASED = RELEASES[0].date;

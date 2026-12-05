@@ -16,7 +16,7 @@ const keptProfile = () => { try { if (localStorage.getItem(HINT) !== '1') return
 // Until the server answers, go by how the last visit ended, so signed-in people do not see the public page flash by.
 export function signedIn() { if (auth.user) return true; if (auth.settled) return false; try { return localStorage.getItem(HINT) === '1'; } catch { return false; } }
 
-async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
+export async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
   let res;
   try {
     res = await fetch(`api/?a=${a}${query}`, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'X-PDFMoosie': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: raw ?? (body ? JSON.stringify(body) : undefined) });

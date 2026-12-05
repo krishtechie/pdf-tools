@@ -381,6 +381,23 @@ switch ("$method $a") {
             'accounts' => q("SELECT COUNT(*) total, SUM(verified = 1) verified, SUM(pass = '') google, SUM(keep_files = 1) keep FROM users")->fetch(),
             'counters' => $counters, 'located' => (int) q("SELECT COUNT(*) FROM visits WHERE $w AND country != ''", $days)->fetchColumn()]);
 
+    case 'GET notifications':
+        // What the bell shows a signed-in person: saved files about to expire, requests marked done, and for administrators new messages and security alerts.
+        $u = need_user(); $now = time(); $items = [];
+        $exp = q('SELECT COUNT(*) n, MIN(expires) first FROM docs WHERE user_id = ? AND expires IS NOT NULL AND expires > ? AND expires < ?', [$u['id'], $now, $now + 3 * 86400])->fetch();
+        if ((int) $exp['n'] > 0) $items[] = ['id' => 'exp-' . gmdate('Ymd', (int) $exp['first']), 'kind' => 'expiry', 'at' => (int) $exp['first'] - 3 * 86400, 'href' => '#/',
+            'title' => (int) $exp['n'] === 1 ? '1 saved file expires within 3 days' : $exp['n'] . ' saved files expire within 3 days', 'body' => 'Download it or keep it longer from your files.'];
+        foreach (q("SELECT id, message, done_at FROM notes WHERE user_id = ? AND status = 'done' AND done_at > ? AND kind != 'error' ORDER BY done_at DESC LIMIT 5", [$u['id'], $now - 30 * 86400])->fetchAll() as $n)
+            $items[] = ['id' => 'req-' . $n['id'], 'kind' => 'request', 'at' => (int) $n['done_at'], 'href' => '#/account', 'title' => 'Your request was marked done', 'body' => mb_substr((string) $n['message'], 0, 90)];
+        if (is_admin($u)) {
+            $m = q("SELECT COUNT(*) n, MAX(created) last FROM notes WHERE status = 'open' AND kind != 'error'")->fetch();
+            if ((int) $m['n'] > 0) $items[] = ['id' => 'inbox-' . $m['last'], 'kind' => 'inbox', 'at' => (int) $m['last'], 'href' => '#/admin', 'title' => (int) $m['n'] === 1 ? '1 open request or feedback' : $m['n'] . ' open requests and feedback', 'body' => 'From the people using PDFMoosie.'];
+            $a = q("SELECT COUNT(*) n, MAX(at) last FROM security WHERE level = 'alert' AND at > ?", [$now - 7 * 86400])->fetch();
+            if ((int) $a['n'] > 0) $items[] = ['id' => 'sec-' . $a['last'], 'kind' => 'security', 'at' => (int) $a['last'], 'href' => '#/admin', 'title' => (int) $a['n'] === 1 ? '1 security alert this week' : $a['n'] . ' security alerts this week', 'body' => 'For example sign-ins blocked after too many tries.'];
+        }
+        out(['ok' => true, 'seen' => (int) $u['notif_seen'], 'items' => $items]);
+    case 'POST notifications':
+        $u = need_user(); q('UPDATE users SET notif_seen = ? WHERE id = ?', [time(), $u['id']]); out(['ok' => true]);
     case 'GET admin_geo':
         // What Cloudflare sent with this very request, so the owner can see why provinces or cities are missing. Only yes or no, never the values.
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
@@ -417,7 +434,7 @@ switch ("$method $a") {
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $in = body(); $st = ($in['status'] ?? '') === 'open' ? 'open' : 'done';
         if (($in['status'] ?? '') === 'delete') { q('DELETE FROM notes WHERE id = ?', [(int) ($in['id'] ?? 0)]); sec_log('info', 'Administrator deleted a message', null, '', 'by ' . $u['email']); out(['ok' => true]); }
-        q('UPDATE notes SET status = ? WHERE id = ?', [$st, (int) ($in['id'] ?? 0)]);
+        q('UPDATE notes SET status = ?, done_at = ? WHERE id = ?', [$st, $st === 'done' ? time() : null, (int) ($in['id'] ?? 0)]);
         out(['ok' => true]);
 
     case 'GET admin_users':

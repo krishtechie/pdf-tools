@@ -75,7 +75,7 @@ function db(): PDO
         CREATE TABLE IF NOT EXISTS security (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER, who TEXT NOT NULL DEFAULT \'\', detail TEXT NOT NULL DEFAULT \'\', ip TEXT, device TEXT, country TEXT);
         CREATE INDEX IF NOT EXISTS security_at ON security(at);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
-    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''"], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''", 'notif_seen' => 'INTEGER NOT NULL DEFAULT 0'], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''", 'done_at' => 'INTEGER'], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
         $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
         foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");

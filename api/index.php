@@ -244,6 +244,8 @@ switch ("$method $a") {
         $cu = current_user();
         q('INSERT INTO notes (user_id, kind, message, page, ua, created) VALUES (?, ?, ?, ?, ?, ?)', [$cu ? $cu['id'] : null, 'error', $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), time()]);
         if (random_int(1, 20) === 1) q('DELETE FROM notes WHERE kind = ? AND created < ?', ['error', time() - 90 * 86400]);
+        // Messages from the contact form (no account) are kept for at most a year, as the privacy policy says.
+        if (random_int(1, 20) === 1) q("DELETE FROM notes WHERE user_id IS NULL AND kind != 'error' AND created < ?", [time() - 365 * 86400]);
         out(['ok' => true]);
 
     case 'GET fb_token':

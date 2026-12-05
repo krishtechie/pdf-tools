@@ -3,6 +3,10 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '1.1', date: '2026-12-04', announce: true, items: [
+    'We updated our privacy policy and terms to explain more clearly what we keep, for how long, and who helps us run the site.',
+    'The About page now shows the current version.',
+  ] },
   { v: '1.0', date: '2026-12-04', announce: true, items: [
     'PDFMoosie is now version 1.0, our first stable release.',
     'The app opens much faster, even on a slow connection.',

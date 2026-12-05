@@ -178,14 +178,14 @@ export async function sendFeedback() {
   const go = await modal(auth.user ? 'Send feedback' : 'Contact us', el('div', { class: 'fb-box' }, el('p', { class: 'muted', text: 'This goes to the people who run the site. Please do not include passwords or private documents.' }), box,
     mail ? field('Your email (optional)', mail, 'Only used to reply to you.') : null, trap), [{ label: 'Cancel' }, { label: 'Send', primary: true, value: () => { if (!box.value.trim()) { box.focus(); return undefined; } return box.value.trim(); } }]);
   if (!go) return;
-  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: location.hash.slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value, ...(await pass || {}) } : {}) } }); toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok'); } catch (e) { toast(e); }
+  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: (location.pathname + location.hash).slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value, ...(await pass || {}) } : {}) } }); toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok'); } catch (e) { toast(e); }
 }
 // A Contact link that opens the message form when the account service is there, and falls back to email when it is not.
 export function contactLink(text = 'Contact', cls = '') { return el('a', { class: cls, href: 'mailto:' + SITE.contact, text, onclick: (e) => { if (!auth.settled) return; e.preventDefault(); sendFeedback(); } }); }
-export async function askToKeep(note = '') { await api('feedback', { method: 'POST', body: { kind: 'keep', message: note, page: location.hash.slice(0, 60) } }); }
+export async function askToKeep(note = '') { await api('feedback', { method: 'POST', body: { kind: 'keep', message: note, page: (location.pathname + location.hash).slice(0, 60) } }); }
 // Unexpected errors are reported (message and page only) so they can be fixed. Never more than a few per visit.
 let reports = 0;
-function report(message) { if (!auth.settled || reports >= 5 || !message) return; reports++; api('report', { method: 'POST', body: { message: String(message).slice(0, 500), page: location.hash.slice(0, 60) } }).catch(() => {}); }
+function report(message) { if (!auth.settled || reports >= 5 || !message) return; reports++; api('report', { method: 'POST', body: { message: String(message).slice(0, 500), page: (location.pathname + location.hash).slice(0, 60) } }).catch(() => {}); }
 window.addEventListener('pdfmoosie:error', (e) => report(e.detail));
 window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });

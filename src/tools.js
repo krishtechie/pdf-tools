@@ -2,6 +2,7 @@
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc } from './core.js';
 
+import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
 const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
 const num = (input, def, min, max) => { const v = parseFloat(input.value); return Math.min(max, Math.max(min, Number.isFinite(v) ? v : def)); };
@@ -386,7 +387,7 @@ export function imagesToPdf(root, { scan } = {}) {
   let sizeSel, orient, margin;
   const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
   fileTool(root, {
-    kind: 'image', multiple: true, accept: 'image/*', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : 'Select images',
+    kind: 'image', multiple: true, accept: 'image/*,.tif,.tiff', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : ({ png: 'Select PNG images', webp: 'Select WebP images', gif: 'Select GIF images', bmp: 'Select BMP images', tiff: 'Select TIFF files' })[routeOf().preset.from] || 'Select images',
     dropExtra: (add) => { const cam = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => { const f = [...cam.files]; cam.value = ''; if (f.length) add(f); } }); return el('div', { class: 'dz-extra' }, cam, btn('Use camera', { class: scan ? 'primary' : 'ghost', icon: 'camera', onclick: () => cam.click() })); },
     options() {
       sizeSel = select([['fit', 'Same size as image'], ['a4', 'A4'], ['letter', 'US Letter']], scan ? 'a4' : 'fit');
@@ -397,9 +398,10 @@ export function imagesToPdf(root, { scan } = {}) {
       const out = await PDFDocument.create();
       for (const [i, f] of files.entries()) {
         prog(i / files.length, f.name);
-        let bmp; try { bmp = await createImageBitmap(f.file); } catch { throw new UserError(`"${f.name}" is not an image this browser can open.`); }
+        let frames; try { frames = isTiff(f.file) ? await tiffFrames(f.file) : [await createImageBitmap(f.file)]; } catch { throw new UserError(`"${f.name}" is not an image this browser can open.`); }
+        for (const bmp of frames) {
         let img;
-        if (f.file.type === 'image/png' && bmp.width * bmp.height < 16e6) img = await out.embedPng(new Uint8Array(await f.file.arrayBuffer()));
+        if (f.file.type === 'image/png' && frames.length === 1 && bmp.width * bmp.height < 16e6) img = await out.embedPng(new Uint8Array(await f.file.arrayBuffer()));
         else {
           const k = Math.min(1, 4200 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
           const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
@@ -411,10 +413,22 @@ export function imagesToPdf(root, { scan } = {}) {
         const k = Math.min((pw - m * 2) / bmp.width, (ph - m * 2) / bmp.height); const w = bmp.width * k, h = bmp.height * k;
         out.addPage([pw, ph]).drawImage(img, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
         bmp.close?.();
+        }
       }
       return [await pdfResult(out, scan ? 'scan.pdf' : 'images.pdf')];
     },
   });
+}
+
+// TIFF files (often from scanners and fax) are not opened by most browsers, so they are decoded here, every page of a multi-page TIFF included.
+const isTiff = (file) => /image\/tiff/.test(file.type) || /\.tiff?$/i.test(file.name);
+async function tiffFrames(file) {
+  await loadScript(vendorUrl('pako_inflate.min.js')); await loadScript(vendorUrl('utif.js'));
+  const buf = await file.arrayBuffer(); const ifds = window.UTIF.decode(buf).filter((d) => d.t256 && d.t257); const out = [];
+  for (const ifd of ifds) { window.UTIF.decodeImage(buf, ifd); const w = ifd.width, h = ifd.height; if (!w || !h) continue; const rgba = window.UTIF.toRGBA8(ifd);
+    out.push(await createImageBitmap(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w * h * 4), w, h))); }
+  if (!out.length) throw new Error('empty tiff');
+  return out;
 }
 
 /* ---------- PDF to images ---------- */
@@ -423,7 +437,7 @@ export function pdfToImages(root) {
   fileTool(root, {
     action: 'Convert to images',
     options() {
-      fmt = select([['jpg', 'JPG'], ['png', 'PNG']], 'jpg'); dpi = select([['72', 'Screen (72 dpi)'], ['150', 'Good (150 dpi)'], ['300', 'Print (300 dpi)']], '150'); range = text('All pages');
+      fmt = select([['jpg', 'JPG'], ['png', 'PNG']], routeOf().preset.fmt === 'png' ? 'png' : 'jpg'); dpi = select([['72', 'Screen (72 dpi)'], ['150', 'Good (150 dpi)'], ['300', 'Print (300 dpi)']], '150'); range = text('All pages');
       return grid(field('Format', fmt), field('Quality', dpi), field('Pages', range, 'Leave empty for all pages.'));
     },
     async run([f], prog) {

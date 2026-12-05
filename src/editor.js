@@ -1,5 +1,6 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
+import { routeOf } from './routes.js';
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView } from './core.js';
 
@@ -43,7 +44,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
     try { st.f = await readPdf(file); rememberPdf(file);
-      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: location.hash.replace(/^#\/?/, '').split('?')[0] || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
+      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
       await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
 

@@ -2,9 +2,9 @@
 // from that set, and a new release is fetched in the background and used from the next time the app opens (or right away on the home page).
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
 // Release number: keep it the same as VERSION in src/version.js.
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
-const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'src/version.js', 'src/notify.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
+const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'src/version.js', 'src/notify.js', 'src/routes.js', 'src/seo.js', 'src/pagetools.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
 
 // Each release's files are fetched fresh from the server once, when this helper installs, with the release number added so no
@@ -37,7 +37,8 @@ self.addEventListener('fetch', (e) => {
   // The page itself: always this release's copy, so the page and its files always match. Other addresses (sitemap, robots) go to the server.
   const root = new URL('./', self.location).pathname;
   if (req.mode === 'navigate') {
-    if (url.pathname !== root && url.pathname !== root + 'index.html') return;
+    // The home page and the clean tool addresses (/merge-pdf) are all the same app, which reads the address itself.
+    if (url.pathname !== root && url.pathname !== root + 'index.html' && (!/^\/[a-z0-9-]+\/?$/.test(url.pathname.slice(root.length - 1)) || url.pathname.startsWith(root + 'api'))) return;
     e.respondWith(caches.open(APP).then(async (c) => (await c.match(new URL('index.html', self.location).href)) || fetch(req).catch(() => Response.error())));
     return;
   }

@@ -3,6 +3,11 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '1.2', date: '2026-12-04', announce: true, items: [
+    'Five new tools: Delete pages, Extract pages, Insert pages, Text to PDF and PDF to PowerPoint.',
+    'Image to PDF now also takes TIFF files, including multi-page scans, as well as GIF, BMP and WebP.',
+    'Every tool has its own web address, like pdfmoosie.com/merge-pdf, with tips and answers to common questions.',
+  ] },
   { v: '1.1', date: '2026-12-04', announce: true, items: [
     'We updated our privacy policy and terms to explain more clearly what we keep, for how long, and who helps us run the site.',
     'The About page now shows the current version.',

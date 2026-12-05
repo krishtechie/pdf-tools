@@ -1,6 +1,7 @@
 // Shared helpers: DOM, PDF loading, rendering, downloads, page geometry.
 // Everything runs in the browser. No file is ever uploaded.
 import { ICONS } from './icons.js';
+import { routeOf, pathFor, SLUGS } from './routes.js';
 import { LICENSED_HOSTS, BUILD_MARK } from './config.js';
 import { t, lang, setLang, LANGS } from './i18n.js';
 export { t, lang };
@@ -27,6 +28,8 @@ export function el(tag, attrs, ...kids) {
   for (let [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (WORDS.has(k)) v = t(v);
+    // Links to tools and public pages use their clean address, so search engines can follow them. The app opens them without a reload.
+    if (k === 'href' && typeof v === 'string' && v.startsWith('#/')) { const [id, q] = v.slice(2).split('?'); if (SLUGS[id] && !q) v = pathFor(id); else if (!id) v = '/'; }
     if (k === 'class') n.className = v;
     else if (k === 'text') n.textContent = v;
     else if (k === 'style') Object.assign(n.style, v);
@@ -427,7 +430,7 @@ export function progressView(label = 'Working…') {
 
 export function resultsView(results, { note, onReset, zipName }) {
   const list = el('div', { class: 'results' });
-  const toolId = location.hash.replace(/^#\/?/, '');
+  const toolId = routeOf().id;
   // A tool counts as used the moment it produces a result, however the person then keeps it (download, share, print or save to the account).
   if (results.length) window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
   const cameFrom = current; let chain = Promise.resolve();
@@ -478,7 +481,7 @@ export function fileTool(root, cfg) {
       const loaded = [];
       for (const f of list) {
         if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
-        else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
+        else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
       }
       if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);
@@ -491,7 +494,7 @@ export function fileTool(root, cfg) {
   function fileRow(f, i) {
     const thumb = el('div', { class: 'thumb' });
     if (kind === 'pdf') renderPage(f.pdf, 1, { width: 96 }).then((r) => thumb.append(r.canvas)).catch(() => {});
-    else { const img = el('img', { alt: '' }); img.src = URL.createObjectURL(f.file); img.onload = () => URL.revokeObjectURL(img.src); thumb.append(img); }
+    else { const img = el('img', { alt: '' }); img.src = URL.createObjectURL(f.file); img.onload = () => URL.revokeObjectURL(img.src); img.onerror = () => { URL.revokeObjectURL(img.src); img.replaceWith(icon('image', 28)); }; thumb.append(img); }
     return el('div', { class: 'file-row', 'data-i': i },
       cfg.multiple ? el('div', { class: 'grip', title: 'Drag to reorder' }, icon('grip-vertical', 18)) : null,
       thumb,

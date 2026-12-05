@@ -1,6 +1,9 @@
 import { SITE, HOME_URL } from './config.js';
 import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
+import * as PT from './pagetools.js';
+import { routeOf, pathFor, slugInfo } from './routes.js';
+import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
@@ -17,6 +20,9 @@ const TOOLS = [
   { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate, duplicate and delete pages. Add blank pages.', mount: organize },
   { id: 'rotate', group: 'Organize', name: 'Rotate PDF', icon: 'rotate-cw', blurb: 'Turn all pages, or just the ones you choose.', mount: T.rotate },
   { id: 'crop', group: 'Organize', name: 'Crop PDF', icon: 'crop', blurb: 'Trim margins or keep just one area of each page.', mount: T.crop },
+  { id: 'delete-pages', group: 'Organize', name: 'Delete pages', icon: 'file-minus', blurb: 'Remove the pages you do not need by tapping them.', mount: PT.deletePages },
+  { id: 'extract-pages', group: 'Organize', name: 'Extract pages', icon: 'file-up', blurb: 'Save just the pages you pick as a new PDF.', mount: PT.extractPages },
+  { id: 'insert-pages', group: 'Organize', name: 'Insert pages', icon: 'file-plus', blurb: 'Add blank pages or pages from another PDF anywhere.', mount: PT.insertPages },
   { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Change existing text, add notes, highlights, shapes and images.', mount: (r) => editor(r) },
   { id: 'sign', group: 'Edit', name: 'Sign PDF', icon: 'signature', blurb: 'Draw, type or upload your signature and place it.', mount: (r) => editor(r, { startSign: true }) },
   { id: 'forms', group: 'Edit', name: 'Fill and sign', icon: 'text-cursor-input', blurb: 'Type into form fields on the page, tick boxes, add dates and sign.', mount: (r) => editor(r, { mode: 'fill' }) },
@@ -29,8 +35,10 @@ const TOOLS = [
   { id: 'flatten', group: 'Optimize', name: 'Flatten PDF', icon: 'layers', blurb: 'Lock form answers, or turn pages into uneditable images.', mount: T.flatten },
   { id: 'jpg-to-pdf', group: 'Convert', name: 'Image to PDF', icon: 'image-plus', blurb: 'Turn JPG, PNG and other images into a PDF.', mount: (r) => T.imagesToPdf(r) },
   { id: 'scan', group: 'Convert', name: 'Scan to PDF', icon: 'camera', blurb: 'Photograph paper pages with your phone and save a PDF.', mount: (r) => T.imagesToPdf(r, { scan: true }) },
+  { id: 'text-to-pdf', group: 'Convert', name: 'Text to PDF', icon: 'file-text', blurb: 'Turn typed or pasted text, or a .txt file, into a neat PDF.', mount: PT.textToPdf },
   { id: 'pdf-to-jpg', group: 'Convert', name: 'PDF to image', icon: 'images', blurb: 'Save each page as a JPG or PNG.', mount: T.pdfToImages },
   { id: 'pdf-to-text', group: 'Convert', name: 'PDF to text', icon: 'file-text', blurb: 'Extract all the text into a plain text file.', mount: T.pdfToText },
+  { id: 'pdf-to-ppt', group: 'Convert', name: 'PDF to PowerPoint', icon: 'presentation', blurb: 'Turn each page into a slide in a .pptx presentation.', mount: PT.pdfToPpt },
   { id: 'protect', group: 'Security', name: 'Protect PDF', icon: 'lock', blurb: 'Add a password with AES-256 encryption.', mount: T.protect },
   { id: 'metadata', group: 'Security', name: 'Remove metadata', icon: 'file-x', blurb: 'Strip author, software, dates and other hidden details.', mount: T.metadata },
   { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: T.unlock },
@@ -40,7 +48,7 @@ const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your acc
   account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
-setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
+setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
 const NAVKEY = 'pdftools.navopen';
@@ -157,7 +165,7 @@ function dashboard() {
   };
   // Send a listed file straight into any tool that can take it.
   const openWith = async (x) => {
-    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
     const go = await modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(x.name)),
       GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
       [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
@@ -264,9 +272,9 @@ function home() {
 
   const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
     el('h1', { text: 'Every PDF task, in one private workspace' }),
-    el('p', { class: 'v2-lede', text: 'Edit, sign, organise, convert and protect documents with 23 tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.' }),
+    el('p', { class: 'v2-lede', text: `Edit, sign, organise, convert and protect documents with ${TOOLS.length} tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.` }),
     el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
-    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: 'See all 23 tools', onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
+    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
     el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));
 
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
@@ -301,7 +309,7 @@ function home() {
 
   const [chips, grid] = toolGrid(aic);
   const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
-    el('h2', { text: 'One workspace, 23 tools' }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), chips, grid));
+    el('h2', { text: `One workspace, ${TOOLS.length} tools` }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), chips, grid));
 
   const security = el('section', { class: 'v2-sec v2-ink', id: 'security' }, el('div', { class: 'wrap v2-split' },
     el('div', {}, el('h2', { text: 'Private by design' }), el('p', { class: 'v2-sub', text: 'Most PDF sites work by taking your file. PDFMoosie does the work where the file already is.' }),
@@ -388,7 +396,9 @@ function route() {
       el('p', {}, el('a', { class: 'btn primary', href: HOME_URL, text: HOME_URL.replace('https://', '') })))));
     return;
   }
-  const [id, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
+  const r = routeOf(); const { id, query } = r; const params = new URLSearchParams(query); lastUrl = location.pathname + location.search + location.hash;
+  // A #/ address becomes the clean one (pdfmoosie.com/merge-pdf), so what people copy and share is the address search engines know.
+  if (location.hash && licensed()) { const clean = pathFor(id, query); if (clean !== location.pathname + location.hash) { history.replaceState(history.state, '', clean); lastUrl = location.pathname + location.search + location.hash; } }
   trackPage(id || 'home', TOOLS.some((x) => x.id === id));
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
@@ -400,19 +410,40 @@ function route() {
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   homeWho = whoKey();
-  if (dash) { document.title = `${t('Home')} · ${SITE.name}`; main.append(dashboard()); return; }
-  if (!tool) { document.title = t('PDFMoosie: free PDF editor, sign, merge and compress in your browser'); main.append(home()); return; }
-  document.title = `${t(tool.name)} · ${SITE.name}`;
+  if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashboard()); return; }
+  if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
+  const seo = SEO[r.slug] || null, info = INFO_PAGES[id];
+  setHead(seo && lang() === 'en' ? seo.title : info && lang() === 'en' ? info.title : `${t(tool.name)} · ${SITE.name}`, seo?.desc || info?.desc, r.slug ? '/' + r.slug : null);
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && tool.id !== 'admin' ? ' narrow' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
-    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
+    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && seo && lang() === 'en' ? seo.h1 : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();
   main.append(host);
   try { tool.mount(host); } catch (e) { console.error(e); }
+  if (seo && lang() === 'en') main.append(seoSection(r.slug, seo));
+}
+
+// The page title, description and address that a shared link or a browser tab shows. The plain HTML pages carry the same for search engines.
+const HOME_DESC = document.querySelector('meta[name=description]')?.content || '';
+function setHead(title, desc, path) {
+  document.title = title; const m = document.querySelector('meta[name=description]'); if (m && desc) m.content = desc;
+  const c = document.querySelector('link[rel=canonical]'); if (c && path) c.href = 'https://pdfmoosie.com' + path;
+}
+// Help under each tool: how to use it, why, questions and answers, and related tools. Same text as the plain page search engines read (tools/seo-pages.mjs).
+function seoSection(slug, p) {
+  const related = (RELATED[slug] || []).map((s) => { const hit = slugInfo(s); const tl = hit && TOOLS.find((x) => x.id === hit.id); return { s, name: SEO[s]?.h1 || tl?.name || s }; });
+  return el('section', { class: 'seo-help', 'aria-label': 'About this tool' },
+    el('p', { class: 'seo-intro', text: p.intro }),
+    el('div', { class: 'seo-cols' },
+      el('div', {}, el('h2', { text: `How to ${p.kw}` }), el('ol', { class: 'seo-steps' }, p.steps.map((x) => el('li', { text: x })))),
+      el('div', {}, el('h2', { text: 'Why use PDFMoosie' }), el('ul', { class: 'seo-why' }, p.why.map((x) => el('li', { text: x }))))),
+    el('h2', { text: 'Questions and answers' }),
+    el('div', { class: 'seo-faq' }, [...p.faq, ...commonFaq(p)].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a })))),
+    related.length ? el('nav', { class: 'seo-related', 'aria-label': 'Related tools' }, el('h2', { text: 'Related tools' }), el('div', { class: 'seo-chips' }, related.map((x) => el('a', { class: 'chip', href: '/' + x.s, text: x.name })))) : null);
 }
 // A tool counts as used once it has produced something: a download, a share, a print, or a document opened to read.
 window.addEventListener('pdfmoosie:used', () => {
-  const id = location.hash.replace(/^#\/?/, '').split('?')[0]; if (!TOOLS.some((x) => x.id === id)) return;
+  const id = routeOf().id; if (!TOOLS.some((x) => x.id === id)) return;
   countUse(id);
   const count = () => [...trail.used()].filter((x) => TOOLS.some((y) => y.id === x)).length;
   const before = count(), was = trail.level(before).name; const fresh = trail.mark(id, TOOLS.length); const now = count(), lv = trail.level(now).name;
@@ -430,15 +461,15 @@ initAccount();
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1'); }
 // The logo and Home link always do something: on the home page they scroll back to the top.
 document.addEventListener('click', (e) => {
-  const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || a.getAttribute('href') !== '#/') return;
-  if (location.hash.replace(/^#\/?/, '') === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || !['#/', '/'].includes(a.getAttribute('href'))) return;
+  if (routeOf().id === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 });
 // The foot of the side menu stays small: trail progress, and for signed-out visitors the legal links.
 const sideFoot = document.querySelector('.side-foot');
 function drawSideFoot() {
   const set = trail.used(), n = [...set].filter((id) => TOOLS.some((x) => x.id === id)).length, lv = trail.level(n);
   sideFoot.replaceChildren(...[
-    getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/', title: 'See your trail and badges', onclick: (e) => { e.preventDefault(); closeMenu(); if (location.hash.replace(/^#\/?/, '') !== '') location.hash = '#/'; setTimeout(() => { const to = document.querySelector('#trail:not([hidden]), .t-trail'); if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); } }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
+    getSetting('trail', true) ? el('a', { class: 'side-trail', href: '#/', title: 'See your trail and badges', onclick: (e) => { e.preventDefault(); closeMenu(); if (routeOf().id !== '') location.hash = '#/'; setTimeout(() => { const to = document.querySelector('#trail:not([hidden]), .t-trail'); if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); } }, el('span', { class: 'st-top' }, el('strong', { text: lv.name }), el('span', {}, document.createTextNode(`${n} / ${TOOLS.length}`))), el('span', { class: 'trail-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(n ? 4 : 0, (n / TOOLS.length) * 100) + '%' } }))) : null,
     signedIn() ? null : el('div', { class: 'side-legal' }, el('a', { href: '#/about', text: 'About' }), el('a', { href: '#/settings', text: 'Settings' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'))].filter(Boolean));
   sideFoot.hidden = !sideFoot.children.length;
 }
@@ -455,7 +486,19 @@ drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.add
   document.getElementById('main').before(el('header', { id: 'bar' }, box, el('div', { class: 'bar-right' }, langButton(), themeButton(), bell(), userMenu())));
   document.getElementById('top').append(el('div', { class: 'top-right' }, bell(), userMenu())); initNotify();
 }
-window.addEventListener('hashchange', route);
+// Moving between pages: #/ links, clean links and the back button all end up here, once per change.
+let lastUrl = '';
+const reroute = () => { if (location.pathname + location.search + location.hash !== lastUrl) route(); };
+window.addEventListener('hashchange', reroute); window.addEventListener('popstate', reroute);
+// Clean links to the app's own pages open without reloading the page.
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+  const href = a.getAttribute('href'); if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
+  const hit = href === '/' ? { id: '' } : slugInfo(href.slice(1).replace(/\/$/, '')); if (!hit) return;
+  e.preventDefault(); if (href === location.pathname && !location.hash) { window.scrollTo(0, 0); return; }
+  history.pushState(null, '', href); route();
+});
 route();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
 
@@ -469,7 +512,7 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   // When a new release takes over, refresh straight away if the person is on the home page; otherwise wait until they go back to it, so no work is lost.
   const had = !!navigator.serviceWorker.controller; let fresh = false;
-  const atHome = () => location.hash.replace(/^#\/?/, '') === '';
+  const atHome = () => routeOf().id === '';
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (atHome()) location.reload(); else fresh = true; });
   window.addEventListener('hashchange', () => { if (fresh && atHome()) location.reload(); });
   // Pull to refresh asks for the newest release first, then reloads.

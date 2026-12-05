@@ -3,6 +3,15 @@
   RewriteEngine On
   RewriteCond %{HTTP_HOST} ^(www\.pdfmoosie\.com|pdf\.krishdesigns\.com)$ [NC]
   RewriteRule ^ https://pdfmoosie.com%{REQUEST_URI} [R=301,L]
+  # Clean tool addresses: pdfmoosie.com/merge-pdf is served from p/merge-pdf.html (written by tools/seo-pages.mjs).
+  # A trailing slash or the file's own address forwards to the clean one, so each page has exactly one address.
+  RewriteCond %{THE_REQUEST} \s/p/([a-z0-9-]+)\.html[\s?]
+  RewriteRule ^ /%1 [R=301,L]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9-]+)/$ /$1 [R=301,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9-]+)$ p/$1.html [L]
 </IfModule>
 # Security headers. Everything is served from this site only; no third-party requests.
 <IfModule mod_headers.c>
@@ -34,4 +43,5 @@
 </FilesMatch>
 # Never serve repository internals.
 RedirectMatch 404 /\.git
+RedirectMatch 404 ^/tools/
 Options -Indexes

@@ -13,6 +13,7 @@ import { privacyPage, termsPage, aboutPage } from './pages.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
+import { VERSION as APP_VERSION } from './version.js';
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
@@ -515,10 +516,25 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   // When a new release takes over, refresh straight away if the person is on the home page; otherwise wait until they go back to it, so no work is lost.
   const had = !!navigator.serviceWorker.controller; let fresh = false;
   const atHome = () => routeOf().id === '';
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (atHome()) location.reload(); else fresh = true; });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (atHome()) location.reload(); else { fresh = true; readyNote(); } });
+  // Away from the home page, a short note offers the restart instead of doing it, so work in progress is not lost.
+  function readyNote() { if (document.querySelector('.ready-note')) return; let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
+    const note = el('div', { class: 'toast info update-note ready-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', { text: 'A new version of PDFMoosie is ready.' }), el('button', { type: 'button', class: 'linkbtn', text: 'Restart now', onclick: () => location.reload() })),
+      el('button', { type: 'button', class: 'un-close', 'aria-label': t('Close'), onclick: () => note.remove() }, icon('x', 16)));
+    host.append(note); }
   window.addEventListener('hashchange', () => { if (fresh && atHome()) location.reload(); });
+  // Checks for a newer release and waits for it to finish installing. Then asks the offline helper which release it holds:
+  // a release can already have arrived in the background (when the app came back to the front) while this page still runs the older code.
+  const swVersion = (w) => new Promise((done) => { if (!w) return done(''); const ch = new MessageChannel(); const t = setTimeout(() => done(''), 2000); ch.port1.onmessage = (e) => { clearTimeout(t); done(String(e.data || '')); }; try { w.postMessage({ type: 'version' }, [ch.port2]); } catch { clearTimeout(t); done(''); } });
+  window.pdfmoosieUpdate = async () => {
+    const r = await navigator.serviceWorker.getRegistration(); if (!r) return { newer: false };
+    await r.update(); const w = r.installing || r.waiting;
+    if (w) await new Promise((done) => { const t = setTimeout(done, 45000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); done(); } }); });
+    const held = await swVersion(r.active || navigator.serviceWorker.controller);
+    return { newer: !!held && held !== 'v' + APP_VERSION, version: held };
+  };
   // Pull to refresh asks for the newest release first, then reloads.
-  window.pdfmoosieRefresh = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) { await r.update(); const w = r.installing || r.waiting; if (w) await new Promise((done) => { const t = setTimeout(done, 6000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); done(); } }); }); } } catch { /* offline: reload what we have */ } location.reload(); };
+  window.pdfmoosieRefresh = async () => { try { await window.pdfmoosieUpdate(); } catch { /* offline: reload what we have */ } location.reload(); };
 }
 
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.

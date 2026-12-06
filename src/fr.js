@@ -507,6 +507,12 @@ const exact = {
   "Select HEIC photos": "Choisir des photos HEIC",
   "New tool: Compare PDFs shows what changed between two versions of a document, side by side.": "Nouvel outil : Comparer des PDF montre côte à côte ce qui a changé entre deux versions d'un document.",
   "Image to PDF now takes HEIC photos from iPhones on every browser.": "Image en PDF accepte maintenant les photos HEIC des iPhone dans tous les navigateurs.",
+  "Checking for updates…": "Recherche de mises à jour…",
+  "Updating to": "Mise à jour vers",
+  "The app will restart in a moment.": "L'application va redémarrer dans un instant.",
+  "A new version of PDFMoosie is ready.": "Une nouvelle version de PDFMoosie est prête.",
+  "Restart now": "Redémarrer maintenant",
+  "Check for updates in Settings now installs a new version and restarts the app, without closing it first.": "Rechercher des mises à jour dans les Réglages installe maintenant la nouvelle version et redémarre l'application, sans avoir à la fermer.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '1.7', date: '2026-12-06', announce: false, items: ['Check for updates in Settings now installs a new version and restarts the app, without closing it first.'] },
   { v: '1.6', date: '2026-12-05', announce: true, items: [
     'New tool: Compare PDFs shows what changed between two versions of a document, side by side.',
     'Image to PDF now takes HEIC photos from iPhones on every browser.',

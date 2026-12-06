@@ -2,7 +2,7 @@
 // from that set, and a new release is fetched in the background and used from the next time the app opens (or right away on the home page).
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
 // Release number: keep it the same as VERSION in src/version.js.
-const VERSION = 'v1.6';
+const VERSION = 'v1.7';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'src/version.js', 'src/notify.js', 'src/routes.js', 'src/seo.js', 'src/pagetools.js', 'src/compare.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
@@ -15,6 +15,8 @@ self.addEventListener('install', (e) => {
     // Libraries too are fetched fresh, so a copy the browser kept from an older release is never reused.
     caches.open(VENDOR).then((c) => Promise.all(LIBS.map(async (u) => { const res = await fetch(fresh(u)); if (!res.ok) throw new Error(u + ' ' + res.status); await c.put(new URL(u, self.location).href, res); })))]).then(() => self.skipWaiting()));
 });
+// Tells a page which release this helper holds, so the page can tell whether it is running older code.
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION); });
 // Asks a page whether its app started. A page that cannot answer was left broken by a half-loaded older release.
 const alive = (client) => new Promise((done) => { const ch = new MessageChannel(); const t = setTimeout(() => done(false), 1500); ch.port1.onmessage = () => { clearTimeout(t); done(true); }; try { client.postMessage({ type: 'ping' }, [ch.port2]); } catch { clearTimeout(t); done(false); } });
 self.addEventListener('activate', (e) => {

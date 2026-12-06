@@ -54,10 +54,16 @@ export function whatsNew() {
 }
 
 // Checks for a newer release now. If there is one, it is fetched and the app restarts on it.
-export async function checkForUpdate() {
-  try { const r = await navigator.serviceWorker?.getRegistration(); if (!r) { toast('You have the newest version.', 'ok'); return; } await r.update(); const w = r.installing || r.waiting;
-    if (!w) { toast('You have the newest version.', 'ok'); return; } toast('A newer version is being installed. The app will restart in a moment.', 'info'); (window.pdfmoosieRefresh || (() => location.reload()))();
+export async function checkForUpdate(e) {
+  const b = e?.currentTarget; if (b) b.disabled = true;
+  try {
+    if (!window.pdfmoosieUpdate || !navigator.serviceWorker) { toast('You have the newest version.', 'ok'); return; }
+    toast('Checking for updates…', 'info');
+    const res = await window.pdfmoosieUpdate();
+    if (!res.newer) { toast('You have the newest version.', 'ok'); return; }
+    toast(`${t('Updating to')} ${res.version}. ${t('The app will restart in a moment.')}`, 'info'); setTimeout(() => location.reload(), 900);
   } catch { toast('Could not check for updates. Check your connection and try again.'); }
+  finally { if (b) b.disabled = false; }
 }
 export const versionInfo = () => ({ version: VERSION, released: RELEASED });
 

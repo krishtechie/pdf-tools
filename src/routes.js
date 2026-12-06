@@ -3,7 +3,7 @@
 // Account pages (sign in, dashboard, settings) keep the #/ form: they are private and not meant for search results.
 
 export const SLUGS = {
-  read: 'read-pdf', merge: 'merge-pdf', split: 'split-pdf', organize: 'organize-pdf', rotate: 'rotate-pdf', crop: 'crop-pdf',
+  read: 'read-pdf', compare: 'compare-pdf', merge: 'merge-pdf', split: 'split-pdf', organize: 'organize-pdf', rotate: 'rotate-pdf', crop: 'crop-pdf',
   'delete-pages': 'delete-pdf-pages', 'extract-pages': 'extract-pdf-pages', 'insert-pages': 'insert-pdf-pages',
   edit: 'edit-pdf', sign: 'sign-pdf', forms: 'fill-pdf-form', watermark: 'add-watermark-to-pdf', numbers: 'add-page-numbers-to-pdf',
   'header-footer': 'add-header-and-footer-to-pdf', redact: 'redact-pdf', compress: 'compress-pdf', ocr: 'ocr-pdf', flatten: 'flatten-pdf',
@@ -19,6 +19,7 @@ export const ALIASES = {
   'gif-to-pdf': { id: 'jpg-to-pdf', preset: { from: 'gif' } },
   'bmp-to-pdf': { id: 'jpg-to-pdf', preset: { from: 'bmp' } },
   'tiff-to-pdf': { id: 'jpg-to-pdf', preset: { from: 'tiff' } },
+  'heic-to-pdf': { id: 'jpg-to-pdf', preset: { from: 'heic' } },
   'pdf-to-png': { id: 'pdf-to-jpg', preset: { fmt: 'png' } },
 };
 

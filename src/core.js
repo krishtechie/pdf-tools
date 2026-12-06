@@ -481,7 +481,7 @@ export function fileTool(root, cfg) {
       const loaded = [];
       for (const f of list) {
         if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
-        else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
+        else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
       }
       if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);

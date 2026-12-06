@@ -387,7 +387,7 @@ export function imagesToPdf(root, { scan } = {}) {
   let sizeSel, orient, margin;
   const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
   fileTool(root, {
-    kind: 'image', multiple: true, accept: 'image/*,.tif,.tiff', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : ({ png: 'Select PNG images', webp: 'Select WebP images', gif: 'Select GIF images', bmp: 'Select BMP images', tiff: 'Select TIFF files' })[routeOf().preset.from] || 'Select images',
+    kind: 'image', multiple: true, accept: 'image/*,.tif,.tiff,.heic,.heif', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : ({ png: 'Select PNG images', webp: 'Select WebP images', gif: 'Select GIF images', bmp: 'Select BMP images', tiff: 'Select TIFF files', heic: 'Select HEIC photos' })[routeOf().preset.from] || 'Select images',
     dropExtra: (add) => { const cam = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => { const f = [...cam.files]; cam.value = ''; if (f.length) add(f); } }); return el('div', { class: 'dz-extra' }, cam, btn('Use camera', { class: scan ? 'primary' : 'ghost', icon: 'camera', onclick: () => cam.click() })); },
     options() {
       sizeSel = select([['fit', 'Same size as image'], ['a4', 'A4'], ['letter', 'US Letter']], scan ? 'a4' : 'fit');
@@ -398,7 +398,7 @@ export function imagesToPdf(root, { scan } = {}) {
       const out = await PDFDocument.create();
       for (const [i, f] of files.entries()) {
         prog(i / files.length, f.name);
-        let frames; try { frames = isTiff(f.file) ? await tiffFrames(f.file) : [await createImageBitmap(f.file)]; } catch { throw new UserError(`"${f.name}" is not an image this browser can open.`); }
+        let frames; try { frames = isTiff(f.file) ? await tiffFrames(f.file) : [await createImageBitmap(f.file)]; } catch { try { if (!isHeic(f.file)) throw 0; frames = await heicFrames(f.file); } catch { throw new UserError(`"${f.name}" is not an image this browser can open.`); } }
         for (const bmp of frames) {
         let img;
         if (f.file.type === 'image/png' && frames.length === 1 && bmp.width * bmp.height < 16e6) img = await out.embedPng(new Uint8Array(await f.file.arrayBuffer()));
@@ -421,6 +421,20 @@ export function imagesToPdf(root, { scan } = {}) {
 }
 
 // TIFF files (often from scanners and fax) are not opened by most browsers, so they are decoded here, every page of a multi-page TIFF included.
+// HEIC photos (the iPhone camera format). Safari opens them itself; other browsers need the decoder, which is only loaded when a HEIC file arrives.
+const isHeic = (file) => /image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+async function heicFrames(file) {
+  await loadScript(vendorUrl('libheif-bundle.js'));
+  const lib = typeof window.libheif === 'function' ? window.libheif() : window.libheif; const dec = new lib.HeifDecoder();
+  const images = dec.decode(new Uint8Array(await file.arrayBuffer())); if (!images.length) throw new Error('empty heic');
+  const out = [];
+  for (const im of images.slice(0, 1)) { // the main photo; the rest of a HEIC file is thumbnails or burst frames
+    const w = im.get_width(), h = im.get_height(); const id = new ImageData(w, h);
+    await new Promise((res, rej) => im.display(id, (d) => (d ? res() : rej(new Error('decode failed')))));
+    out.push(await createImageBitmap(id)); im.free?.();
+  }
+  return out;
+}
 const isTiff = (file) => /image\/tiff/.test(file.type) || /\.tiff?$/i.test(file.name);
 async function tiffFrames(file) {
   await loadScript(vendorUrl('pako_inflate.min.js')); await loadScript(vendorUrl('utif.js'));

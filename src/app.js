@@ -2,6 +2,7 @@ import { SITE, HOME_URL } from './config.js';
 import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import * as PT from './pagetools.js';
+import { comparePdf } from './compare.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
 import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
 import { organize } from './organize.js';
@@ -15,6 +16,7 @@ import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notif
 
 const TOOLS = [
   { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
+  { id: 'compare', group: 'Read', name: 'Compare PDFs', icon: 'columns', blurb: 'See what changed between two versions of a document.', mount: comparePdf },
   { id: 'merge', group: 'Organize', name: 'Merge PDF', icon: 'combine', blurb: 'Combine several PDFs into one, in the order you want.', mount: T.merge },
   { id: 'split', group: 'Organize', name: 'Split PDF', icon: 'scissors', blurb: 'Pull out page ranges or break a PDF into separate files.', mount: T.split },
   { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate, duplicate and delete pages. Add blank pages.', mount: organize },
@@ -48,7 +50,7 @@ const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your acc
   account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
-setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
+setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'compare'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
 const NAVKEY = 'pdftools.navopen';
@@ -165,7 +167,7 @@ function dashboard() {
   };
   // Send a listed file straight into any tool that can take it.
   const openWith = async (x) => {
-    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
     const go = await modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(x.name)),
       GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
       [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));

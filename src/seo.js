@@ -17,6 +17,16 @@ export const PAGES = {
     faq: [['Can I read a PDF without Adobe Reader?', 'Yes. PDFMoosie opens PDF files in any modern browser, so you do not need to install Adobe Reader or another app.'],
       ['Can I search inside the PDF?', 'Yes. Search finds every match in the text and takes you to each one. Scanned documents need OCR PDF first, so their text can be searched.']],
   },
+  'compare-pdf': {
+    kw: 'compare two PDFs', title: t('Compare PDF files online free: find changes'), h1: 'Compare PDFs',
+    desc: 'Compare two PDF files side by side and see every word that was added or removed. Free and private: both files stay on your device.',
+    intro: 'Compare PDFs shows two versions of a document side by side and marks what changed: words removed from the original in red, words added in green, and pages that look different in amber. It is a quick way to check a revised contract, lease, policy or report before you sign or send it.',
+    steps: ['Choose the original PDF and the changed PDF.', 'Press Compare and scroll through the pages with changes.', 'Download a report with both versions side by side if you need to share it.'],
+    why: ['Finds changed words even in long documents.', 'Also notices pages where a picture or the layout changed.', 'Contracts and other private papers are compared on your device, never uploaded.'],
+    faq: [['How do I find the differences between two PDFs?', 'Choose the original and the changed file in Compare PDFs and press Compare. Removed words are marked red on the original and added words green on the new version.'],
+      ['Can it compare scanned PDFs?', 'Scans are pictures, so words cannot be compared, but pages that look different are still marked. For a word-by-word comparison, run both files through OCR PDF first.'],
+      ['How are pages matched?', 'Pages are compared in order: page 1 with page 1, and so on. If a whole page was inserted, the pages after it will show as changed.']],
+  },
   'merge-pdf': {
     kw: 'merge PDF files', title: t('Merge PDF files online free, no upload'), h1: 'Merge PDF files',
     desc: 'Combine PDF files into one document in seconds. Drag to set the order, then merge. Free, no sign-up, and your files never leave your device.',
@@ -184,7 +194,7 @@ export const PAGES = {
     desc: 'Convert JPG, PNG and other images to PDF. Set page size, orientation and margins, and combine many images into one PDF. Free, no upload.',
     intro: 'Image to PDF turns photos, screenshots and scans into a tidy PDF. Add one image or dozens, drag them into order, pick A4, US Letter or the image\'s own size, and download a single PDF.',
     steps: ['Select your images, or take photos with your phone.', 'Drag them into order and choose the page size and margins.', 'Press Create PDF and download.'],
-    why: ['Works with JPG, PNG, WebP, GIF, BMP and TIFF.', 'Combine many images into one PDF.', 'Images are converted on your device, never uploaded.'],
+    why: ['Works with JPG, PNG, HEIC, WebP, GIF, BMP and TIFF.', 'Combine many images into one PDF.', 'Images are converted on your device, never uploaded.'],
     faq: [['How do I convert a picture to PDF?', 'Select the picture in Image to PDF, choose the page size and press Create PDF.'],
       ['Can I put several images in one PDF?', 'Yes. Add all the images, drag them into order, and each becomes a page of the same PDF.']],
   },
@@ -232,6 +242,15 @@ export const PAGES = {
     why: ['Multi-page TIFFs keep every page.', 'Opens in any PDF reader afterwards.', 'Converted on your device, which suits private scans.'],
     faq: [['Can I convert a multi-page TIFF?', 'Yes. Every page in the TIFF becomes its own page in the PDF.'],
       ['How do I open a TIF file on my phone?', 'Convert it with TIFF to PDF in your phone\'s browser, then open the PDF in any app.']],
+  },
+  'heic-to-pdf': {
+    kw: 'convert HEIC to PDF', title: t('HEIC to PDF converter online free'), h1: 'HEIC to PDF',
+    desc: 'Convert iPhone HEIC photos to PDF in your browser. Combine several photos into one PDF. Free and private: nothing is uploaded.',
+    intro: 'iPhones save photos as HEIC files, which many computers, printers and upload forms cannot open. HEIC to PDF turns them into a PDF that works everywhere, one photo per page or many in one file.',
+    steps: ['Select your HEIC photos.', 'Drag them into order and choose the page size.', 'Press Create PDF and download.'],
+    why: ['Works on Windows, Android and Chromebook, not only on Apple devices.', 'Combine many photos into one PDF.', 'Photos are converted on your device, never uploaded.'],
+    faq: [['How do I open a HEIC file on Windows?', 'Convert it with HEIC to PDF in your browser. The PDF opens in any app, with nothing to install.'],
+      ['Can I convert several HEIC photos at once?', 'Yes. Add them all and each photo becomes a page of the same PDF.']],
   },
   'scan-to-pdf': {
     kw: 'scan documents to PDF', title: t('Scan to PDF with your phone camera, free'), h1: 'Scan to PDF',
@@ -347,7 +366,8 @@ export const RELATED = {
   'text-to-pdf': ['jpg-to-pdf', 'merge-pdf', 'add-page-numbers-to-pdf', 'pdf-to-text'], 'pdf-to-jpg': ['pdf-to-png', 'jpg-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'],
   'pdf-to-text': ['ocr-pdf', 'pdf-to-jpg', 'pdf-to-powerpoint', 'text-to-pdf'], 'pdf-to-powerpoint': ['pdf-to-jpg', 'pdf-to-text', 'compress-pdf', 'merge-pdf'],
   'protect-pdf': ['unlock-pdf', 'redact-pdf', 'remove-pdf-metadata', 'sign-pdf'], 'remove-pdf-metadata': ['redact-pdf', 'protect-pdf', 'flatten-pdf', 'compress-pdf'],
-  'unlock-pdf': ['protect-pdf', 'remove-pdf-metadata', 'edit-pdf', 'compress-pdf'], 'read-pdf': ['edit-pdf', 'ocr-pdf', 'sign-pdf', 'pdf-to-text'],
+  'unlock-pdf': ['protect-pdf', 'remove-pdf-metadata', 'edit-pdf', 'compress-pdf'], 'read-pdf': ['edit-pdf', 'compare-pdf', 'ocr-pdf', 'sign-pdf'],
+  'compare-pdf': ['read-pdf', 'ocr-pdf', 'merge-pdf', 'redact-pdf'],
 };
-for (const s of ['png-to-pdf', 'webp-to-pdf', 'gif-to-pdf', 'bmp-to-pdf', 'tiff-to-pdf']) RELATED[s] = ['jpg-to-pdf', 'scan-to-pdf', 'merge-pdf', 'compress-pdf'];
+for (const s of ['png-to-pdf', 'webp-to-pdf', 'gif-to-pdf', 'bmp-to-pdf', 'tiff-to-pdf', 'heic-to-pdf']) RELATED[s] = ['jpg-to-pdf', 'scan-to-pdf', 'merge-pdf', 'compress-pdf'];
 RELATED['pdf-to-png'] = ['pdf-to-jpg', 'png-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'];

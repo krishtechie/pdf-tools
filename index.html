@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- seo-head:start -->
 <title>PDFMoosie: free PDF editor, sign, merge and compress online</title>
-<meta name="description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 28 tools in your browser. No upload, no account.">
+<meta name="description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 29 tools in your browser. No upload, no account.">
 <link rel="canonical" href="https://pdfmoosie.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PDFMoosie">
 <meta property="og:locale" content="en_CA">
 <meta property="og:locale:alternate" content="fr_CA">
 <meta property="og:title" content="PDFMoosie: free PDF editor, sign, merge and compress online">
-<meta property="og:description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 28 tools in your browser. No upload, no account.">
+<meta property="og:description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 29 tools in your browser. No upload, no account.">
 <meta property="og:url" content="https://pdfmoosie.com/">
 <meta property="og:image" content="https://pdfmoosie.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="PDFMoosie: free PDF editor, sign, merge and compress online">
-<meta name="twitter:description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 28 tools in your browser. No upload, no account.">
+<meta name="twitter:description" content="Free online PDF editor. Edit, sign, fill forms, merge, split, compress, convert and protect PDFs with 29 tools in your browser. No upload, no account.">
 <meta name="twitter:image" content="https://pdfmoosie.com/assets/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PDFMoosie","url":"https://pdfmoosie.com/","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":["en","fr"],"description":"Free PDF editor that runs in your browser: edit, sign, merge, split, compress, convert and protect PDF files without uploading them.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"featureList":["Read PDF","Merge PDF","Split PDF","Organize pages","Rotate PDF","Crop PDF","Delete pages","Extract pages","Insert pages","Edit PDF","Sign PDF","Fill and sign","Watermark","Page numbers","Header and footer","Redact PDF","Compress PDF","OCR PDF","Flatten PDF","Image to PDF","Scan to PDF","Text to PDF","PDF to image","PDF to text","PDF to PowerPoint","Protect PDF","Remove metadata","Unlock PDF"],"image":"https://pdfmoosie.com/assets/og.png","provider":{"@type":"Organization","name":"PDFMoosie","url":"https://pdfmoosie.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PDFMoosie","url":"https://pdfmoosie.com/","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":["en","fr"],"description":"Free PDF editor that runs in your browser: edit, sign, merge, split, compress, convert and protect PDF files without uploading them.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"featureList":["Read PDF","Compare PDFs","Merge PDF","Split PDF","Organize pages","Rotate PDF","Crop PDF","Delete pages","Extract pages","Insert pages","Edit PDF","Sign PDF","Fill and sign","Watermark","Page numbers","Header and footer","Redact PDF","Compress PDF","OCR PDF","Flatten PDF","Image to PDF","Scan to PDF","Text to PDF","PDF to image","PDF to text","PDF to PowerPoint","Protect PDF","Remove metadata","Unlock PDF"],"image":"https://pdfmoosie.com/assets/og.png","provider":{"@type":"Organization","name":"PDFMoosie","url":"https://pdfmoosie.com/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is PDFMoosie really private?","acceptedAnswer":{"@type":"Answer","text":"Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads."}},{"@type":"Question","name":"Do I need to pay or sign up?","acceptedAnswer":{"@type":"Answer","text":"No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device."}},{"@type":"Question","name":"Does it work on my phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. PDFMoosie works in modern browsers on phones, tablets and computers, and can be installed like an app. Very large files depend on how much memory your device has."}},{"@type":"Question","name":"Can I edit the existing text in a PDF?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap a line of text to change it. The document keeps its own embedded font, so the edit matches the rest of the page."}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"PDFMoosie","url":"https://pdfmoosie.com/","logo":"https://pdfmoosie.com/assets/icons/icon-512.png","email":"hello@pdfmoosie.com"}</script>
 <!-- seo-head:end -->
@@ -76,6 +76,7 @@
 <link rel="modulepreload" href="src/routes.js">
 <link rel="modulepreload" href="src/seo.js">
 <link rel="modulepreload" href="src/pagetools.js">
+<link rel="modulepreload" href="src/compare.js">
 <link rel="stylesheet" href="style/app.css">
 <link rel="stylesheet" href="style/fonts.css">
 <script src="src/theme.js"></script>
@@ -97,10 +98,11 @@
 <!-- seo:start -->
 <div class="prerender">
 <h1>PDFMoosie: free PDF editor that works in your browser</h1>
-<p>Edit, sign, organise, convert and protect PDF documents with 28 free tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it. No account needed. Available in English and French.</p>
+<p>Edit, sign, organise, convert and protect PDF documents with 29 free tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it. No account needed. Available in English and French.</p>
 <h2>All PDF tools</h2>
 <ul class="seo-tools">
 <li><a href="/read-pdf">Read PDF</a>: A clean reader with search, thumbnails, bookmarks, night mode and print.</li>
+<li><a href="/compare-pdf">Compare PDFs</a>: See what changed between two versions of a document.</li>
 <li><a href="/merge-pdf">Merge PDF</a>: Combine several PDFs into one, in the order you want.</li>
 <li><a href="/split-pdf">Split PDF</a>: Pull out page ranges or break a PDF into separate files.</li>
 <li><a href="/organize-pdf">Organize pages</a>: Reorder, rotate, duplicate and delete pages. Add blank pages.</li>

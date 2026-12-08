@@ -324,10 +324,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         if (a.fieldType === 'Tx') { c = a.multiLine ? el('textarea', { class: 'ff' }) : el('input', { class: 'ff', type: 'text' }); c.value = a.fieldValue || ''; if (a.maxLen) c.maxLength = a.maxLen; }
         else if (a.fieldType === 'Btn' && a.checkBox) c = el('input', { class: 'ff ffc', type: 'checkbox', checked: !!a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === a.exportValue });
         else if (a.fieldType === 'Btn' && a.radioButton) c = el('input', { class: 'ff ffc', type: 'radio', name: 'ff-' + a.fieldName, value: a.buttonValue ?? '', checked: a.fieldValue != null && a.fieldValue === a.buttonValue });
-        // Tick boxes and choice buttons are drawn the way the form itself draws them: a square with a tick, a cross or a dot, or a round button.
-        if (c && c.type !== 'text' && a.fieldType === 'Btn') { const mark = MARKS[looks?.get(a.id)] || (a.radioButton ? 'dot' : 'check'); c.classList.add('ffm-' + mark, looks?.get(a.id) === 'l' || (!looks?.has(a.id) && a.radioButton) ? 'ff-round' : 'ff-square'); }
         else if (a.fieldType === 'Ch') { c = el('select', { class: 'ff', multiple: !!a.multiSelect }); if (a.combo && !a.multiSelect) c.append(el('option', { value: '', text: '' })); const cur = [a.fieldValue].flat(); for (const o of a.options || []) c.append(el('option', { value: o.displayValue, text: o.displayValue, selected: cur.includes(o.exportValue) || cur.includes(o.displayValue) })); }
         else continue;
+        // Tick boxes and choice buttons are drawn the way the form itself draws them: a square with a tick, a cross or a dot, or a round button.
+        if (c && c.type !== 'text' && a.fieldType === 'Btn') { const mark = MARKS[looks?.get(a.id)] || (a.radioButton ? 'dot' : 'check'); c.classList.add('ffm-' + mark, looks?.get(a.id) === 'l' || (!looks?.has(a.id) && a.radioButton) ? 'ff-round' : 'ff-square'); }
         if (a.readOnly) c.disabled = true;
         c.dataset.name = a.fieldName; c.title = a.alternativeText || a.fieldName; c.setAttribute('aria-label', a.alternativeText || a.fieldName);
         Object.assign(c.style, { left: (x / p.vw) * 100 + '%', top: (y / p.vh) * 100 + '%', width: (w / p.vw) * 100 + '%', height: (h / p.vh) * 100 + '%', fontSize: `calc(${Math.max(6, Math.min(12, h * 0.62))}px * var(--s))` });

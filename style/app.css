@@ -1,4 +1,11 @@
 /* PDFMoosie pdt-1774e80d23f7. All rights reserved, see LICENSE. */
+@font-face{font-family:"Mr Dafoe";src:url(../vendor/fonts/mr-dafoe.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Herr Von Muellerhoff";src:url(../vendor/fonts/herr-von-muellerhoff.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Mrs Saint Delafield";src:url(../vendor/fonts/mrs-saint-delafield.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Allison";src:url(../vendor/fonts/allison.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"La Belle Aurore";src:url(../vendor/fonts/la-belle-aurore.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Cedarville Cursive";src:url(../vendor/fonts/cedarville-cursive.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Monsieur La Doulaise";src:url(../vendor/fonts/monsieur-la-doulaise.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Caveat;src:url(../vendor/fonts/caveat.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Dancing Script";src:url(../vendor/fonts/dancing-script.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Great Vibes";src:url(../vendor/fonts/great-vibes.woff2) format("woff2");font-display:swap}
@@ -1272,3 +1279,6 @@ html[data-theme=dark] .cmp-slot,html[data-theme=dark] .cmp-row{background:var(--
 .ff.ffc.ffm-cross:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' fill='none' stroke='%23111' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E")}
 .ff.ffc.ffm-dot:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.5' fill='%23111'/%3E%3C/svg%3E")}
 .ff.ffc.ffm-square:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E")}
+
+/* Signature styles: each name is shrunk to fit its box so long names show in full. */
+.sig-styles{max-height:min(46vh,360px);overflow:auto;padding:2px}.sig-style{text-overflow:clip;display:flex;align-items:center;font-size:34px}

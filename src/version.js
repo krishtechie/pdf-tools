@@ -3,6 +3,12 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '2.0', date: '2026-12-08', announce: true, items: [
+    'Seven new handwritten signature styles that look like real signatures.',
+    'Typed signatures always show your full name, however long it is.',
+    'Drawn signatures look like real ink: the line gets thinner when you move quickly, and a stylus uses your pressure.',
+    'Tick boxes in forms keep the look the form gives them.',
+  ] },
   { v: '1.9', date: '2026-12-08', announce: false, items: ['Fixed text boxes missing from forms in Fill and sign and Edit PDF in version 1.8.'] },
   { v: '1.8', date: '2026-12-08', announce: false, items: ['Tick boxes in forms look like the form draws them, instead of turning into circles.'] },
   { v: '1.7', date: '2026-12-06', announce: false, items: ['Check for updates in Settings now installs a new version and restarts the app, without closing it first.'] },

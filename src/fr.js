@@ -515,6 +515,10 @@ const exact = {
   "Check for updates in Settings now installs a new version and restarts the app, without closing it first.": "Rechercher des mises à jour dans les Réglages installe maintenant la nouvelle version et redémarre l'application, sans avoir à la fermer.",
   "Tick boxes in forms look like the form draws them, instead of turning into circles.": "Les cases à cocher des formulaires gardent l'aspect prévu par le formulaire au lieu de devenir des cercles.",
   "Fixed text boxes missing from forms in Fill and sign and Edit PDF in version 1.8.": "Correction des zones de texte absentes des formulaires dans Remplir et signer et Modifier un PDF dans la version 1.8.",
+  "Seven new handwritten signature styles that look like real signatures.": "Sept nouveaux styles de signature manuscrite qui ressemblent à de vraies signatures.",
+  "Typed signatures always show your full name, however long it is.": "Les signatures tapées affichent toujours votre nom complet, quelle que soit sa longueur.",
+  "Drawn signatures look like real ink: the line gets thinner when you move quickly, and a stylus uses your pressure.": "Les signatures dessinées ressemblent à de la vraie encre : le trait s'affine quand vous allez vite, et un stylet suit votre pression.",
+  "Tick boxes in forms keep the look the form gives them.": "Les cases à cocher des formulaires gardent l'aspect prévu par le formulaire.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

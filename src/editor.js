@@ -544,17 +544,27 @@ function signatureDialog() {
   const keep = (url) => { if (remember.checked && url.length < 400000) storeSigs([url, ...savedSigs().filter((u) => u !== url)]); };
   const cv = el('canvas', { class: 'sig-pad', width: W, height: H }); const g = cv.getContext('2d');
   const name = el('input', { class: 'input', type: 'text', placeholder: 'Type your name', maxLength: 60 });
-  const STYLES = ['Caveat', 'Dancing Script', 'Great Vibes', 'Sacramento', 'Homemade Apple']; let face = STYLES[0];
+  // Handwriting styles, the most signature-like first. SIZE evens out how large each font draws at the same point size.
+  const STYLES = ['Mr Dafoe', 'Herr Von Muellerhoff', 'Mrs Saint Delafield', 'Allison', 'Monsieur La Doulaise', 'La Belle Aurore', 'Cedarville Cursive', 'Great Vibes', 'Sacramento', 'Dancing Script', 'Caveat', 'Homemade Apple']; let face = STYLES[0];
+  const SIZE = { 'Homemade Apple': 0.7, 'La Belle Aurore': 0.85, 'Cedarville Cursive': 0.85, 'Herr Von Muellerhoff': 1.15, 'Mrs Saint Delafield': 1.15, 'Allison': 1.1, 'Monsieur La Doulaise': 1.05 };
+  // Each preview shrinks its text until the whole name fits.
+  const fit = () => requestAnimationFrame(() => [...preview.children].forEach((b) => { let px = 34 * (SIZE[b.dataset.f] || 1); b.style.fontSize = px + 'px'; while (b.scrollWidth > b.clientWidth + 1 && px > 12) { px -= 2; b.style.fontSize = px + 'px'; } }));
   const preview = el('div', { class: 'sig-styles' }, STYLES.map((f) => el('button', { type: 'button', class: 'sig-style' + (f === face ? ' on' : ''), 'data-f': f, title: f, style: { fontFamily: `"${f}", cursive` }, text: 'Your name', onclick: (e) => { face = f; [...preview.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } })));
-  STYLES.forEach((f) => document.fonts?.load(`40px "${f}"`).catch(() => {}));
+  Promise.all(STYLES.map((f) => document.fonts?.load(`40px "${f}"`).catch(() => {}))).then(fit);
   const file = el('input', { class: 'input', type: 'file', accept: 'image/*', onchange: () => { upload = file.files[0] || null; } });
   g.lineCap = g.lineJoin = 'round'; g.lineWidth = 3.2;
   let last = null;
   const at = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height]; };
-  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); last = at(e); g.strokeStyle = ink; g.fillStyle = ink; g.beginPath(); g.arc(last[0], last[1], 1.6, 0, 7); g.fill(); dirty = true; });
-  cv.addEventListener('pointermove', (e) => { if (!last) return; const p = at(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; });
-  cv.addEventListener('pointerup', () => { last = null; });
-  name.addEventListener('input', () => { [...preview.children].forEach((b) => { b.textContent = name.value || 'Your name'; }); });
+  // Drawing works like a pen: smooth curves, a thicker line when moving slowly and a thinner one when moving fast (or the stylus's own pressure).
+  let mid = null, width = 3.2, when = 0;
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); last = mid = at(e); when = e.timeStamp; width = 3.4; g.strokeStyle = ink; g.fillStyle = ink; g.beginPath(); g.arc(last[0], last[1], 1.7, 0, 7); g.fill(); dirty = true; });
+  cv.addEventListener('pointermove', (e) => { if (!last) return; const pts = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of pts.length ? pts : [e]) {
+    const p = at(ev), d = Math.hypot(p[0] - last[0], p[1] - last[1]); if (d < 0.8) continue; const v = d / Math.max(1, ev.timeStamp - when); when = ev.timeStamp;
+    const target = ev.pressure && ev.pointerType === 'pen' ? 1.2 + ev.pressure * 4 : Math.max(1.4, Math.min(4.6, 4.6 - v * 1.4)); width += (target - width) * 0.35;
+    const nm = [(last[0] + p[0]) / 2, (last[1] + p[1]) / 2]; g.lineWidth = width; g.beginPath(); g.moveTo(...mid); g.quadraticCurveTo(last[0], last[1], nm[0], nm[1]); g.stroke(); mid = nm; last = p; } });
+  const lift = () => { if (last && mid) { g.beginPath(); g.moveTo(...mid); g.lineTo(...last); g.stroke(); } last = mid = null; };
+  cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+  name.addEventListener('input', () => { [...preview.children].forEach((b) => { b.textContent = name.value || 'Your name'; }); fit(); });
   const panes = { draw: el('div', {}, cv, btn('Clear', { class: 'ghost', onclick: () => { g.clearRect(0, 0, W, H); dirty = false; } })), type: el('div', {}, name, preview), upload: el('div', {}, file, el('p', { class: 'muted', text: 'A photo of your signature on white paper works. PNG with a transparent background looks best.' })) };
   const savedPane = el('div', { class: 'sig-saved' });
   const drawSaved = () => {
@@ -565,7 +575,7 @@ function signatureDialog() {
   };
   panes.saved = savedPane; drawSaved();
   const tabs = el('div', { class: 'tabs' }); const host = el('div', { class: 'sig-host' });
-  const show = (m) => { mode = m; host.replaceChildren(panes[m]); [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.m === m)); };
+  const show = (m) => { mode = m; host.replaceChildren(panes[m]); if (m === 'type') fit(); [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.m === m)); };
   for (const [m, t] of [...(savedSigs().length ? [['saved', 'Saved']] : []), ['draw', 'Draw'], ['type', 'Type'], ['upload', 'Upload']]) { const b = btn(t, { class: 'tab', onclick: () => show(m) }); b.dataset.m = m; tabs.append(b); }
   const inks = el('div', { class: 'row gap' }, ['#111827', '#1d4ed8'].map((c) => el('button', { type: 'button', class: 'ink', style: { background: c }, title: 'Ink colour', 'aria-label': 'Ink colour', onclick: () => { ink = c; preview.style.color = c; [...preview.children].forEach((b) => { b.style.color = c; }); } })));
   show(savedSigs().length ? 'saved' : 'draw');
@@ -585,7 +595,11 @@ function signatureDialog() {
     let c = cv;
     if (mode === 'type') {
       if (!name.value.trim()) { toast(new UserError('Type your name first.')); return undefined; }
-      c = document.createElement('canvas'); c.width = 1400; c.height = 300; const x = c.getContext('2d'); x.font = `${face === 'Homemade Apple' ? 104 : 150}px "${face}", Caveat, cursive`; x.fillStyle = ink; x.textBaseline = 'middle'; x.fillText(name.value.trim(), 20, 150);
+      // The canvas is sized to the whole name, swashes included, so long names are never cut off.
+      const text = name.value.trim(), px = Math.round(150 * (SIZE[face] || 1)); c = document.createElement('canvas'); let x = c.getContext('2d'); x.font = `${px}px "${face}", Caveat, cursive`;
+      const m = x.measureText(text), left = Math.ceil(m.actualBoundingBoxLeft || 0) + 30, w = Math.ceil(left + (m.actualBoundingBoxRight || m.width) + 30), up = Math.ceil(m.actualBoundingBoxAscent || px) + 30, h = up + Math.ceil(m.actualBoundingBoxDescent || px * 0.4) + 30;
+      const k = Math.min(1, 5000 / w); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); x = c.getContext('2d'); x.scale(k, k);
+      x.font = `${px}px "${face}", Caveat, cursive`; x.fillStyle = ink; x.textBaseline = 'alphabetic'; x.fillText(text, left, up);
     } else if (!dirty) { toast(new UserError('Draw your signature first.')); return undefined; }
     const t = trim(c); if (!t) return undefined; keep(t.toDataURL('image/png')); return canvasBlob(t, 'image/png');
   };

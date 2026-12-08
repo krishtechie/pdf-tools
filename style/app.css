@@ -1287,3 +1287,9 @@ html[data-theme=dark] .cmp-slot,html[data-theme=dark] .cmp-row{background:var(--
 .ff.ff-cover{background-color:#eef3fc}.ff.ff-locked.ff-cover{background-color:#f2f2f4}
 .ff:disabled{opacity:1;color:#111;-webkit-text-fill-color:#111}.ff.ff-locked{cursor:not-allowed}
 .ed-locknote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.ed-locknote[hidden]{display:none}.ed-locknote>span{flex:1;min-width:200px}
+
+/* Check for updates: the button spins while it works, and a line under it says what is happening. */
+.btn.busy svg{animation:spin .8s linear infinite}.upd-status{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#eef2fb;color:var(--navy);font-size:14.5px;font-weight:500}.upd-status[hidden]{display:none}
+.upd-status.ok{background:#e3f5ea;color:#0b5f34}.upd-status.bad{background:#fde8e6;color:#a11d18}
+@media(prefers-reduced-motion:reduce){.btn.busy svg{animation:none}}
+html[data-theme=dark] .upd-status{background:#1c2536;color:var(--ink)}html[data-theme=dark] .upd-status.ok{background:#12251a;color:#8fd9ae}html[data-theme=dark] .upd-status.bad{background:#2a1517;color:#f3a6a1}

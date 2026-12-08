@@ -54,16 +54,20 @@ export function whatsNew() {
 }
 
 // Checks for a newer release now. If there is one, it is fetched and the app restarts on it.
+// The button spins and a line under it says what is happening at each step, so there is never a silent wait.
 export async function checkForUpdate(e) {
-  const b = e?.currentTarget; if (b) b.disabled = true;
+  const b = e?.currentTarget, label = b?.querySelector('span:last-child'), was = label?.textContent;
+  const line = b?.closest('.about-app')?.querySelector('.upd-status'); const say = (text, kind = '') => { if (line) { line.hidden = false; line.className = 'upd-status ' + kind; line.textContent = t(text); } else toast(text, kind === 'bad' ? 'error' : kind === 'ok' ? 'ok' : 'info'); };
+  if (b) { b.disabled = true; b.classList.add('busy'); if (label) label.textContent = t('Checking…'); }
+  window.pdfmoosieChecking = true; let restarting = false;
   try {
-    if (!window.pdfmoosieUpdate || !navigator.serviceWorker) { toast('You have the newest version.', 'ok'); return; }
-    toast('Checking for updates…', 'info');
-    const res = await window.pdfmoosieUpdate();
-    if (!res.newer) { toast('You have the newest version.', 'ok'); return; }
-    toast(`${t('Updating to')} ${res.version}. ${t('The app will restart in a moment.')}`, 'info'); setTimeout(() => location.reload(), 900);
-  } catch { toast('Could not check for updates. Check your connection and try again.'); }
-  finally { if (b) b.disabled = false; }
+    if (!window.pdfmoosieUpdate || !navigator.serviceWorker) { say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
+    say('Checking for updates…');
+    const res = await window.pdfmoosieUpdate(() => say('A new version was found. Downloading it…'));
+    if (!res.newer) { say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
+    restarting = true; say(`${t('Updating to')} ${res.version}. ${t('Restarting…')}`, 'ok'); setTimeout(() => location.reload(), 1200);
+  } catch { say('Could not check for updates. Check your connection and try again.', 'bad'); }
+  finally { if (!restarting) { window.pdfmoosieChecking = false; if (b) { b.disabled = false; b.classList.remove('busy'); if (label) label.textContent = was; } } }
 }
 export const versionInfo = () => ({ version: VERSION, released: RELEASED });
 

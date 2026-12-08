@@ -129,7 +129,8 @@ function settingsPage(root) {
       return el('section', { class: 'panel set-card about-app' }, el('h2', { class: 'set-h', text: 'About this app' }),
         el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Version' }), el('strong', { class: 'app-version' }, document.createTextNode('v' + v.version))),
         el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Released' }), el('span', {}, document.createTextNode(when))),
-        el('div', { class: 'about-acts' }, btn('Check for updates', { class: 'ghost', icon: 'refresh-cw', onclick: checkForUpdate }), btn("What's new", { class: 'ghost', icon: 'sparkles', onclick: whatsNew }))); })()));
+        el('div', { class: 'about-acts' }, btn('Check for updates', { class: 'ghost', icon: 'refresh-cw', onclick: checkForUpdate }), btn("What's new", { class: 'ghost', icon: 'sparkles', onclick: whatsNew })),
+        el('p', { class: 'upd-status', role: 'status', 'aria-live': 'polite', hidden: true })); })()));
 }
 
 // One card per tool with what it does, and chips to narrow by kind. Used on the home page and the dashboard.
@@ -516,7 +517,8 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   // When a new release takes over, refresh straight away if the person is on the home page; otherwise wait until they go back to it, so no work is lost.
   const had = !!navigator.serviceWorker.controller; let fresh = false;
   const atHome = () => routeOf().id === '';
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (atHome()) location.reload(); else { fresh = true; readyNote(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (window.pdfmoosieChecking) return; // Check for updates is running: it reports and restarts itself
+    if (atHome()) location.reload(); else { fresh = true; readyNote(); } });
   // Away from the home page, a short note offers the restart instead of doing it, so work in progress is not lost.
   function readyNote() { if (document.querySelector('.ready-note')) return; let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
     const note = el('div', { class: 'toast info update-note ready-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', { text: 'A new version of PDFMoosie is ready.' }), el('button', { type: 'button', class: 'linkbtn', text: 'Restart now', onclick: () => location.reload() })),
@@ -526,9 +528,10 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   // Checks for a newer release and waits for it to finish installing. Then asks the offline helper which release it holds:
   // a release can already have arrived in the background (when the app came back to the front) while this page still runs the older code.
   const swVersion = (w) => new Promise((done) => { if (!w) return done(''); const ch = new MessageChannel(); const t = setTimeout(() => done(''), 2000); ch.port1.onmessage = (e) => { clearTimeout(t); done(String(e.data || '')); }; try { w.postMessage({ type: 'version' }, [ch.port2]); } catch { clearTimeout(t); done(''); } });
-  window.pdfmoosieUpdate = async () => {
+  window.pdfmoosieUpdate = async (onDownload) => {
     const r = await navigator.serviceWorker.getRegistration(); if (!r) return { newer: false };
     await r.update(); const w = r.installing || r.waiting;
+    if (w) onDownload?.();
     if (w) await new Promise((done) => { const t = setTimeout(done, 45000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); done(); } }); });
     const held = await swVersion(r.active || navigator.serviceWorker.controller);
     return { newer: !!held && held !== 'v' + APP_VERSION, version: held };

@@ -523,6 +523,9 @@ const exact = {
   "Unlock to edit": "Déverrouiller pour modifier",
   "Filled forms no longer show a faint second copy behind the answers, and answers locked by another app can be unlocked and changed.": "Les formulaires remplis n'affichent plus une copie pâle derrière les réponses, et les réponses verrouillées par une autre application peuvent être déverrouillées et modifiées.",
   "Anything already printed under an empty form field, like an earlier signature, stays visible while you fill and sign.": "Tout ce qui est déjà imprimé sous un champ vide, comme une ancienne signature, reste visible pendant que vous remplissez et signez.",
+  "A new version was found. Downloading it…": "Une nouvelle version a été trouvée. Téléchargement…",
+  "Restarting…": "Redémarrage…",
+  "Check for updates shows what it is doing at each step, and restarts once without a second message.": "Rechercher des mises à jour indique ce qui se passe à chaque étape et redémarre une seule fois, sans second message.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

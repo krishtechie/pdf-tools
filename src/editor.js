@@ -304,17 +304,28 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     else mk('circle', { cx: 50, cy: 50, r: 30, fill: it.color });
     return svg;
   }
+  // The mark each tick box or choice button shows in the file (its ZapfDingbats character): 3 or 4 tick, 5 to 8 cross, l dot, n filled square, u diamond, H star.
+  const MARKS = { 3: 'check', 4: 'check', 5: 'cross', 6: 'cross', 7: 'cross', 8: 'cross', l: 'dot', n: 'square', u: 'square', H: 'check' };
+  function boxLooks() {
+    if (!st.looks) st.looks = (async () => { const m = new Map(); const { PDFDict, PDFName } = PDFLib;
+      try { const d = await libLoad(st.f); for (const [ref, obj] of d.context.enumerateIndirectObjects()) { if (!(obj instanceof PDFDict)) continue; const mk = obj.lookup(PDFName.of('MK')); if (!(mk instanceof PDFDict)) continue;
+        const ca = mk.lookup(PDFName.of('CA')); const ch = ca?.decodeText ? ca.decodeText() : ''; if (ch) m.set(`${ref.objectNumber}R${ref.generationNumber ? ref.generationNumber : ''}`, ch.trim().charAt(0)); } } catch { /* keep the default look */ }
+      return m; })();
+    return st.looks;
+  }
   // Real form fields become live inputs sitting exactly on top of the page.
   async function buildForms(p) {
     try {
       const page = await st.f.pdf.getPage(p.n); const vp = page.getViewport({ scale: 1 });
       const widgets = (await page.getAnnotations()).filter((a) => a.subtype === 'Widget' && a.fieldName && !a.hidden && ['Tx', 'Btn', 'Ch'].includes(a.fieldType));
-      const host = el('div', { class: 'ed-form' });
+      const host = el('div', { class: 'ed-form' }); const looks = widgets.some((a) => a.fieldType === 'Btn') ? await boxLooks() : null;
       for (const a of widgets) {
         const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect); const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1); let c;
         if (a.fieldType === 'Tx') { c = a.multiLine ? el('textarea', { class: 'ff' }) : el('input', { class: 'ff', type: 'text' }); c.value = a.fieldValue || ''; if (a.maxLen) c.maxLength = a.maxLen; }
         else if (a.fieldType === 'Btn' && a.checkBox) c = el('input', { class: 'ff ffc', type: 'checkbox', checked: !!a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === a.exportValue });
         else if (a.fieldType === 'Btn' && a.radioButton) c = el('input', { class: 'ff ffc', type: 'radio', name: 'ff-' + a.fieldName, value: a.buttonValue ?? '', checked: a.fieldValue != null && a.fieldValue === a.buttonValue });
+        // Tick boxes and choice buttons are drawn the way the form itself draws them: a square with a tick, a cross or a dot, or a round button.
+        if (c && c.type !== 'text' && a.fieldType === 'Btn') { const mark = MARKS[looks?.get(a.id)] || (a.radioButton ? 'dot' : 'check'); c.classList.add('ffm-' + mark, looks?.get(a.id) === 'l' || (!looks?.has(a.id) && a.radioButton) ? 'ff-round' : 'ff-square'); }
         else if (a.fieldType === 'Ch') { c = el('select', { class: 'ff', multiple: !!a.multiSelect }); if (a.combo && !a.multiSelect) c.append(el('option', { value: '', text: '' })); const cur = [a.fieldValue].flat(); for (const o of a.options || []) c.append(el('option', { value: o.displayValue, text: o.displayValue, selected: cur.includes(o.exportValue) || cur.includes(o.displayValue) })); }
         else continue;
         if (a.readOnly) c.disabled = true;

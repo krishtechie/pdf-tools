@@ -1264,3 +1264,11 @@ html[data-theme=dark] .seo-faq summary::after{background:#2a1a1c}
 .cmp-pair canvas{width:100%!important;height:auto!important;border:1px solid var(--line);border-radius:8px;display:block}.cmp-none{border:1px dashed #c9d1e3;border-radius:8px;min-height:200px;display:grid;place-items:center;padding:16px;text-align:center}
 @media(max-width:700px){.cmp-slots,.cmp-pair{grid-template-columns:1fr}.cmp-summary{position:static}.cmp-row{padding:12px}}
 html[data-theme=dark] .cmp-slot,html[data-theme=dark] .cmp-row{background:var(--card);border-color:var(--line)}html[data-theme=dark] .cmp-slot.filled{background:#12251a}html[data-theme=dark] .cmp-slot h3,html[data-theme=dark] .cmp-head,html[data-theme=dark] .cmp-row h3{color:var(--ink)}
+
+/* Form tick boxes and choice buttons, drawn like the form draws them instead of the browser's own round or square controls. */
+.ff.ffc{appearance:none;-webkit-appearance:none;background:rgba(234,240,251,.75) center/80% 80% no-repeat;border:1px solid rgba(16,43,96,.55);border-radius:1px}
+.ff.ffc.ff-round{border-radius:50%}.ff.ffc:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ff.ffc.ffm-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6' fill='none' stroke='%23111' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.ff.ffc.ffm-cross:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' fill='none' stroke='%23111' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.ff.ffc.ffm-dot:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.5' fill='%23111'/%3E%3C/svg%3E")}
+.ff.ffc.ffm-square:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E")}

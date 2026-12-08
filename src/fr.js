@@ -513,6 +513,7 @@ const exact = {
   "A new version of PDFMoosie is ready.": "Une nouvelle version de PDFMoosie est prête.",
   "Restart now": "Redémarrer maintenant",
   "Check for updates in Settings now installs a new version and restarts the app, without closing it first.": "Rechercher des mises à jour dans les Réglages installe maintenant la nouvelle version et redémarre l'application, sans avoir à la fermer.",
+  "Tick boxes in forms look like the form draws them, instead of turning into circles.": "Les cases à cocher des formulaires gardent l'aspect prévu par le formulaire au lieu de devenir des cercles.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

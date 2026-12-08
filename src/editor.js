@@ -81,7 +81,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     const hint = el('p', { class: 'muted', text: redact
       ? 'Drag over anything you want removed. Redacted pages are rebuilt as images, so the hidden content cannot be recovered or copied.'
       : 'Edit text: tap any line on the page to change it. It keeps the document\'s own font. Use the other tools to add text, notes, highlights, shapes, images or a signature, and drag items to move them.' });
-    body.replaceChildren(bar, hint, stage);
+    // Shown when the app that filled the form locked its answers, so they can be unlocked and changed here.
+    st.lockNote = el('div', { class: 'notice ed-locknote', hidden: true }, icon('lock', 18), el('span', { text: 'Some answers in this form were locked by the app that filled it, so they cannot be changed.' }),
+      btn('Unlock to edit', { class: 'ghost', icon: 'lock-open', onclick: () => { st.unlocked = true; st.lockNote.hidden = true; for (const [name, list] of st.form) for (const c of list) if (c.classList.contains('ff-locked')) { c.disabled = false; c.classList.remove('ff-locked'); st.formDirty.add(name); } } }));
+    body.replaceChildren(bar, hint, st.lockNote, stage);
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
       const pg = await st.f.pdf.getPage(n); const vp = pg.getViewport({ scale: 1 });
@@ -328,7 +331,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         else continue;
         // Tick boxes and choice buttons are drawn the way the form itself draws them: a square with a tick, a cross or a dot, or a round button.
         if (c && c.type !== 'text' && a.fieldType === 'Btn') { const mark = MARKS[looks?.get(a.id)] || (a.radioButton ? 'dot' : 'check'); c.classList.add('ffm-' + mark, looks?.get(a.id) === 'l' || (!looks?.has(a.id) && a.radioButton) ? 'ff-round' : 'ff-square'); }
-        if (a.readOnly) c.disabled = true;
+        if (a.readOnly) { c.disabled = !st.unlocked; if (!st.unlocked) { c.classList.add('ff-locked'); st.lockNote.hidden = false; } else st.formDirty.add(a.fieldName); }
         c.dataset.name = a.fieldName; c.title = a.alternativeText || a.fieldName; c.setAttribute('aria-label', a.alternativeText || a.fieldName);
         Object.assign(c.style, { left: (x / p.vw) * 100 + '%', top: (y / p.vh) * 100 + '%', width: (w / p.vw) * 100 + '%', height: (h / p.vh) * 100 + '%', fontSize: `calc(${Math.max(6, Math.min(12, h * 0.62))}px * var(--s))` });
         const list = st.form.get(a.fieldName) || []; list.push(c); st.form.set(a.fieldName, list);
@@ -344,7 +347,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     const L = PDFLib; const form = doc.getForm(); const hf = await doc.embedFont(L.StandardFonts.Helvetica);
     for (const name of st.formDirty) {
       const ctrls = st.form.get(name); let fd; try { fd = form.getField(name); } catch { continue; }
-      if (fd.isReadOnly()) continue;
+      if (fd.isReadOnly()) { if (!st.unlocked) continue; fd.disableReadOnly(); // unlocked by the person: clear the lock on the field and on each of its boxes
+        for (const w of fd.acroField.getWidgets()) { const f = w.dict.lookup(L.PDFName.of('F')); if (f instanceof L.PDFNumber) w.dict.set(L.PDFName.of('F'), L.PDFNumber.of(f.asNumber() & ~(64 | 128))); } }
       if (fd instanceof L.PDFTextField) { const v = ctrls[0].value; if (!canEncode(hf, v)) throw new UserError(`The field "${name}" has characters this form's font does not support. Use plain Latin characters, or type onto the page with Add text.`); fd.setText(v || undefined); }
       else if (fd instanceof L.PDFCheckBox) ctrls[0].checked ? fd.check() : fd.uncheck();
       else if (fd instanceof L.PDFRadioGroup) { const on = ctrls.find((c) => c.checked); const opts = fd.getOptions(); if (on) { const v = opts.includes(on.value) ? on.value : opts[ctrls.indexOf(on)]; if (v != null) fd.select(v); } }

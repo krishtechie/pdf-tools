@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '2.1', date: '2026-12-08', announce: false, items: ['Filled forms no longer show a faint second copy behind the answers, and answers locked by another app can be unlocked and changed.'] },
   { v: '2.0', date: '2026-12-08', announce: true, items: [
     'Seven new handwritten signature styles that look like real signatures.',
     'Typed signatures always show your full name, however long it is.',

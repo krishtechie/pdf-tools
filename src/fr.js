@@ -519,6 +519,9 @@ const exact = {
   "Typed signatures always show your full name, however long it is.": "Les signatures tapées affichent toujours votre nom complet, quelle que soit sa longueur.",
   "Drawn signatures look like real ink: the line gets thinner when you move quickly, and a stylus uses your pressure.": "Les signatures dessinées ressemblent à de la vraie encre : le trait s'affine quand vous allez vite, et un stylet suit votre pression.",
   "Tick boxes in forms keep the look the form gives them.": "Les cases à cocher des formulaires gardent l'aspect prévu par le formulaire.",
+  "Some answers in this form were locked by the app that filled it, so they cannot be changed.": "Certaines réponses de ce formulaire ont été verrouillées par l'application qui l'a rempli, elles ne peuvent donc pas être modifiées.",
+  "Unlock to edit": "Déverrouiller pour modifier",
+  "Filled forms no longer show a faint second copy behind the answers, and answers locked by another app can be unlocked and changed.": "Les formulaires remplis n'affichent plus une copie pâle derrière les réponses, et les réponses verrouillées par une autre application peuvent être déverrouillées et modifiées.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

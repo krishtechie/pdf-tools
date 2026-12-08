@@ -217,8 +217,36 @@ export function signDoc(doc) {
   try { doc.setProducer('PDFMoosie'); const c = doc.getCreator(); if (!c || /^pdf-lib\b/i.test(c)) doc.setCreator('PDFMoosie'); if (!doc.getAuthor()) doc.setAuthor('PDFMoosie'); } catch { /* unusual info section, leave it */ }
 }
 
+// Some files arrive with an embedded font whose data is damaged. Browsers quietly use a stand-in font, but Adobe Reader shows
+// "Cannot extract the embedded font". The damaged copy is removed on saving, so every reader uses its own matching font
+// (the letter widths stored in the file are kept, so the text keeps its place). Fonts that are fine are never touched.
+async function inflates(bytes) {
+  if (typeof DecompressionStream === 'undefined') return true;
+  try { const rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(); for (;;) { const { done } = await rd.read(); if (done) return true; } } catch { return false; }
+}
+export async function dropBrokenFonts(doc) {
+  const { PDFName, PDFDict, PDFRawStream } = PDFLib; const N = (k) => PDFName.of(k); let fixed = 0;
+  try {
+    const all = doc.context.enumerateIndirectObjects();
+    for (const [, d] of all) {
+      if (!(d instanceof PDFDict) || d.get(N('Type')) !== N('FontDescriptor')) continue;
+      for (const key of ['FontFile', 'FontFile2', 'FontFile3']) {
+        const ref = d.get(N(key)); const st = ref && doc.context.lookup(ref); if (!(st instanceof PDFRawStream) || st.dict.get(N('Filter')) !== N('FlateDecode')) continue;
+        if (await inflates(st.contents)) continue;
+        d.delete(N(key)); doc.context.delete(ref); fixed++;
+        // Without its own data the font is asked for by its plain name, not the "ABCDEF+" name of the embedded piece.
+        const plain = (v) => (v instanceof PDFName ? N(v.decodeText().replace(/^[A-Z]{6}\+/, '')) : v);
+        const fn = d.get(N('FontName')); if (fn) d.set(N('FontName'), plain(fn));
+        for (const [, f] of all) if (f instanceof PDFDict && f.get(N('Type')) === N('Font') && f.get(N('BaseFont')) === fn) f.set(N('BaseFont'), plain(fn));
+      }
+    }
+  } catch { /* leave the file as it is */ }
+  return fixed;
+}
+
 export async function saveDoc(doc) {
   if (getSetting('clean', false)) stripMetadata(doc); else signDoc(doc);
+  await dropBrokenFonts(doc);
   const bytes = await doc.save({ useObjectStreams: true });
   return new Blob([bytes], { type: 'application/pdf' });
 }

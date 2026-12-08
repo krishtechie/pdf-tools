@@ -526,6 +526,7 @@ const exact = {
   "A new version was found. Downloading it…": "Une nouvelle version a été trouvée. Téléchargement…",
   "Restarting…": "Redémarrage…",
   "Check for updates shows what it is doing at each step, and restarts once without a second message.": "Rechercher des mises à jour indique ce qui se passe à chaque étape et redémarre une seule fois, sans second message.",
+  "Files that arrive with a damaged built-in font are repaired when saved, so Adobe Reader no longer warns about them.": "Les fichiers qui arrivent avec une police intégrée endommagée sont réparés à l'enregistrement, de sorte qu'Adobe Reader n'affiche plus d'avertissement.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

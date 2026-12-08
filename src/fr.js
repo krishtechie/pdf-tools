@@ -522,6 +522,7 @@ const exact = {
   "Some answers in this form were locked by the app that filled it, so they cannot be changed.": "Certaines réponses de ce formulaire ont été verrouillées par l'application qui l'a rempli, elles ne peuvent donc pas être modifiées.",
   "Unlock to edit": "Déverrouiller pour modifier",
   "Filled forms no longer show a faint second copy behind the answers, and answers locked by another app can be unlocked and changed.": "Les formulaires remplis n'affichent plus une copie pâle derrière les réponses, et les réponses verrouillées par une autre application peuvent être déverrouillées et modifiées.",
+  "Anything already printed under an empty form field, like an earlier signature, stays visible while you fill and sign.": "Tout ce qui est déjà imprimé sous un champ vide, comme une ancienne signature, reste visible pendant que vous remplissez et signez.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

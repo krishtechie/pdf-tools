@@ -331,6 +331,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         else continue;
         // Tick boxes and choice buttons are drawn the way the form itself draws them: a square with a tick, a cross or a dot, or a round button.
         if (c && c.type !== 'text' && a.fieldType === 'Btn') { const mark = MARKS[looks?.get(a.id)] || (a.radioButton ? 'dot' : 'check'); c.classList.add('ffm-' + mark, looks?.get(a.id) === 'l' || (!looks?.has(a.id) && a.radioButton) ? 'ff-round' : 'ff-square'); }
+        // pdf.js draws read-only answers on the page itself, so a filled one gets a solid box to hide that copy. Everything else stays see-through,
+        // so whatever is printed under an empty field (an old signature, a stamp) is visible while you work.
+        if (a.readOnly && (a.fieldType === 'Tx' ? !!a.fieldValue : a.fieldValue && a.fieldValue !== 'Off')) c.classList.add('ff-cover');
         if (a.readOnly) { c.disabled = !st.unlocked; if (!st.unlocked) { c.classList.add('ff-locked'); st.lockNote.hidden = false; } else st.formDirty.add(a.fieldName); }
         c.dataset.name = a.fieldName; c.title = a.alternativeText || a.fieldName; c.setAttribute('aria-label', a.alternativeText || a.fieldName);
         Object.assign(c.style, { left: (x / p.vw) * 100 + '%', top: (y / p.vh) * 100 + '%', width: (w / p.vw) * 100 + '%', height: (h / p.vh) * 100 + '%', fontSize: `calc(${Math.max(6, Math.min(12, h * 0.62))}px * var(--s))` });

@@ -1283,7 +1283,7 @@ html[data-theme=dark] .cmp-slot,html[data-theme=dark] .cmp-row{background:var(--
 /* Signature styles: each name is shrunk to fit its box so long names show in full. */
 .sig-styles{max-height:min(46vh,360px);overflow:auto;padding:2px}.sig-style{text-overflow:clip;display:flex;align-items:center;font-size:34px}
 
-/* Form answers cover the page's own drawing of the same answer completely, so no faint second copy shows through. */
-.ff{background-color:#eef3fc}.ff.ffc{background-color:#eef3fc}
-.ff:disabled{opacity:1;color:#111;-webkit-text-fill-color:#111}.ff.ff-locked{background-color:#f2f2f4;cursor:not-allowed}
+/* A filled read-only answer is drawn on the page by pdf.js too; its box is solid so no faint second copy shows. Other boxes stay see-through. */
+.ff.ff-cover{background-color:#eef3fc}.ff.ff-locked.ff-cover{background-color:#f2f2f4}
+.ff:disabled{opacity:1;color:#111;-webkit-text-fill-color:#111}.ff.ff-locked{cursor:not-allowed}
 .ed-locknote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.ed-locknote[hidden]{display:none}.ed-locknote>span{flex:1;min-width:200px}

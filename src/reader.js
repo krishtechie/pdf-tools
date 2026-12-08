@@ -11,7 +11,7 @@ export function reader(root) {
   const st = { f: null, pages: [], zoom: 'width', scale: 1, rot: 0, cur: 1, rendered: new Set(), find: { q: '', hits: [], at: -1, text: [] }, nav: 0, hold: 0, panel: window.innerWidth > 900 };
   let ui = {}, stage, panel, io, thumbIo, lib;
 
-  body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF to read', onFiles: async ([file]) => {
+  body.append(dropzone({ accept: 'application/pdf,.pdf,.docx', label: 'Select a PDF to read', onFiles: async ([file]) => {
     body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
     try { st.f = await readPdf(file); rememberPdf(file);
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }

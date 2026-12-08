@@ -41,7 +41,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : startSign || fill ? 'select' : 'edittext', font: 'Arimo', size: 12, bold: false, italic: false, color: '#111827', stroke: 2.5, form: new Map(), formDirty: new Set() };
   let stage, toolBtns = {}, ui = {}, io;
 
-  body.append(dropzone({ accept: 'application/pdf,.pdf', label: 'Select a PDF file', onFiles: async ([file]) => {
+  body.append(dropzone({ accept: 'application/pdf,.pdf,.docx', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
     try { st.f = await readPdf(file); rememberPdf(file);
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
@@ -102,6 +102,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   function onKey(e) {
     if (!stage.isConnected) return document.removeEventListener('keydown', onKey);
+    const typing = st.sel?.editing || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing) { const k = e.key.toLowerCase();
+      if (k === 'c' && st.sel && COPYABLE.includes(st.sel.type) && !String(getSelection()).trim()) { const c = {}; for (const key in st.sel) if (!['node', 'txt', 'cover', 'hit', 'editing', 'el'].includes(key)) c[key] = st.sel[key]; st.clip = c; st.clipN = 0; toast('Copied. Press Ctrl+V to paste it.'); return; }
+      if (k === 'v' && st.clip) { e.preventDefault(); pasteClip(); return; }
+      if (k === 'd' && st.sel) { e.preventDefault(); copyOf(st.sel); return; } }
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel && !st.sel.editing && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); remove(st.sel); }
   }
   function layout(quick) {
@@ -174,8 +179,22 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     if (it.type === 'image') it.node.append(el('img', { src: it.url, alt: '', draggable: false }));
     if (it.type === 'stamp') it.node.append(stampSvg(it));
     it.node.append(el('button', { type: 'button', class: 'del', title: 'Delete', 'aria-label': 'Delete' }, icon('x', 12)));
+    it.node.append(el('button', { type: 'button', class: 'dup', title: 'Copy', 'aria-label': 'Copy' }, icon('copy', 12)));
     if (it.type !== 'text') it.node.append(el('div', { class: 'handle' }));
     bindItem(it); p.ov.append(it.node); st.items.push(it); place(it); return it;
+  }
+  // A copy of a text box, picture, signature, mark or shape. It keeps the look of the original and can be dragged anywhere, also to another page.
+  const COPYABLE = ['text', 'image', 'stamp', 'rect', 'ellipse'];
+  function copyOf(it, page = it.page, dx = 12, dy = 12) {
+    if (!it || !COPYABLE.includes(it.type)) return null; if (it.editing) endEdit(it); if (!st.items.includes(it) && it.type === 'text' && !it.text) return null;
+    const c = {}; for (const k in it) if (!['node', 'txt', 'cover', 'hit', 'editing', 'el'].includes(k)) c[k] = it[k];
+    const p = st.pages[page]; c.page = page; c.x = Math.max(0, Math.min(p.vw - 20, it.x + dx)); c.y = Math.max(0, Math.min(p.vh - 12, it.y + dy));
+    const made = addItem(c); pick(made); return made;
+  }
+  function pasteClip() {
+    const src = st.clip; if (!src) return; const mid = window.innerHeight / 2; let page = src.page, best = Infinity; // onto the page in the middle of the screen
+    st.pages.forEach((q, i) => { const r = q.wrap.getBoundingClientRect(); const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid)); if (d < best) { best = d; page = i; } });
+    st.clipN = (st.clipN || 0) + 1; const made = copyOf(src, page, 12 * st.clipN, 12 * st.clipN); if (made) made.node.scrollIntoView({ block: 'nearest' });
   }
   function remove(it) {
     const i = st.items.indexOf(it); if (i >= 0) st.items.splice(i, 1); (it.node || it.el)?.remove(); if (st.sel === it) st.sel = null;
@@ -221,6 +240,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     n.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (e.target.closest('.del')) { remove(it); return; }
+      if (e.target.closest('.dup')) { e.preventDefault(); copyOf(it); return; }
       if (it.editing) return;
       const was = st.sel === it; pick(it); e.preventDefault();
       let p = st.pages[it.page]; const resize = e.target.classList.contains('handle');

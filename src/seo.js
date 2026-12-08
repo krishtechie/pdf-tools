@@ -261,6 +261,16 @@ export const PAGES = {
     faq: [['How do I scan a document with my phone?', 'Open Scan to PDF in your phone\'s browser, tap Use camera, photograph each page and create the PDF.'],
       ['Can I make the scan searchable?', 'Yes. Open the scanned PDF in OCR PDF to add searchable text.']],
   },
+  'word-to-pdf': {
+    kw: 'convert Word to PDF', title: t('Word to PDF converter online free, no upload'), h1: 'Word to PDF',
+    desc: 'Convert Word .docx documents to PDF in your browser, then fill and sign them. Free and private: your document is never uploaded.',
+    intro: 'Word to PDF turns a .docx document into a PDF on your own device. The text stays sharp and searchable, with your headings, lists, tables, pictures, headers and footers. Afterwards you can type on it, tick boxes and sign it with Fill and sign.',
+    steps: ['Select your Word document (.docx).', 'Wait a moment while the pages are laid out.', 'Download the PDF, or open it in Fill and sign to complete and sign it.'],
+    why: ['Private: contracts and letters are converted on your device, not on a server.', 'Text stays real text, so the PDF is sharp, small and searchable.', 'Goes straight into Fill and sign, Edit PDF or any other tool.'],
+    faq: [['Will the PDF look exactly like it does in Word?', 'Usually very close. Page breaks and spacing can differ a little, mostly in documents with complex layouts or unusual fonts, so check the pages before you send it.'],
+      ['Can I convert older .doc files?', 'No. Only .docx files work. Open the .doc file in Word or Google Docs and save it as .docx first.'],
+      ['Can I fill in and sign a Word form?', 'Yes. Convert it, then open the PDF in Fill and sign to type your answers, tick boxes and add your signature.']],
+  },
   'text-to-pdf': {
     kw: 'convert text to PDF', title: t('Text to PDF converter online free'), h1: 'Text to PDF',
     desc: 'Paste text or open a .txt file and turn it into a neat PDF. Choose the font, size and page size. Free, private and instant.',
@@ -367,7 +377,7 @@ export const RELATED = {
   'pdf-to-text': ['ocr-pdf', 'pdf-to-jpg', 'pdf-to-powerpoint', 'text-to-pdf'], 'pdf-to-powerpoint': ['pdf-to-jpg', 'pdf-to-text', 'compress-pdf', 'merge-pdf'],
   'protect-pdf': ['unlock-pdf', 'redact-pdf', 'remove-pdf-metadata', 'sign-pdf'], 'remove-pdf-metadata': ['redact-pdf', 'protect-pdf', 'flatten-pdf', 'compress-pdf'],
   'unlock-pdf': ['protect-pdf', 'remove-pdf-metadata', 'edit-pdf', 'compress-pdf'], 'read-pdf': ['edit-pdf', 'compare-pdf', 'ocr-pdf', 'sign-pdf'],
-  'compare-pdf': ['read-pdf', 'ocr-pdf', 'merge-pdf', 'redact-pdf'],
+  'compare-pdf': ['read-pdf', 'ocr-pdf', 'merge-pdf', 'redact-pdf'], 'word-to-pdf': ['fill-pdf-form', 'sign-pdf', 'edit-pdf', 'text-to-pdf'],
 };
 for (const s of ['png-to-pdf', 'webp-to-pdf', 'gif-to-pdf', 'bmp-to-pdf', 'tiff-to-pdf', 'heic-to-pdf']) RELATED[s] = ['jpg-to-pdf', 'scan-to-pdf', 'merge-pdf', 'compress-pdf'];
 RELATED['pdf-to-png'] = ['pdf-to-jpg', 'png-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'];

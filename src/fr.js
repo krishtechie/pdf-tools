@@ -527,6 +527,12 @@ const exact = {
   "Restarting…": "Redémarrage…",
   "Check for updates shows what it is doing at each step, and restarts once without a second message.": "Rechercher des mises à jour indique ce qui se passe à chaque étape et redémarre une seule fois, sans second message.",
   "Files that arrive with a damaged built-in font are repaired when saved, so Adobe Reader no longer warns about them.": "Les fichiers qui arrivent avec une police intégrée endommagée sont réparés à l'enregistrement, de sorte qu'Adobe Reader n'affiche plus d'avertissement.",
+  "Word to PDF": "Word en PDF", "Turn a Word document into a PDF, ready to fill and sign.": "Transformez un document Word en PDF, prêt à remplir et à signer.", "Select a Word document": "Sélectionner un document Word", "Select a PDF or Word file": "Sélectionner un fichier PDF ou Word",
+  "Turning your document into a PDF…": "Transformation de votre document en PDF…", "Reading the document": "Lecture du document", "Works with .docx files. The document is converted on your device and is never uploaded.": "Fonctionne avec les fichiers .docx. Le document est converti sur votre appareil et n'est jamais téléversé.",
+  "Check the pages before you send it: page breaks and spacing can differ a little from Word. To type on it or sign it, open it in Fill and sign.": "Vérifiez les pages avant l'envoi : les sauts de page et les espacements peuvent différer un peu de Word. Pour y écrire ou le signer, ouvrez-le dans Remplir et signer.",
+  "New tool: Word to PDF turns a .docx document into a PDF on your device.": "Nouvel outil : Word en PDF transforme un document .docx en PDF sur votre appareil.", "Fill and sign, Edit PDF and the other PDF tools now open Word documents directly, so you can fill in and sign a Word form.": "Remplir et signer, Modifier le PDF et les autres outils PDF ouvrent maintenant les documents Word directement, pour remplir et signer un formulaire Word.",
+  "Copy": "Copier", "Copied. Press Ctrl+V to paste it.": "Copié. Appuyez sur Ctrl+V pour le coller.",
+  "Copy a text box, signature, picture or mark in Edit PDF and Fill and sign with the new copy button, or with Ctrl+C and Ctrl+V.": "Copiez une zone de texte, une signature, une image ou une marque dans Modifier le PDF et Remplir et signer avec le nouveau bouton de copie, ou avec Ctrl+C et Ctrl+V.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

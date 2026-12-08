@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '2.5', date: '2026-12-08', announce: true, items: ['New tool: Word to PDF turns a .docx document into a PDF on your device.', 'Fill and sign, Edit PDF and the other PDF tools now open Word documents directly, so you can fill in and sign a Word form.', 'Copy a text box, signature, picture or mark in Edit PDF and Fill and sign with the new copy button, or with Ctrl+C and Ctrl+V.'] },
   { v: '2.4', date: '2026-12-08', announce: false, items: ['Files that arrive with a damaged built-in font are repaired when saved, so Adobe Reader no longer warns about them.'] },
   { v: '2.3', date: '2026-12-08', announce: false, items: ['Check for updates shows what it is doing at each step, and restarts once without a second message.'] },
   { v: '2.2', date: '2026-12-08', announce: false, items: ['Anything already printed under an empty form field, like an earlier signature, stays visible while you fill and sign.'] },

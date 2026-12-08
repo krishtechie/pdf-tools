@@ -7,7 +7,7 @@ export const SLUGS = {
   'delete-pages': 'delete-pdf-pages', 'extract-pages': 'extract-pdf-pages', 'insert-pages': 'insert-pdf-pages',
   edit: 'edit-pdf', sign: 'sign-pdf', forms: 'fill-pdf-form', watermark: 'add-watermark-to-pdf', numbers: 'add-page-numbers-to-pdf',
   'header-footer': 'add-header-and-footer-to-pdf', redact: 'redact-pdf', compress: 'compress-pdf', ocr: 'ocr-pdf', flatten: 'flatten-pdf',
-  'jpg-to-pdf': 'jpg-to-pdf', scan: 'scan-to-pdf', 'text-to-pdf': 'text-to-pdf', 'pdf-to-jpg': 'pdf-to-jpg', 'pdf-to-text': 'pdf-to-text',
+  'jpg-to-pdf': 'jpg-to-pdf', scan: 'scan-to-pdf', 'word-to-pdf': 'word-to-pdf', 'text-to-pdf': 'text-to-pdf', 'pdf-to-jpg': 'pdf-to-jpg', 'pdf-to-text': 'pdf-to-text',
   'pdf-to-ppt': 'pdf-to-powerpoint', protect: 'protect-pdf', metadata: 'remove-pdf-metadata', unlock: 'unlock-pdf',
   about: 'about', privacy: 'privacy', terms: 'terms',
 };

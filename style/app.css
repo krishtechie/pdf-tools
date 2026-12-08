@@ -1293,3 +1293,8 @@ html[data-theme=dark] .cmp-slot,html[data-theme=dark] .cmp-row{background:var(--
 .upd-status.ok{background:#e3f5ea;color:#0b5f34}.upd-status.bad{background:#fde8e6;color:#a11d18}
 @media(prefers-reduced-motion:reduce){.btn.busy svg{animation:none}}
 html[data-theme=dark] .upd-status{background:#1c2536;color:var(--ink)}html[data-theme=dark] .upd-status.ok{background:#12251a;color:#8fd9ae}html[data-theme=dark] .upd-status.bad{background:#2a1517;color:#f3a6a1}
+
+/* Copy button on a selected item in the editor */
+.item .dup{display:none;position:absolute}
+.item.sel .dup{display:grid;place-items:center;top:-13px;right:15px;width:24px;height:24px;border-radius:50%;border:0;background:var(--navy,#102B60);color:#fff;cursor:pointer;padding:0}
+.item.editing .dup{display:none}

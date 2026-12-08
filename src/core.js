@@ -148,6 +148,8 @@ export const XFA_ONLY = (name) => `"${name}" is an Adobe dynamic form. Open it w
 
 // Reads a File into {name, bytes, password, pdf, pages}. Prompts for a password when needed.
 export async function readPdf(file) {
+  // A Word document is turned into a PDF first, on the device, so every PDF tool can work with it.
+  if (/\.docx$/i.test(file.name || '')) file = await (await import('./word.js')).docxToPdf(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   let password;
   for (;;) {
@@ -498,7 +500,7 @@ export function fileTool(root, cfg) {
   const body = el('div', { class: 'tool-body' });
   root.append(body);
   const kind = cfg.kind || 'pdf';
-  const accept = cfg.accept || 'application/pdf,.pdf';
+  const accept = cfg.accept || 'application/pdf,.pdf,.docx';
   const morePicker = el('input', { type: 'file', accept, multiple: true, hidden: true, onchange: () => { const f = [...morePicker.files]; morePicker.value = ''; add(f); } });
 
   async function add(list) {

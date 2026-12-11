@@ -20,8 +20,9 @@ const fail = (why) => chrome.tabs.create({ url: chrome.runtime.getURL('failed.ht
 
 async function openPdf(url) {
   if (!/^https?:/i.test(url)) return fail('local');
-  let res; try { res = await fetch(url, { credentials: 'include', cache: 'force-cache' }); } catch { return fail('blocked'); }
-  if (!res.ok) return fail('blocked');
+  // First as the person's own browser would ask for it. A link to another site is often only readable without sign-in details, so that is tried next.
+  let res; for (const credentials of ['include', 'omit']) { try { res = await fetch(url, { credentials, cache: credentials === 'include' ? 'force-cache' : 'default' }); if (res.ok) break; } catch { res = null; } }
+  if (!res || !res.ok) return fail('blocked');
   if (+res.headers.get('content-length') > LIMIT) return fail('large');
   const bytes = new Uint8Array(await res.arrayBuffer()); if (bytes.length > LIMIT) return fail('large');
   if (String.fromCharCode(...bytes.subarray(0, 1024)).indexOf('%PDF-') < 0) return fail('notpdf');

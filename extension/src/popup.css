@@ -32,3 +32,4 @@ h2{margin:0 0 8px;font-size:12.5px;font-weight:500;color:#56607a}
 .link{display:block;margin:14px auto 0;border:0;background:none;font-weight:600;font-size:13.5px;color:#0e2247;text-decoration:underline;text-underline-offset:3px;padding:4px 8px}
 footer{display:flex;align-items:center;gap:6px;padding:9px 14px;background:#fff;border-top:1px solid #e1e5ef;font-size:12.5px;color:#56607a}
 footer span:first-child{color:#1b7a4c;display:grid}
+.tab-txt span.wrap{white-space:normal}

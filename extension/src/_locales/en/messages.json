@@ -1,20 +1,67 @@
 {
- "name": { "message": "PDFMoosie: private PDF tools" },
- "description": { "message": "Open any PDF in PDFMoosie to edit, fill, sign, merge or compress it. Files are processed on your device, not uploaded." },
- "openIn": { "message": "Open in PDFMoosie" },
- "openSite": { "message": "Open PDFMoosie" },
- "find": { "message": "Find a tool" },
- "mostUsed": { "message": "Most used" },
- "results": { "message": "Tools" },
- "none": { "message": "No tool matches that. Try another word." },
- "all": { "message": "See all $COUNT$ tools", "placeholders": { "count": { "content": "$1" } } },
- "private": { "message": "Nothing uploaded. Files stay on your device." },
- "tabIsPdf": { "message": "This tab is a PDF" },
- "failH": { "message": "This PDF could not be opened from here" },
- "failP": { "message": "The site it is on did not let the extension fetch it, which is common for pages behind a sign-in. Download the PDF, then open it in PDFMoosie." },
- "failLocalP": { "message": "Files on your computer cannot be fetched by the extension. Open PDFMoosie and choose the file there." },
- "failLargeH": { "message": "This PDF is too large to hand over" },
- "failLargeP": { "message": "Files over 60 MB are better downloaded first. Download the PDF, then open it in PDFMoosie." },
- "failNotPdfH": { "message": "That link is not a PDF" },
- "failNotPdfP": { "message": "The address ends in .pdf but what came back was something else, often a sign-in page. Download the PDF, then open it in PDFMoosie." }
+ "name": {
+  "message": "PDFMoosie: private PDF tools"
+ },
+ "description": {
+  "message": "Open any PDF in PDFMoosie to edit, fill, sign, merge or compress it. Files are processed on your device, not uploaded."
+ },
+ "openIn": {
+  "message": "Open in PDFMoosie"
+ },
+ "openSite": {
+  "message": "Open PDFMoosie"
+ },
+ "find": {
+  "message": "Find a tool"
+ },
+ "mostUsed": {
+  "message": "Most used"
+ },
+ "results": {
+  "message": "Tools"
+ },
+ "none": {
+  "message": "No tool matches that. Try another word."
+ },
+ "all": {
+  "message": "See all $COUNT$ tools",
+  "placeholders": {
+   "count": {
+    "content": "$1"
+   }
+  }
+ },
+ "private": {
+  "message": "Nothing uploaded. Files stay on your device."
+ },
+ "tabIsPdf": {
+  "message": "This tab is a PDF"
+ },
+ "failH": {
+  "message": "This PDF could not be opened from here"
+ },
+ "failP": {
+  "message": "The site it is on did not let the extension fetch it, which is common for pages behind a sign-in. Download the PDF, then open it in PDFMoosie."
+ },
+ "failLocalP": {
+  "message": "Files on your computer cannot be fetched by the extension. Open PDFMoosie and choose the file there."
+ },
+ "failLargeH": {
+  "message": "This PDF is too large to hand over"
+ },
+ "failLargeP": {
+  "message": "Files over 60 MB are better downloaded first. Download the PDF, then open it in PDFMoosie."
+ },
+ "failNotPdfH": {
+  "message": "That link is not a PDF"
+ },
+ "failNotPdfP": {
+  "message": "The address ends in .pdf but what came back was something else, often a sign-in page. Download the PDF, then open it in PDFMoosie."
+ },
+ "localH": {
+  "message": "This PDF is on your computer"
+ },
+ "localP": {
+  "message": "Extensions cannot read files on your computer. Open PDFMoosie and choose the file there."
+ }
 }

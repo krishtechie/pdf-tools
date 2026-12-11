@@ -24,8 +24,11 @@ $('q').addEventListener('input', draw); $('q').addEventListener('keydown', (e) =
 // Is the tab the person is looking at a PDF? Only its address is looked at, never its content.
 chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
   const url = tab && tab.url || ''; let path = ''; try { path = new URL(url).pathname; } catch { return; }
-  if (!/^https?:$/.test(new URL(url).protocol) || !/\.pdf$/i.test(path)) return;
+  if (!/\.pdf$/i.test(path)) return; const proto = new URL(url).protocol;
   let name = ''; try { name = decodeURIComponent(path.split('/').pop()); } catch { name = path.split('/').pop(); }
+  if (proto === 'file:') { // a PDF on this computer: an extension may not read it, so the person picks it on the site instead
+    $('tab-h').textContent = m('localH'); $('tab-name').textContent = m('localP'); $('tab-name').classList.add('wrap'); $('open').replaceChildren(svg('upload', 16), document.createTextNode(m('openSite'))); $('open').onclick = () => go('read-pdf'); $('tab').hidden = false; return; }
+  if (!/^https?:$/.test(proto)) return;
   $('tab-name').textContent = name; $('tab').hidden = false;
   $('open').onclick = async () => { $('open').disabled = true; await chrome.runtime.sendMessage({ type: 'open', url }); window.close(); };
 }).catch(() => {});

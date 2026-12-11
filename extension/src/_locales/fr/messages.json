@@ -57,5 +57,11 @@
  },
  "failNotPdfP": {
   "message": "L'adresse se termine par .pdf, mais la réponse était autre chose, souvent une page de connexion. Téléchargez le PDF, puis ouvrez-le dans PDFMoosie."
+ },
+ "localH": {
+  "message": "Ce PDF est sur votre ordinateur"
+ },
+ "localP": {
+  "message": "Les extensions ne peuvent pas lire les fichiers de votre ordinateur. Ouvrez PDFMoosie et choisissez le fichier."
  }
 }

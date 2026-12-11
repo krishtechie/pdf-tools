@@ -31,7 +31,9 @@ export function initAccount() {
   // Asks the server who is signed in. With no connection, the person stays signed in as far as this device knows, marked offline.
   const check = () => api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; auth.offline = false; announce(); if (auth.user) sync(); })
     .catch((e) => { if (e.kind !== 'offline') return; /* otherwise: no account service on this host */ const kept = auth.user || keptProfile(); if (kept) { auth.user = kept; auth.offline = true; announce(); } });
-  auth.ready = check();
+  // Someone who was signed in on this device sees their own picture and menu straight away, from the copy kept here, while the server confirms it. If the server says they are signed out, the Sign in button comes back.
+  const before = keptProfile(); if (before && !auth.user) { auth.user = before; auth.early = true; }
+  auth.ready = check().finally(() => { auth.early = false; });
   // The moment the connection drops or returns, the app says so and catches up by itself.
   window.addEventListener('offline', () => { if (auth.user && !auth.offline) { auth.offline = true; announce(); } });
   window.addEventListener('online', () => { if (auth.offline || !auth.settled) { auth.ready = check(); } });

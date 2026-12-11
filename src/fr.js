@@ -538,6 +538,7 @@ const exact = {
   "PDFMoosie opens PDF files, Word documents and pictures.": "PDFMoosie ouvre les fichiers PDF, les documents Word et les images.",
   "The installed app can open files directly: choose Open with PDFMoosie on a computer, or Share to PDFMoosie on an Android phone.": "L'application installée peut ouvrir les fichiers directement : choisissez Ouvrir avec PDFMoosie sur un ordinateur, ou Partager vers PDFMoosie sur un téléphone Android.",
   "Edit PDF and Fill and sign: bring to front, send to back, and remove everything you added in one step.": "Modifier le PDF et Remplir et signer : mettre au premier plan, mettre à l'arrière-plan et retirer tout ce que vous avez ajouté en une seule étape.",
+  "Your profile shows the moment the app opens, with no Sign in button first.": "Votre profil s'affiche dès l'ouverture de l'application, sans bouton Se connecter au préalable.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -46,4 +46,6 @@
 # Never serve repository internals.
 RedirectMatch 404 /\.git
 RedirectMatch 404 ^/tools/
+# The browser extension is built from this folder and published in the Chrome Web Store. It is not part of the site.
+RedirectMatch 404 ^/extension/
 Options -Indexes

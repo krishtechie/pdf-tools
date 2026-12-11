@@ -1,0 +1,61 @@
+{
+ "name": {
+  "message": "PDFMoosie : outils PDF privés"
+ },
+ "description": {
+  "message": "Ouvrez un PDF dans PDFMoosie pour le modifier, le signer ou le fusionner. Traité sur votre appareil, sans téléversement."
+ },
+ "openIn": {
+  "message": "Ouvrir dans PDFMoosie"
+ },
+ "openSite": {
+  "message": "Ouvrir PDFMoosie"
+ },
+ "find": {
+  "message": "Trouver un outil"
+ },
+ "mostUsed": {
+  "message": "Les plus utilisés"
+ },
+ "results": {
+  "message": "Outils"
+ },
+ "none": {
+  "message": "Aucun outil ne correspond. Essayez un autre mot."
+ },
+ "all": {
+  "message": "Voir les $COUNT$ outils",
+  "placeholders": {
+   "count": {
+    "content": "$1"
+   }
+  }
+ },
+ "private": {
+  "message": "Rien n'est téléversé. Les fichiers restent sur votre appareil."
+ },
+ "tabIsPdf": {
+  "message": "Cet onglet est un PDF"
+ },
+ "failH": {
+  "message": "Ce PDF n'a pas pu être ouvert d'ici"
+ },
+ "failP": {
+  "message": "Le site qui l'héberge n'a pas laissé l'extension le récupérer, ce qui est courant pour les pages protégées par une connexion. Téléchargez le PDF, puis ouvrez-le dans PDFMoosie."
+ },
+ "failLocalP": {
+  "message": "L'extension ne peut pas récupérer les fichiers de votre ordinateur. Ouvrez PDFMoosie et choisissez le fichier."
+ },
+ "failLargeH": {
+  "message": "Ce PDF est trop volumineux pour être transmis"
+ },
+ "failLargeP": {
+  "message": "Il vaut mieux télécharger d'abord les fichiers de plus de 60 Mo. Téléchargez le PDF, puis ouvrez-le dans PDFMoosie."
+ },
+ "failNotPdfH": {
+  "message": "Ce lien n'est pas un PDF"
+ },
+ "failNotPdfP": {
+  "message": "L'adresse se termine par .pdf, mais la réponse était autre chose, souvent une page de connexion. Téléchargez le PDF, puis ouvrez-le dans PDFMoosie."
+ }
+}

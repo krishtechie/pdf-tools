@@ -94,6 +94,16 @@ async function incoming(files) {
 }
 window.pdfmoosieIncoming = incoming;
 if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => { if (p.files?.length) incoming(await Promise.all(p.files.map((h) => h.getFile()))); });
+// The PDFMoosie browser extension hands over a PDF the person chose to open. It arrives from this same window, never from another site.
+window.addEventListener('message', (e) => {
+  if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
+  if (e.data.type === 'pdfmoosie-ext:hello') { window.postMessage({ type: 'pdfmoosie-ext:ready' }, location.origin); return; }
+  if (e.data.type !== 'pdfmoosie-ext:file' || !(e.data.buffer instanceof ArrayBuffer) || !e.data.buffer.byteLength) return;
+  const name = String(e.data.name || 'document.pdf').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 120) || 'document.pdf';
+  incoming([new File([e.data.buffer], /\.pdf$/i.test(name) ? name : name + '.pdf', { type: 'application/pdf' })]);
+});
+// A link straight to the list of tools on the home page.
+function jumpToTools() { if (new URLSearchParams(location.search).get('go') !== 'tools') return; history.replaceState(null, '', location.pathname); setTimeout(() => document.getElementById('tools')?.scrollIntoView({ block: 'start' }), 60); }
 // Shared from another app on a phone: the offline helper keeps the files on the device for a moment, and they are picked up here.
 async function takeShared() {
   if (!new URLSearchParams(location.search).has('shared')) return; history.replaceState(null, '', location.pathname);
@@ -526,7 +536,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); if (href === location.pathname && !location.hash) { window.scrollTo(0, 0); return; }
   history.pushState(null, '', href); route();
 });
-route(); takeShared();
+route(); takeShared(); jumpToTools();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).

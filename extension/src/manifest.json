@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "PDFMoosie",
+  "description": "__MSG_description__",
+  "version": "1.0.0",
+  "default_locale": "en",
+  "homepage_url": "__BASE__/",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "PDFMoosie", "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["contextMenus", "activeTab"],
+  "host_permissions": ["__BASE__/*"],
+  "content_scripts": [{ "matches": ["__BASE__/*"], "js": ["bridge.js"], "run_at": "document_idle" }],
+  "minimum_chrome_version": "116"
+}

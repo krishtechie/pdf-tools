@@ -2,7 +2,7 @@
 // from that set, and a new release is fetched in the background and used from the next time the app opens (or right away on the home page).
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
 // Release number: keep it the same as VERSION in src/version.js.
-const VERSION = 'v2.5';
+const VERSION = 'v2.6';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'src/version.js', 'src/notify.js', 'src/routes.js', 'src/seo.js', 'src/pagetools.js', 'src/compare.js', 'src/word.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
@@ -30,6 +30,13 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request; const url = new URL(req.url);
+  // Files shared to the installed app from another app. They are kept on this device for a moment and handed to the page; nothing is sent to the server.
+  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname === new URL('share-file', self.location).pathname) {
+    e.respondWith((async () => { try { const form = await req.formData(); const c = await caches.open('pm-share'); for (const k of await c.keys()) await c.delete(k); let i = 0;
+      for (const f of form.getAll('files')) if (f && f.size) await c.put(new URL('shared/' + i++, self.location).href, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'file') } })); } catch { /* open the app anyway */ }
+      return Response.redirect(new URL('./?shared=1', self.location).href, 303); })());
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/')) return; // account requests always go straight to the server and are never stored
   if (url.pathname.includes('/vendor/')) {

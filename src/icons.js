@@ -71,6 +71,8 @@ export const ICONS={
  "maple": "<path d=\"M12 2.5l1.7 3.4 2.1-.9-.5 4.2 2.9-1.8-.8 2.9 2.3.8-3.9 3.4.6 1.8-4.2-.7.1 4.4h-.6M12 2.5l-1.7 3.4-2.1-.9.5 4.2-2.9-1.8.8 2.9-2.3.8 3.9 3.4-.6 1.8 4.2-.7-.1 4.4h.6M12 15.5v6\" />",
  "columns": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /><path d=\"M12 3v18\" /><path d=\"M6.5 9h2\" /><path d=\"M15.5 9h2\" /><path d=\"M15.5 13h2\" />",
  "file-type": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /><path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /><path d=\"M9 13v-1h6v1\" /><path d=\"M12 12v6\" /><path d=\"M11 18h2\" />",
+ "bring-to-front": "<rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"2\" /><path d=\"M4 10a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2\" /><path d=\"M14 20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2\" />",
+ "send-to-back": "<rect x=\"14\" y=\"14\" width=\"8\" height=\"8\" rx=\"2\" /><rect x=\"2\" y=\"2\" width=\"8\" height=\"8\" rx=\"2\" /><path d=\"M7 14v1a2 2 0 0 0 2 2h1\" /><path d=\"M14 7h1a2 2 0 0 1 2 2v1\" />",
  "chevron-down": "<path d=\"m6 9 6 6 6-6\" />",
  "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />",
  "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" />",

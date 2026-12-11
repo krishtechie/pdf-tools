@@ -441,7 +441,7 @@ export function dropzone({ accept, multiple, onFiles, label, extra }) {
   zone.addEventListener('click', (e) => { if (!e.target.closest('.btn')) input.click(); });
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   bindDrop(zone, onFiles);
-  if (pending) { const f = pending; pending = null; queueMicrotask(() => onFiles([f])); }
+  if (pending) { const f = pending; pending = null; queueMicrotask(() => onFiles(Array.isArray(f) ? (multiple ? f : f.slice(0, 1)) : [f])); }
   else if (current && /pdf/i.test(accept || '')) { const f = current; queueMicrotask(() => onFiles([f])); }
   return zone;
 }

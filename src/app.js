@@ -77,6 +77,30 @@ document.getElementById('scrim').addEventListener('click', closeMenu);
 for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.preventDefault());
 
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// The "Open with" picker: every tool that can take the file.
+function chooseTool(name, isPdf) {
+  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+  return modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(name)),
+    GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
+    [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
+}
+// Files handed to the installed app: "Open with PDFMoosie" on a computer, or Share on a phone. Nothing leaves the device.
+async function incoming(files) {
+  const docs = files.filter((f) => /\.(pdf|docx)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
+  if (!docs.length && !pics.length) { if (files.length) toast('PDFMoosie opens PDF files, Word documents and pictures.', 'info'); return; }
+  if (!docs.length) { setPending(pics); location.hash = '#/jpg-to-pdf'; return; }
+  if (docs.length > 1) { setPending(docs); location.hash = '#/merge'; return; }
+  const go = await chooseTool(docs[0].name, true); if (!go) return; setPending(docs[0]); location.hash = '#/' + go;
+}
+window.pdfmoosieIncoming = incoming;
+if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => { if (p.files?.length) incoming(await Promise.all(p.files.map((h) => h.getFile()))); });
+// Shared from another app on a phone: the offline helper keeps the files on the device for a moment, and they are picked up here.
+async function takeShared() {
+  if (!new URLSearchParams(location.search).has('shared')) return; history.replaceState(null, '', location.pathname);
+  try { const c = await caches.open('pm-share'); const keys = await c.keys(); const files = [];
+    for (const k of keys) { const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'file'), { type: r.headers.get('content-type') || '' })); await c.delete(k); }
+    if (files.length) incoming(files); } catch { /* nothing to pick up */ }
+}
 const openInEditor = (file) => { if (!file) return; setPending(file); location.hash = '#/edit'; };
 
 // Moosie as a 3D die-cut standee: stacked copies of the artwork give it thickness, and the leaf,
@@ -171,10 +195,7 @@ function dashboard() {
   };
   // Send a listed file straight into any tool that can take it.
   const openWith = async (x) => {
-    const list = pdf(x) ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
-    const go = await modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(x.name)),
-      GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
-      [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
+    const go = await chooseTool(x.name, pdf(x));
     if (!go) return;
     try { setPending(await getFile(x)); location.hash = '#/' + go; } catch (e) { toast(e); }
   };
@@ -505,7 +526,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); if (href === location.pathname && !location.hash) { window.scrollTo(0, 0); return; }
   history.pushState(null, '', href); route();
 });
-route();
+route(); takeShared();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).

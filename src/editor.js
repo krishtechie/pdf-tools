@@ -73,6 +73,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: another }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
       btn('', { class: 'icon ghost', icon: 'redo-2', title: 'Redo', onclick: redo }),
+      (ui.front = keepFocus(btn('', { class: 'icon ghost ed-order', icon: 'bring-to-front', title: 'Bring to front', onclick: () => order(true) }))),
+      (ui.back = keepFocus(btn('', { class: 'icon ghost ed-order', icon: 'send-to-back', title: 'Send to back', onclick: () => order(false) }))),
+      btn('', { class: 'icon ghost ed-clear', icon: 'trash-2', title: 'Remove everything I added', onclick: clearAll }),
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) })),
       (ui.zoom = keepFocus(el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }))),
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) })),
@@ -182,6 +185,17 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     it.node.append(el('button', { type: 'button', class: 'dup', title: 'Copy', 'aria-label': 'Copy' }, icon('copy', 12)));
     if (it.type !== 'text') it.node.append(el('div', { class: 'handle' }));
     bindItem(it); p.ov.append(it.node); st.items.push(it); place(it); return it;
+  }
+  // Which thing sits on top where two overlap. The order on screen is also the order they are saved in.
+  function order(front) {
+    const it = st.sel; if (!it || !it.node || it.type === 'cover') return; const p = st.pages[it.page]; const i = st.items.indexOf(it); if (i < 0) return; st.items.splice(i, 1);
+    if (front) { st.items.push(it); p.ov.append(it.node); }
+    else { const first = st.items.findIndex((x) => x.type !== 'cover' && x !== it.cover); st.items.splice(first < 0 ? st.items.length : first, 0, it); const at = [...p.ov.children].find((n) => n !== it.node && n.classList.contains('item') && !n.classList.contains('cover')); if (at) p.ov.insertBefore(it.node, at); }
+  }
+  async function clearAll() {
+    if (!st.items.length) { toast('There is nothing to remove yet.', 'info'); return; }
+    const yes = await modal('Remove everything you added?', el('p', { class: 'muted', text: 'Text, signatures, pictures, marks, shapes and drawings you added to this file are removed. Answers typed into form boxes stay.' }), [{ label: 'Cancel' }, { label: 'Remove all', primary: true, value: () => true }]);
+    if (!yes) return; pick(null); for (const it of [...st.items]) if (st.items.includes(it)) remove(it); st.redo = [];
   }
   // A copy of a text box, picture, signature, mark or shape. It keeps the look of the original and can be dragged anywhere, also to another page.
   const COPYABLE = ['text', 'image', 'stamp', 'rect', 'ellipse'];

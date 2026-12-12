@@ -64,7 +64,11 @@ export async function checkForUpdate(e) {
     if (!window.pdfmoosieUpdate || !navigator.serviceWorker) { say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
     say('Checking for updates…');
     const res = await window.pdfmoosieUpdate(() => say('A new version was found. Downloading it…'));
-    if (!res.newer) { say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
+    if (!res.newer) { try { sessionStorage.removeItem('pm.upd'); } catch { /* private mode */ } say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
+    // If a restart onto this same release was just tried and the app is still on the older one, restarting again would only repeat it. Say what helps instead.
+    let tried = ''; try { tried = sessionStorage.getItem('pm.upd') || ''; } catch { /* private mode */ }
+    if (tried === res.version) { say('The update is downloaded, but this device is still holding the older files. Close the app completely and open it again.', 'bad'); return; }
+    try { sessionStorage.setItem('pm.upd', res.version); } catch { /* private mode */ }
     restarting = true; say(`${t('Updating to')} ${res.version}. ${t('Restarting…')}`, 'ok'); setTimeout(() => location.reload(), 1200);
   } catch { say('Could not check for updates. Check your connection and try again.', 'bad'); }
   finally { if (!restarting) { window.pdfmoosieChecking = false; if (b) { b.disabled = false; b.classList.remove('busy'); if (label) label.textContent = was; } } }

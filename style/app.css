@@ -406,7 +406,7 @@ body.reading-focus .rd-bar{top:6px}
 /* never leave the splash covering the page, even if the app fails to start */
 #splash{animation:splash-out .3s 5s forwards}
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
-@media(max-width:860px){.rd-zoomgrp .btn,.rd-bar [title="Focus mode"],.rd-bar [title="Rotate view"]{display:none}.rd-find{flex:1}.rd-q{flex:1;width:auto}}
+@media(max-width:860px){.rd-zoomgrp .btn,.rd-bar .rd-focus,.rd-bar .rd-rot{display:none}.rd-find{flex:1}.rd-q{flex:1;width:auto}}
 
 /* accounts and legal pages */
 .acct-narrow{max-width:460px;margin:0 auto}
@@ -1298,3 +1298,28 @@ html[data-theme=dark] .upd-status{background:#1c2536;color:var(--ink)}html[data-
 .item .dup{display:none;position:absolute}
 .item.sel .dup{display:grid;place-items:center;top:-13px;right:15px;width:24px;height:24px;border-radius:50%;border:0;background:var(--navy,#102B60);color:#fff;cursor:pointer;padding:0}
 .item.editing .dup{display:none}
+
+/* Reader on a phone: one slim bar, the rest of the tools behind "Tools", and the page gets the screen */
+.rd-bar .rd-phone{display:none}
+@media(max-width:700px){
+  body.reading-doc #top,body.reading-doc .tool-head,body.reading-doc .back{display:none}
+  body.reading-doc #main{padding-top:0}
+  body.reading-doc .rd-bar{top:0;margin:0 -12px 8px;border-radius:0 0 14px 14px;border-top:0;padding:6px 8px;gap:4px;transition:transform .22s ease}
+  body.reading-doc .rd-bar.away{transform:translateY(-110%)}
+  .rd-bar .rd-phone{display:inline-flex}
+  .rd-bar .rd-more{display:none!important;order:10}
+  .rd-bar.open .rd-more{display:inline-flex!important}
+  .rd-bar.open .rd-zoomgrp{display:flex!important}
+  .rd-bar.open .rd-focus,.rd-bar.open .rd-rot{display:none!important}
+  .rd-bar .rd-findrow{order:9;flex:1 0 100%;min-width:0}
+  .rd-bar.finding .rd-findrow,.rd-bar.open .rd-findrow{display:flex!important}
+  .rd-bar .rd-back{order:0}.rd-bar .rd-nav{order:1}.rd-bar .spacer{order:2;flex:1}.rd-bar .rd-searchbtn{order:3}.rd-bar .rd-night{order:4}.rd-bar .rd-toolsbtn{order:5}
+  .rd-bar .rd-toolsbtn{gap:4px;padding:0 12px;border:1px solid var(--line);border-radius:999px;min-height:40px;font-weight:600}
+  .rd-bar .rd-toolsbtn svg{order:2;transition:transform .15s}.rd-bar.open .rd-toolsbtn svg{transform:rotate(180deg)}
+  .rd-bar.open .rd-toolsbtn,.rd-bar.finding .rd-searchbtn{background:var(--accent-soft,#eef2fb)}
+  .rd-bar .rd-pageno{width:54px}.rd-bar .rd-nav .btn{display:none}
+  .rd-bar .rd-findrow .rd-q{min-width:0;flex:1 1 0;width:0}.rd-bar .rd-findrow .btn{flex:none}
+  .rd.with-panel .rd-panel{top:var(--rd-top,60px)}
+  body.reading-doc .rd-stage{border-radius:10px}
+}
+@media(max-width:700px) and (prefers-reduced-motion:reduce){body.reading-doc .rd-bar{transition:none}}

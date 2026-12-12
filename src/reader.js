@@ -31,20 +31,29 @@ export function reader(root) {
     ui.count = el('span', { class: 'rd-count' });
     let typing; ui.q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => find(ui.q.value), 250); });
     ui.q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } });
+    const setTools = (open) => { bar.classList.toggle('open', open); ui.tools.setAttribute('aria-expanded', String(open)); try { localStorage.setItem('pdftools.read.tools', open ? '1' : ''); } catch { /* private mode */ } measure(); };
+    ui.tools = btn('Tools', { class: 'ghost rd-phone rd-toolsbtn', icon: 'chevron-down', title: 'Show or hide the tools', 'aria-expanded': 'false', onclick: () => setTools(!bar.classList.contains('open')) });
+    ui.tools.setAttribute('aria-expanded', 'false');
     const bar = el('div', { class: 'toolbar rd-bar' },
-      btn('', { class: 'icon ghost', icon: 'panel-left', title: 'Pages and bookmarks', onclick: () => { st.panel = !st.panel; wrap.classList.toggle('with-panel', st.panel); layout(true); } }),
+      el('a', { class: 'btn icon ghost rd-phone rd-back', href: '#/', title: 'Back', 'aria-label': 'Back' }, icon('arrow-left', 18)),
+      btn('', { class: 'icon ghost rd-more', icon: 'panel-left', title: 'Pages and bookmarks', onclick: () => { st.panel = !st.panel; wrap.classList.toggle('with-panel', st.panel); layout(true); } }),
       el('div', { class: 'rd-nav' }, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous page', onclick: () => goTo(st.cur - 1) }), ui.page, el('span', { class: 'rd-of', text: 'of ' + total() }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next page', onclick: () => goTo(st.cur + 1) })),
-      el('div', { class: 'rd-zoomgrp' }, btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => nudge(1 / 1.2) }), ui.zoom, btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => nudge(1.2) })),
-      el('div', { class: 'rd-find' }, icon('search', 16), ui.q, ui.count, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous match', onclick: () => step(-1) }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next match', onclick: () => step(1) })),
+      el('div', { class: 'rd-zoomgrp rd-more' }, btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => nudge(1 / 1.2) }), ui.zoom, btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => nudge(1.2) })),
+      el('div', { class: 'rd-find rd-more rd-findrow' }, icon('search', 16), ui.q, ui.count, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous match', onclick: () => step(-1) }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next match', onclick: () => step(1) })),
       el('div', { class: 'spacer' }),
-      btn('', { class: 'icon ghost', icon: 'rotate-cw', title: 'Rotate view', onclick: () => { st.rot = (st.rot + 90) % 360; layout(true); } }),
-      btn('', { class: 'icon ghost', icon: 'moon', title: 'Night mode', onclick: () => stage.classList.toggle('night') }),
-      btn('', { class: 'icon ghost', icon: 'maximize', title: 'Focus mode', onclick: focus }),
-      btn('', { class: 'icon ghost', icon: 'printer', title: 'Print', onclick: print }),
-      canShare(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) ? btn('', { class: 'icon ghost', icon: 'share-2', title: 'Share', onclick: () => shareFile(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }) : null,
-      btn('', { class: 'icon ghost', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
-      btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
-      btn('Edit', { class: 'primary', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }));
+      btn('', { class: 'icon ghost rd-phone rd-searchbtn', icon: 'search', title: 'Find', onclick: () => { const on = !bar.classList.contains('finding'); bar.classList.toggle('finding', on); measure(); if (on) ui.q.focus(); } }),
+      btn('', { class: 'icon ghost rd-more rd-rot', icon: 'rotate-cw', title: 'Rotate view', onclick: () => { st.rot = (st.rot + 90) % 360; layout(true); } }),
+      btn('', { class: 'icon ghost rd-night', icon: 'moon', title: 'Night mode', onclick: () => stage.classList.toggle('night') }),
+      btn('', { class: 'icon ghost rd-more rd-focus', icon: 'maximize', title: 'Focus mode', onclick: focus }),
+      btn('', { class: 'icon ghost rd-more', icon: 'printer', title: 'Print', onclick: print }),
+      canShare(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) ? btn('', { class: 'icon ghost rd-more', icon: 'share-2', title: 'Share', onclick: () => shareFile(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }) : null,
+      btn('', { class: 'icon ghost rd-more', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
+      btn('', { class: 'icon ghost rd-more', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
+      btn('Edit', { class: 'primary rd-more', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }),
+      ui.tools);
+    ui.bar = bar; bar.addEventListener('pointerdown', () => { st.barHold = Date.now() + 900; }); bar.addEventListener('focusin', () => { st.barHold = Date.now() + 900; bar.classList.remove('away'); });
+    try { if (localStorage.getItem('pdftools.read.tools')) { bar.classList.add('open'); ui.tools.setAttribute('aria-expanded', 'true'); } } catch { /* private mode */ }
+    document.body.classList.add('reading-doc');
     // side panel: thumbnails and bookmarks
     const thumbs = el('div', { class: 'rd-thumbs' }); const outlineBox = el('div', { class: 'rd-outline', hidden: true });
     const tabs = el('div', { class: 'tabs rd-tabs' });
@@ -74,7 +83,7 @@ export function reader(root) {
   }
 
   const alive = () => stage && stage.isConnected;
-  function cleanup() { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); document.body.classList.remove('reading-focus'); io?.disconnect(); thumbIo?.disconnect(); }
+  function cleanup() { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); document.body.classList.remove('reading-focus', 'reading-doc'); io?.disconnect(); thumbIo?.disconnect(); }
   function onKey(e) {
     if (!alive()) return cleanup();
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -88,6 +97,10 @@ export function reader(root) {
   let rz; function onResize() { if (!alive()) return cleanup(); clearTimeout(rz); rz = setTimeout(() => { if (st.zoom === 'width' || st.zoom === 'page') layout(true); }, 150); }
   let ticking = false;
   function onScroll() {
+    // On a phone the slim bar slides away while reading down and comes back on the way up, unless it is being used.
+    if (ui.bar && matchMedia('(max-width:700px)').matches) { const y = window.scrollY, d = y - (st.lastY ?? y); st.lastY = y; const busy = Date.now() < (st.barHold || 0) || ui.bar.classList.contains('open') || ui.bar.classList.contains('finding') || st.panel || (ui.bar.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName));
+      if (busy || y < 80 || d < -6) ui.bar.classList.remove('away'); else if (d > 6) ui.bar.classList.add('away'); }
+    else ui.bar?.classList.remove('away');
     if (!alive()) return cleanup(); if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       ticking = false; if (Date.now() < st.hold) return; // mid-glide: the target page is already the current one
@@ -111,8 +124,10 @@ export function reader(root) {
   const barHeight = () => { const b = body.querySelector('.rd-bar'); const r = b.getBoundingClientRect(); return r.bottom > 0 ? r.bottom : r.height; };
   const vp = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + st.rot) % 360 });
 
+  // Where the side panel starts: just under the toolbar, whatever its height is at the moment.
+  function measure() { const tb = body.querySelector('.rd-bar'); if (tb) body.style.setProperty('--rd-top', tb.offsetHeight + parseFloat(getComputedStyle(tb).top || 8) + 10 + 'px'); }
   function layout(keepPage) {
-    const tb = body.querySelector('.rd-bar'); body.style.setProperty('--rd-top', tb.offsetHeight + parseFloat(getComputedStyle(tb).top || 8) + 10 + 'px');
+    measure();
     const here = st.cur; const first = vp(st.pages[0], 1); const avail = Math.max(200, stage.clientWidth - 20);
     if (st.zoom === 'width') st.scale = avail / first.width;
     else if (st.zoom === 'page') st.scale = Math.min(avail / first.width, (window.innerHeight - barHeight() - 30) / first.height);

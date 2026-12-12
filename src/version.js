@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '2.9', date: '2026-12-11', announce: false, items: ['Read PDF on a phone: a slim bar gives the page the screen. The other tools are behind Tools, and the bar slides away while you read.'] },
   { v: '2.8', date: '2026-12-11', announce: false, items: ['Ready for the PDFMoosie browser extension: a PDF opened from the extension goes straight to the tool picker.'] },
   { v: '2.7', date: '2026-12-11', announce: false, items: ['Your profile shows the moment the app opens, with no Sign in button first.'] },
   { v: '2.6', date: '2026-12-10', announce: true, items: ['The installed app can open files directly: choose Open with PDFMoosie on a computer, or Share to PDFMoosie on an Android phone.', 'Edit PDF and Fill and sign: bring to front, send to back, and remove everything you added in one step.'] },

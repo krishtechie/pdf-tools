@@ -4,6 +4,7 @@ import * as T from './tools.js';
 import * as PT from './pagetools.js';
 import { comparePdf } from './compare.js';
 import { wordToPdf } from './word.js';
+import { excelToPdf } from './excel.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
 import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
 import { organize } from './organize.js';
@@ -40,6 +41,7 @@ const TOOLS = [
   { id: 'jpg-to-pdf', group: 'Convert', name: 'Image to PDF', icon: 'image-plus', blurb: 'Turn JPG, PNG and other images into a PDF.', mount: (r) => T.imagesToPdf(r) },
   { id: 'scan', group: 'Convert', name: 'Scan to PDF', icon: 'camera', blurb: 'Photograph paper pages with your phone and save a PDF.', mount: (r) => T.imagesToPdf(r, { scan: true }) },
   { id: 'word-to-pdf', group: 'Convert', name: 'Word to PDF', icon: 'file-type', blurb: 'Turn a Word document into a PDF, ready to fill and sign.', mount: wordToPdf },
+  { id: 'excel-to-pdf', group: 'Convert', name: 'Excel to PDF', icon: 'sheet', blurb: 'Turn an Excel workbook into a clean PDF, one sheet after another.', mount: excelToPdf },
   { id: 'text-to-pdf', group: 'Convert', name: 'Text to PDF', icon: 'file-text', blurb: 'Turn typed or pasted text, or a .txt file, into a neat PDF.', mount: PT.textToPdf },
   { id: 'pdf-to-jpg', group: 'Convert', name: 'PDF to image', icon: 'images', blurb: 'Save each page as a JPG or PNG.', mount: T.pdfToImages },
   { id: 'pdf-to-text', group: 'Convert', name: 'PDF to text', icon: 'file-text', blurb: 'Extract all the text into a plain text file.', mount: T.pdfToText },
@@ -53,7 +55,7 @@ const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your acc
   account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
-setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'compare'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
+setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
 const NAVKEY = 'pdftools.navopen';
@@ -79,15 +81,15 @@ for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.prev
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 // The "Open with" picker: every tool that can take the file.
 function chooseTool(name, isPdf) {
-  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
   return modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(name)),
     GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
     [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
 }
 // Files handed to the installed app: "Open with PDFMoosie" on a computer, or Share on a phone. Nothing leaves the device.
 async function incoming(files) {
-  const docs = files.filter((f) => /\.(pdf|docx)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
-  if (!docs.length && !pics.length) { if (files.length) toast('PDFMoosie opens PDF files, Word documents and pictures.', 'info'); return; }
+  const docs = files.filter((f) => /\.(pdf|docx|xlsx)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
+  if (!docs.length && !pics.length) { if (files.length) toast('PDFMoosie opens PDF files, Word and Excel documents and pictures.', 'info'); return; }
   if (!docs.length) { setPending(pics); location.hash = '#/jpg-to-pdf'; return; }
   if (docs.length > 1) { setPending(docs); location.hash = '#/merge'; return; }
   const go = await chooseTool(docs[0].name, true); if (!go) return; setPending(docs[0]); location.hash = '#/' + go;

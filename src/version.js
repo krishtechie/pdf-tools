@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '3.1', date: '2026-12-13', announce: true, items: ['New tool: Excel to PDF turns an .xlsx workbook into a PDF on your device, with wide sheets fitted to the page.', 'Read PDF, Merge, Protect and the other PDF tools now open Excel workbooks directly.'] },
   { v: '3.0', date: '2026-12-11', announce: false, items: ['Updates now take effect straight away on iPhone, instead of staying on the older version after a restart.'] },
   { v: '2.9', date: '2026-12-11', announce: false, items: ['Read PDF on a phone: a slim bar gives the page the screen. The other tools are behind Tools, and the bar slides away while you read.'] },
   { v: '2.8', date: '2026-12-11', announce: false, items: ['Ready for the PDFMoosie browser extension: a PDF opened from the extension goes straight to the tool picker.'] },

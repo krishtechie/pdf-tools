@@ -271,6 +271,17 @@ export const PAGES = {
       ['Can I convert older .doc files?', 'No. Only .docx files work. Open the .doc file in Word or Google Docs and save it as .docx first.'],
       ['Can I fill in and sign a Word form?', 'Yes. Convert it, then open the PDF in Fill and sign to type your answers, tick boxes and add your signature.']],
   },
+  'excel-to-pdf': {
+    kw: 'convert Excel to PDF', title: t('Excel to PDF converter online free, no upload'), h1: 'Excel to PDF',
+    desc: 'Convert Excel .xlsx workbooks to PDF in your browser. Free and private: your spreadsheet is never uploaded.',
+    intro: 'Excel to PDF turns an .xlsx workbook into a PDF on your own device. Each sheet starts on a new page, with your fonts, colours, borders, merged cells, number formats and pictures. Wide sheets are turned sideways and shrunk to fit the page.',
+    steps: ['Select your Excel workbook (.xlsx).', 'Wait a moment while the sheets are laid out.', 'Download the PDF, or open it in another tool to sign, merge or protect it.'],
+    why: ['Private: budgets, invoices and payroll are converted on your device, not on a server.', 'Text stays real text, so the PDF is sharp, small and searchable.', 'Wide sheets are fitted to the page instead of being cut off.'],
+    faq: [['Will the PDF look like the printout from Excel?', 'Close to it for tables, invoices and reports. Charts, conditional formatting and some special effects are not included, so check the pages before you send it.'],
+      ['Can I convert older .xls or .csv files?', 'No. Only .xlsx files work. Open the file in Excel or Google Sheets and save it as .xlsx first.'],
+      ['What happens to very wide sheets?', 'The page is turned sideways and the sheet is shrunk to fit, down to half size. If it is still too wide, the remaining columns continue on the next pages.'],
+      ['Are formulas kept?', 'The PDF shows the results that were saved in the workbook. Formulas themselves are not part of a PDF.']],
+  },
   'text-to-pdf': {
     kw: 'convert text to PDF', title: t('Text to PDF converter online free'), h1: 'Text to PDF',
     desc: 'Paste text or open a .txt file and turn it into a neat PDF. Choose the font, size and page size. Free, private and instant.',
@@ -377,7 +388,7 @@ export const RELATED = {
   'pdf-to-text': ['ocr-pdf', 'pdf-to-jpg', 'pdf-to-powerpoint', 'text-to-pdf'], 'pdf-to-powerpoint': ['pdf-to-jpg', 'pdf-to-text', 'compress-pdf', 'merge-pdf'],
   'protect-pdf': ['unlock-pdf', 'redact-pdf', 'remove-pdf-metadata', 'sign-pdf'], 'remove-pdf-metadata': ['redact-pdf', 'protect-pdf', 'flatten-pdf', 'compress-pdf'],
   'unlock-pdf': ['protect-pdf', 'remove-pdf-metadata', 'edit-pdf', 'compress-pdf'], 'read-pdf': ['edit-pdf', 'compare-pdf', 'ocr-pdf', 'sign-pdf'],
-  'compare-pdf': ['read-pdf', 'ocr-pdf', 'merge-pdf', 'redact-pdf'], 'word-to-pdf': ['fill-pdf-form', 'sign-pdf', 'edit-pdf', 'text-to-pdf'],
+  'compare-pdf': ['read-pdf', 'ocr-pdf', 'merge-pdf', 'redact-pdf'], 'word-to-pdf': ['fill-pdf-form', 'sign-pdf', 'edit-pdf', 'excel-to-pdf'], 'excel-to-pdf': ['word-to-pdf', 'merge-pdf', 'protect-pdf', 'compress-pdf'],
 };
 for (const s of ['png-to-pdf', 'webp-to-pdf', 'gif-to-pdf', 'bmp-to-pdf', 'tiff-to-pdf', 'heic-to-pdf']) RELATED[s] = ['jpg-to-pdf', 'scan-to-pdf', 'merge-pdf', 'compress-pdf'];
 RELATED['pdf-to-png'] = ['pdf-to-jpg', 'png-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'];

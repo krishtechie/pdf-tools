@@ -38,19 +38,33 @@ function labels(root) {
   }
 }
 
-export async function docxToPdf(file, onProgress = () => {}) {
-  await loadScript(vendorUrl('jszip.min.js')); await loadScript(vendorUrl('docx-preview.min.js')); await loadScript(vendorUrl('fontkit.min.js'));
-  // Laid out off screen, in its own shadow tree so the site's styles cannot change how the document looks.
+// A place off screen where a document is laid out by the browser, in its own shadow tree so the site's styles cannot change how it looks.
+export function stage() {
   const host = el('div', { 'aria-hidden': 'true', style: { position: 'fixed', left: '-30000px', top: '0', width: '3000px', height: '10px', overflow: 'hidden', pointerEvents: 'none' } }); document.body.append(host);
   const root = host.attachShadow({ mode: 'open' }); const base = document.createElement('style');
-  base.textContent = ':host{all:initial} .pm-doc{font-family:Calibri;font-size:11pt;color:#000;line-height:normal;text-align:left} .pm-doc section.docx{position:relative;box-sizing:border-box;background:#fff;margin:0 0 40px;display:block} .pm-doc header,.pm-doc footer{position:absolute;margin:0!important;min-height:0!important} .pm-doc img{max-width:none}';
-  const holder = document.createElement('div'); holder.className = 'pm-doc'; root.append(base, holder);
+  base.textContent = ':host{all:initial} .pm-doc{font-family:Calibri;font-size:11pt;color:#000;line-height:normal;text-align:left;font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0,"dlig" 0,"calt" 0} .pm-doc section.docx{position:relative;box-sizing:border-box;background:#fff;margin:0 0 40px;display:block} .pm-doc header,.pm-doc footer{position:absolute;margin:0!important;min-height:0!important} .pm-doc img{max-width:none}';
+  const holder = document.createElement('div'); holder.className = 'pm-doc'; root.append(base, holder); return { host, holder };
+}
+
+export async function docxToPdf(file, onProgress = () => {}) {
+  await loadScript(vendorUrl('jszip.min.js')); await loadScript(vendorUrl('docx-preview.min.js'));
+  const { host, holder } = stage();
   try {
     onProgress(0.05, 'Reading the document');
     try { await window.docx.renderAsync(await file.arrayBuffer(), holder, null, { inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, useBase64URL: true, experimental: true, className: 'docx' }); }
     catch { throw new UserError(`"${file.name}" could not be read as a Word document. Only .docx files work; older .doc files need to be saved as .docx first.`); }
-    const sections = [...holder.querySelectorAll('section.docx')]; if (!sections.length) throw new UserError(`"${file.name}" has no pages to convert.`);
+    if (!holder.querySelector('section.docx')) throw new UserError(`"${file.name}" has no pages to convert.`);
     labels(holder);
+    return await layoutToPdf(holder, file, onProgress);
+  } finally { host.remove(); }
+}
+
+// Copies a laid-out document (one or more <section class="docx"> pages-worth of content) onto PDF pages: every piece of text,
+// picture, line and shading goes where the browser put it. Used for Word documents and for spreadsheets.
+export async function layoutToPdf(holder, file, onProgress = () => {}) {
+  await loadScript(vendorUrl('fontkit.min.js'));
+  {
+    const sections = [...holder.querySelectorAll('section.docx')];
     // Every piece of text is switched to the bundled font that matches its Word font, so the browser measures with the font the PDF will use.
     const used = new Map(); const styleOf = new Map();
     const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT); const texts = [];
@@ -61,7 +75,7 @@ export async function docxToPdf(file, onProgress = () => {}) {
     await Promise.all([...holder.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((d) => { i.onload = i.onerror = d; }))));
 
     const pdf = await PDFDocument.create(); pdf.registerFontkit(window.fontkit); const fonts = new Map();
-    const fontFor = async (variant) => { if (!fonts.has(variant)) { const f = await pdf.embedFont(new Uint8Array(await (await fetch(vendorUrl(`fonts/doc/${variant}.ttf`))).arrayBuffer()), { subset: false }); fonts.set(variant, { f, has: new Set(f.getCharacterSet()) }); } return fonts.get(variant); };
+    const fontFor = async (variant) => { if (!fonts.has(variant)) { const f = await pdf.embedFont(new Uint8Array(await (await fetch(vendorUrl(`fonts/doc/${variant}.ttf`))).arrayBuffer()), { subset: false, features: { liga: false, clig: false, dlig: false, calt: false } }); fonts.set(variant, { f, has: new Set(f.getCharacterSet()) }); } return fonts.get(variant); };
     for (const v of used.keys()) await fontFor(v);
     const g = document.createElement('canvas').getContext('2d'); const ascents = new Map();
     const ascent = (font) => { if (!ascents.has(font)) { g.font = font; ascents.set(font, g.measureText('Hg').fontBoundingBoxAscent); } return ascents.get(font); };
@@ -131,7 +145,7 @@ export async function docxToPdf(file, onProgress = () => {}) {
     }
     pdf.setTitle(baseName(file.name));
     return new File([await saveDoc(pdf)], baseName(file.name) + '.pdf', { type: 'application/pdf' });
-  } finally { host.remove(); }
+  }
 }
 
 // The Word to PDF tool.

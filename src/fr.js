@@ -545,6 +545,13 @@ const exact = {
   "Read PDF on a phone: a slim bar gives the page the screen. The other tools are behind Tools, and the bar slides away while you read.": "Lire un PDF sur un téléphone : une barre fine laisse l'écran à la page. Les autres outils sont derrière Outils, et la barre s'efface pendant la lecture.",
   "The update is downloaded, but this device is still holding the older files. Close the app completely and open it again.": "La mise à jour est téléchargée, mais cet appareil conserve encore les anciens fichiers. Fermez complètement l'application et rouvrez-la.",
   "Updates now take effect straight away on iPhone, instead of staying on the older version after a restart.": "Les mises à jour prennent maintenant effet immédiatement sur iPhone, au lieu de rester sur l'ancienne version après un redémarrage.",
+  "Excel to PDF": "Excel en PDF", "Turn an Excel workbook into a clean PDF, one sheet after another.": "Transformez un classeur Excel en PDF soigné, une feuille après l'autre.", "Select an Excel workbook": "Sélectionner un classeur Excel",
+  "Turning your workbook into a PDF…": "Transformation de votre classeur en PDF…", "Reading the workbook": "Lecture du classeur", "Works with .xlsx files. The workbook is converted on your device and is never uploaded.": "Fonctionne avec les fichiers .xlsx. Le classeur est converti sur votre appareil et n'est jamais téléversé.",
+  "Each sheet starts on a new page. Wide sheets are turned sideways and shrunk to fit. Charts are not included.": "Chaque feuille commence sur une nouvelle page. Les feuilles larges sont tournées et réduites pour tenir sur la page. Les graphiques ne sont pas inclus.",
+  "This workbook is very large, so only the first 5,000 rows and 120 columns of each sheet were converted.": "Ce classeur est très volumineux : seules les 5 000 premières lignes et les 120 premières colonnes de chaque feuille ont été converties.",
+  "PDFMoosie opens PDF files, Word and Excel documents and pictures.": "PDFMoosie ouvre les fichiers PDF, les documents Word et Excel et les images.",
+  "New tool: Excel to PDF turns an .xlsx workbook into a PDF on your device, with wide sheets fitted to the page.": "Nouvel outil : Excel en PDF transforme un classeur .xlsx en PDF sur votre appareil, en ajustant les feuilles larges à la page.",
+  "Read PDF, Merge, Protect and the other PDF tools now open Excel workbooks directly.": "Lire un PDF, Fusionner, Protéger et les autres outils PDF ouvrent maintenant directement les classeurs Excel.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -41,7 +41,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   const st = { f: null, scale: 1, pages: [], items: [], sel: null, tool: redact ? 'redact' : startSign || fill ? 'select' : 'edittext', font: 'Arimo', size: 12, bold: false, italic: false, color: '#111827', stroke: 2.5, form: new Map(), formDirty: new Set() };
   let stage, toolBtns = {}, ui = {}, io;
 
-  body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
+  body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
     try { st.f = await readPdf(file); rememberPdf(file);
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }

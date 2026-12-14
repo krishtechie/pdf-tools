@@ -88,7 +88,7 @@ function chooseTool(name, isPdf) {
 }
 // Files handed to the installed app: "Open with PDFMoosie" on a computer, or Share on a phone. Nothing leaves the device.
 async function incoming(files) {
-  const docs = files.filter((f) => /\.(pdf|docx|xlsx)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
+  const docs = files.filter((f) => /\.(pdf|docx|xlsx|xlsm|xls|xlsb|ods|csv)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
   if (!docs.length && !pics.length) { if (files.length) toast('PDFMoosie opens PDF files, Word and Excel documents and pictures.', 'info'); return; }
   if (!docs.length) { setPending(pics); location.hash = '#/jpg-to-pdf'; return; }
   if (docs.length > 1) { setPending(docs); location.hash = '#/merge'; return; }

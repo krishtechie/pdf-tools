@@ -135,6 +135,9 @@
     ],
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
      ".xlsx"
+    ],
+    "application/vnd.ms-excel": [
+     ".xls"
     ]
    },
    "launch_type": "single-client"
@@ -161,7 +164,9 @@
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "image/*",
       ".xlsx",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      ".xls",
+      "application/vnd.ms-excel"
      ]
     }
    ]

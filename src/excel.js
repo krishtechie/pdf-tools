@@ -3,7 +3,20 @@
 import { UserError, el, dropzone, loadScript, vendorUrl, progressView, resultsView, toast } from './core.js';
 import { stage, layoutToPdf } from './word.js';
 
-export const isXlsx = (file) => /\.xlsx$/i.test(file.name || '') || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const SHEET_FILE = /\.(xlsx|xlsm|xls|xlsb|ods|csv)$/i;
+export const isXlsx = (file) => SHEET_FILE.test(file.name || '') || /spreadsheetml\.sheet|ms-excel|opendocument\.spreadsheet/.test(file.type || '');
+// Older and other spreadsheet kinds (.xls, .xlsb, .ods, .csv, and web tables saved with an .xls name, as many banks export them) are first
+// rewritten as .xlsx on the device. Values, number formats, merged cells and column widths come across; fonts and colours do not, so light grid lines are added.
+async function modernise(bytes, name) {
+  // A file that is neither a known spreadsheet container nor readable text (a picture or other binary with the wrong name) is refused, not printed as gibberish.
+  const u = new Uint8Array(bytes.slice(0, 4096)); const zip = u[0] === 0x50 && u[1] === 0x4b, ole = u[0] === 0xd0 && u[1] === 0xcf && u[2] === 0x11 && u[3] === 0xe0; const utf16 = (u[0] === 0xff && u[1] === 0xfe) || (u[0] === 0xfe && u[1] === 0xff);
+  if (!zip && !ole && !utf16 && u.some((b) => b === 0)) throw new Error('not a spreadsheet');
+  await loadScript(vendorUrl('sheetjs.min.js')); const X = window.XLSX;
+  const wb = X.read(bytes, { type: 'array', cellNF: true, cellStyles: true, raw: !zip && !ole }); // text files (.csv, web tables) are shown exactly as written, not reinterpreted as dates or numbers if (!wb.SheetNames.length) throw new Error('empty');
+  for (const n of wb.SheetNames) { const sh = wb.Sheets[n]; if (!sh['!ref'] || sh['!cols']) continue; const rg = X.utils.decode_range(sh['!ref']); const cols = [];
+    for (let c = rg.s.c; c <= Math.min(rg.e.c, rg.s.c + 200); c++) { let w = 6; for (let r = rg.s.r; r <= Math.min(rg.e.r, rg.s.r + 400); r++) { const cell = sh[X.utils.encode_cell({ r, c })]; if (cell && cell.v != null) w = Math.max(w, Math.min(48, String(cell.w ?? cell.v).length + 2)); } cols[c] = { wch: w }; } sh['!cols'] = cols; }
+  return X.write(wb, { type: 'array', bookType: 'xlsx' });
+}
 const MAX_ROWS = 5000, MAX_COLS = 120; // beyond this a PDF stops being useful, and a phone runs out of memory
 
 // Colours. Excel stores some as a position in the workbook theme plus a tint, and some as a position in an old fixed palette.
@@ -87,8 +100,10 @@ const PAPER = { 1: [8.5, 11], 5: [8.5, 14], 8: [11.69, 16.54], 9: [8.27, 11.69],
 export async function xlsxToPdf(file, onProgress = () => {}) {
   await loadScript(vendorUrl('exceljs.min.js'));
   onProgress(0.05, 'Reading the workbook');
-  const wb = new window.ExcelJS.Workbook();
-  try { await wb.xlsx.load(await file.arrayBuffer()); } catch { throw new UserError(`"${file.name}" could not be read as an Excel workbook. Only .xlsx files work; older .xls files need to be saved as .xlsx first.`); }
+  let wb = new window.ExcelJS.Workbook(); const bytes = await file.arrayBuffer(); let plainLook = false;
+  const sorry = () => new UserError(`"${file.name}" could not be read as a spreadsheet. It may be damaged or protected with a password.`);
+  if (/\.(xlsx|xlsm)$/i.test(file.name || '')) { try { await wb.xlsx.load(bytes); } catch { /* not really an .xlsx inside: try it as an older kind */ plainLook = true; } } else plainLook = true;
+  if (plainLook) { wb = new window.ExcelJS.Workbook(); try { await wb.xlsx.load(await modernise(bytes, file.name || '')); } catch { throw sorry(); } }
   const { host, holder } = stage(); const style = document.createElement('style');
   style.textContent = '.pm-doc table{border-collapse:collapse;table-layout:fixed;border-spacing:0} .pm-doc td{padding:0 3px;overflow:visible;white-space:nowrap;vertical-align:bottom;box-sizing:border-box} .pm-doc td.wrap{white-space:pre-wrap;overflow-wrap:anywhere} .pm-doc td.clip{overflow:hidden} .pm-doc header{font:9pt Calibri;color:#666}';
   holder.before(style); let any = false, cut = false;
@@ -118,7 +133,7 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
       else if (total * k > room(land)) { land = true; k = Math.max(0.5, Math.min(k, room(true) / total)); }
       const W = (land ? paper[1] : paper[0]) * inch, H = (land ? paper[0] : paper[1]) * inch, avail = W - M.l - M.r;
       const groups = [[]]; let run = 0; for (const c of cols) { const w = c.w * k; if (run + w > avail + 0.5 && groups[groups.length - 1].length) { groups.push([]); run = 0; } groups[groups.length - 1].push(c); run += w; }
-      const grid = setup.showGridLines ? `${Math.max(0.75, k)}px solid #d0d0d0` : '';
+      const grid = setup.showGridLines || plainLook ? `${Math.max(0.75, k)}px solid #d0d0d0` : '';
       const centre = setup.horizontalCentered;
       for (const [gi, group] of groups.entries()) {
         const sec = document.createElement('section'); sec.className = 'docx'; sec.style.cssText = `padding:${M.t}px ${M.r}px ${M.b}px ${M.l}px;width:${W}px;min-height:${H}px`;
@@ -157,6 +172,7 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
         const byRow = new Map(); for (const x of cells) { const r = x.td.dataset.r; if (!byRow.has(r)) byRow.set(r, []); byRow.get(r).push(x); }
         for (const list of byRow.values()) for (const [i, x] of list.entries()) { if (x.empty || x.td.classList.contains('wrap') || x.td.scrollWidth <= x.td.clientWidth + 1) continue;
           const right = list[i + 1], left = list[i - 1], a = x.td.style.textAlign; const blocked = a === 'left' ? right && !right.empty : a === 'right' ? left && !left.empty : (right && !right.empty) || (left && !left.empty); if (!blocked) continue;
+          if (plainLook && x.kind === 'text') { x.td.classList.add('wrap'); continue; } // an older file has lost its wrap settings: wrap, so no words are lost
           if (x.kind === 'number') { x.td.replaceChildren(Object.assign(document.createElement('span'), { textContent: '#'.repeat(Math.max(1, Math.floor((x.td.clientWidth - 6) / (parseFloat(x.td.style.fontSize) * 0.55)))) })); continue; }
           const s = x.td.lastElementChild; if (!s) continue; const full = s.textContent; let lo = 0, hi = full.length; while (lo < hi) { const mid = (lo + hi + 1) >> 1; s.textContent = full.slice(0, mid); if (x.td.scrollWidth <= x.td.clientWidth + 1) lo = mid; else hi = mid - 1; } s.textContent = full.slice(0, lo); x.td.classList.add('clip'); }
         // Pictures placed on the sheet, anchored to the cell they start in.
@@ -167,19 +183,19 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
       }
     }
     if (!any) throw new UserError(`"${file.name}" has no cells to print.`);
-    const out = await layoutToPdf(holder, file, (f, label) => onProgress(0.1 + f * 0.9, label)); out.cut = cut; return out;
+    const out = await layoutToPdf(holder, file, (f, label) => onProgress(0.1 + f * 0.9, label)); out.cut = cut; out.plainLook = plainLook; return out;
   } finally { for (const i of holder.querySelectorAll('img[src^="blob:"]')) URL.revokeObjectURL(i.src); host.remove(); }
 }
 
 // The Excel to PDF tool.
 export function excelToPdf(root) {
   const body = el('div', { class: 'tool-body' }); root.append(body);
-  const start = () => body.replaceChildren(dropzone({ accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', label: 'Select an Excel workbook', onFiles: async ([file]) => {
-    if (!file) return; if (!isXlsx(file)) { toast(new UserError(`"${file.name}" is not an Excel .xlsx file.`)); return; }
+  const start = () => body.replaceChildren(dropzone({ accept: '.xlsx,.xlsm,.xls,.xlsb,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv', label: 'Select an Excel workbook', onFiles: async ([file]) => {
+    if (!file) return; if (!isXlsx(file)) { toast(new UserError(`"${file.name}" is not a spreadsheet. Excel to PDF opens .xlsx, .xls and .csv files.`)); return; }
     const prog = progressView('Turning your workbook into a PDF…'); body.replaceChildren(prog.node);
     try { const out = await xlsxToPdf(file, (f, label) => prog.set(f, label)); window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
-      body.replaceChildren(resultsView([{ name: out.name, blob: out }], { onReset: start, note: out.cut ? 'This workbook is very large, so only the first 5,000 rows and 120 columns of each sheet were converted.' : 'Each sheet starts on a new page. Wide sheets are turned sideways and shrunk to fit. Charts are not included.' })); }
+      body.replaceChildren(resultsView([{ name: out.name, blob: out }], { onReset: start, note: out.cut ? 'This workbook is very large, so only the first 5,000 rows and 120 columns of each sheet were converted.' : out.plainLook ? 'This is an older kind of spreadsheet file, so the values and layout are kept but fonts and colours are not. Light grid lines were added to keep it readable.' : 'Each sheet starts on a new page. Wide sheets are turned sideways and shrunk to fit. Charts are not included.' })); }
     catch (e) { start(); toast(e); }
-  } }), el('p', { class: 'muted word-note', text: 'Works with .xlsx files. The workbook is converted on your device and is never uploaded.' }));
+  } }), el('p', { class: 'muted word-note', text: 'Works with .xlsx, .xls and .csv files. The workbook is converted on your device and is never uploaded.' }));
   start();
 }

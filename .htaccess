@@ -6,7 +6,7 @@
   # Clean tool addresses: pdfmoosie.com/merge-pdf is served from p/merge-pdf.html (written by tools/seo-pages.mjs).
   # A trailing slash or the file's own address forwards to the clean one, so each page has exactly one address.
   # Program files are asked for under a release label (r/3.7/src/app.js) so browsers never reuse an older copy. The label is dropped here.
-  RewriteRule ^r/[0-9.]+/(src|style|vendor)/(.*)$ $1/$2 [L]
+  RewriteRule ^r/[0-9.]+/(src|style|vendor|assets)/(.*)$ $1/$2 [L]
   # Files shared to the installed app are handled on the device by the app itself. If that ever misses, the app just opens.
   RewriteRule ^share-file$ / [R=303,L]
   RewriteCond %{THE_REQUEST} \s/p/([a-z0-9-]+)\.html[\s?]

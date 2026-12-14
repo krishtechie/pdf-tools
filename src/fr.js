@@ -562,6 +562,13 @@ const exact = {
   "This is taking too long. Check your connection, then close the app completely and open it again.": "Cela prend trop de temps. Vérifiez votre connexion, puis fermez complètement l'application et rouvrez-la.",
   "Check for updates can no longer get stuck spinning. A slow or stalled download is given up and tried again later.": "La recherche de mises à jour ne peut plus rester bloquée. Un téléchargement lent ou interrompu est abandonné, puis repris plus tard.",
   "After an update the app now switches to the new version when it restarts, on iPhone too, with no need to close and reopen it.": "Après une mise à jour, l'application passe maintenant à la nouvelle version dès son redémarrage, sur iPhone aussi, sans avoir à la fermer et à la rouvrir.",
+  "Fixed the logo not showing in dark mode.": "Correction du logo qui ne s'affichait pas en mode sombre.",
+  "I can sign in twelve handwriting styles.": "Je signe dans douze styles d'écriture.",
+  "Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.": "Dessinez votre signature, tapez-la dans l'un des 12 styles d'écriture ou téléversez-la, puis placez-la sur n'importe quelle page.",
+  "Type into forms, tick boxes, add dates and place a signature you can reuse. Word and Excel files open too.": "Remplissez des formulaires, cochez des cases, ajoutez des dates et placez une signature réutilisable. Les fichiers Word et Excel s'ouvrent aussi.",
+  "Drop it in, or choose a file from your device. Word and Excel files work too.": "Déposez-le ou choisissez un fichier sur votre appareil. Les fichiers Word et Excel fonctionnent aussi.",
+  "It does not convert PDFs to Word or Excel, and it cannot send a document to someone else for signing. Charts in Excel files are not carried into the PDF. Editing existing text keeps the original font and works one line at a time.": "Il ne convertit pas les PDF en Word ou en Excel et ne peut pas envoyer un document à quelqu'un d'autre pour signature. Les graphiques des fichiers Excel ne sont pas repris dans le PDF. La modification du texte existant conserve la police d'origine et se fait une ligne à la fois.",
+  "Fixed the logo not showing in dark mode. The home page text is up to date again: 12 signature styles, Word and Excel files.": "Correction du logo qui ne s'affichait pas en mode sombre. Le texte de la page d'accueil est de nouveau à jour : 12 styles de signature, fichiers Word et Excel.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

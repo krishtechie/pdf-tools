@@ -111,7 +111,7 @@ export const PAGES = {
   'sign-pdf': {
     kw: 'sign a PDF', title: t('Sign PDF online free: add your signature'), h1: 'Sign PDF',
     desc: 'Draw, type or upload your signature and place it on any PDF. Free electronic signature in your browser, with nothing uploaded.',
-    intro: 'Sign PDF lets you sign documents without printing them. Draw your signature with a finger or mouse, type it in a handwriting style or upload a photo of it, then place, resize and save. Your signatures can be kept for next time.',
+    intro: 'Sign PDF lets you sign documents without printing them. Draw your signature with a finger or mouse, type it in one of 12 handwriting styles or upload a photo of it, then place, resize and save. Your signatures can be kept for next time.',
     steps: ['Open the PDF to sign.', 'Draw, type or upload your signature.', 'Place it on the page, resize it and download the signed PDF.'],
     why: ['Sign on your phone with your finger.', 'Add initials, dates and text along with your signature.', 'Saved signatures stay on your device, or with your account if you choose.'],
     faq: [['How do I sign a PDF for free?', 'Open the PDF in Sign PDF, create your signature, place it on the page and download. There is no charge and no account is needed.'],

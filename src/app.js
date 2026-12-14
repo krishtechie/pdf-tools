@@ -133,7 +133,7 @@ function moosieStage() {
     chip('c1', 'signature', 'Signed in seconds'), chip('c2', 'shield-check', 'Nothing uploaded'), chip('c3', 'combine', '3 files merged'), bubble);
   const stage = el('div', { class: 'stage3d', role: 'img', 'aria-label': 'Moosie the moose holding a PDF. Drag to turn him, or drop a PDF on him to edit it.' },
     el('div', { class: 'float' }, standee), el('div', { class: 'stage-hint', text: 'Drag to spin Moosie, or drop a PDF on him' }));
-  const tips = ['Drop a PDF on me to edit it.', 'Your files never leave your device.', 'I can sign in five handwriting styles.', 'I work offline too, eh.', "Hi, I'm Moosie!"]; let tip = 0, hideTip;
+  const tips = ['Drop a PDF on me to edit it.', 'Your files never leave your device.', 'I can sign in twelve handwriting styles.', 'I work offline too, eh.', "Hi, I'm Moosie!"]; let tip = 0, hideTip;
   const say = (text) => { bubble.textContent = text; bubble.classList.add('show'); clearTimeout(hideTip); hideTip = setTimeout(() => bubble.classList.remove('show'), 3200); };
   let tx = 0, ty = 0, cx = 0, cy = 0, idle = true, wake, drag = null;
   const rest = () => { clearTimeout(wake); wake = setTimeout(() => { idle = true; }, 2200); };
@@ -308,7 +308,7 @@ function home() {
   const tool = (id) => TOOLS.find((x) => x.id === id);
 
   // Product showcase: real screens of the app, switched with tabs.
-  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw, type or upload a signature and place it anywhere, on any page.'], ['organize', 'Organise', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
+  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.'], ['organize', 'Organise', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
   const shotImg = el('img', { class: 'shot-img', src: 'assets/shots/edit.webp', alt: 'The PDFMoosie editor with a document open', width: 1600, height: 965 });
   const shotNote = el('p', { class: 'shot-note', text: SHOTS[0][2] });
   const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour' }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
@@ -345,7 +345,7 @@ function home() {
     el('div', { class: 'v2-grid' }, [
       ['shield-check', 'Runs on your device', 'Files are opened and changed in your browser. There is no upload step and no waiting on a server.'],
       ['square-pen', 'Edits keep the original font', 'Fix a typo or a date in existing text and it still looks like the rest of the document.'],
-      ['signature', 'Fill and sign like on paper', 'Type into forms, tick boxes, add dates and place a signature you can reuse.'],
+      ['signature', 'Fill and sign like on paper', 'Type into forms, tick boxes, add dates and place a signature you can reuse. Word and Excel files open too.'],
       ['lock', 'Strong protection', 'Lock a PDF with AES-256 encryption, redact for good, and strip hidden details before sharing.'],
       ['download', 'Works offline', 'After the first visit the tools keep working without internet, and install like an app.'],
       ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
@@ -361,17 +361,17 @@ function home() {
     el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'One cookie, only when you sign in, and it is not used to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
 
   const how = el('section', { class: 'v2-sec', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { text: 'Three steps, start to finish' }),
-    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
+    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device. Word and Excel files work too.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
 
   const faq = el('section', { class: 'v2-sec v2-soft', id: 'faq' }, el('div', { class: 'wrap v2-split v2-faq' }, el('div', {}, el('h2', { text: 'Questions people ask first' }), el('p', { class: 'v2-sub' }, 'Something else? Write to ', el('a', { class: 'inline', href: 'mailto:' + SITE.contact }, document.createTextNode(SITE.contact)), '.')),
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
       ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
-      ['What can it not do?', 'It does not convert PDFs to Word, Excel or PowerPoint, and it cannot send a document to someone else for signing. Editing existing text keeps the original font and works one line at a time.'],
+      ['What can it not do?', 'It does not convert PDFs to Word or Excel, and it cannot send a document to someone else for signing. Charts in Excel files are not carried into the PDF. Editing existing text keeps the original font and works one line at a time.'],
       ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in Settings.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
 
   const closer = el('section', { class: 'v2-close' }, el('div', { class: 'wrap' }, el('div', {}, el('h2', { text: 'Start with your next PDF' }), el('p', { text: 'Open a file and it is ready to edit in seconds.' }),
-    el('div', { class: 'v2-cta' }, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), el('a', { class: 'btn xl v2-ghost', href: '#/signup', text: 'Create a free account' }))), el('img', { src: 'assets/brand/moosie.webp', alt: '', class: 'v2-moosie' })));
+    el('div', { class: 'v2-cta' }, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), el('a', { class: 'btn xl v2-ghost', href: '#/signup', text: 'Create a free account' }))), el('div', { class: 'v2-moosie' }, el('img', { class: 'v2-leaf', src: 'assets/brand/leaf.webp', alt: '' }), el('img', { src: 'assets/brand/moosie.webp', alt: '' }))));
 
   const menu = el('div', { class: 'site-menu', hidden: true }, el('div', { class: 'wrap' },
     [['Tools', 'tools'], ['Your trail', 'trail'], ['Features', 'why'], ['Security', 'security'], ['Questions', 'faq']].map(([label, id]) => el('a', { href: '#/', text: label, onclick: (e) => { e.preventDefault(); shut(); scrollTo(id); } })),

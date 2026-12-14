@@ -278,7 +278,7 @@ export const PAGES = {
     steps: ['Select your Excel workbook (.xlsx, .xls or .csv).', 'Wait a moment while the sheets are laid out.', 'Download the PDF, or open it in another tool to sign, merge or protect it.'],
     why: ['Private: budgets, invoices and payroll are converted on your device, not on a server.', 'Text stays real text, so the PDF is sharp, small and searchable.', 'Wide sheets are fitted to the page instead of being cut off.'],
     faq: [['Will the PDF look like the printout from Excel?', 'Close to it for tables, invoices and reports. Charts, conditional formatting and some special effects are not included, so check the pages before you send it.'],
-      ['Can I convert older .xls or .csv files?', 'Yes. The values, number formats, merged cells and column widths are kept. Fonts and colours are only kept for .xlsx files, so older files get a plainer look with light grid lines.'],
+      ['Can I convert older .xls or .csv files?', 'Yes. Older .xls files keep their fonts, colours, borders and pictures. A .csv file has no styling of its own, so it gets a plain look with light grid lines.'],
       ['What happens to very wide sheets?', 'The page is turned sideways and the sheet is shrunk to fit, down to half size. If it is still too wide, the remaining columns continue on the next pages.'],
       ['Are formulas kept?', 'The PDF shows the results that were saved in the workbook. Formulas themselves are not part of a PDF.']],
   },

@@ -552,9 +552,10 @@ const exact = {
   "PDFMoosie opens PDF files, Word and Excel documents and pictures.": "PDFMoosie ouvre les fichiers PDF, les documents Word et Excel et les images.",
   "New tool: Excel to PDF turns an .xlsx workbook into a PDF on your device, with wide sheets fitted to the page.": "Nouvel outil : Excel en PDF transforme un classeur .xlsx en PDF sur votre appareil, en ajustant les feuilles larges à la page.",
   "Read PDF, Merge, Protect and the other PDF tools now open Excel workbooks directly.": "Lire un PDF, Fusionner, Protéger et les autres outils PDF ouvrent maintenant directement les classeurs Excel.",
-  "This is an older kind of spreadsheet file, so the values and layout are kept but fonts and colours are not. Light grid lines were added to keep it readable.": "Il s'agit d'un ancien type de fichier de tableur : les valeurs et la mise en page sont conservées, mais pas les polices ni les couleurs. Un quadrillage léger a été ajouté pour garder le tout lisible.",
+  "This kind of spreadsheet file carries no fonts or colours of its own, so light grid lines were added to keep it readable.": "Ce type de fichier de tableur ne contient ni polices ni couleurs : un quadrillage léger a été ajouté pour le garder lisible.",
   "Works with .xlsx, .xls and .csv files. The workbook is converted on your device and is never uploaded.": "Fonctionne avec les fichiers .xlsx, .xls et .csv. Le classeur est converti sur votre appareil et n'est jamais téléversé.",
   "Excel to PDF now opens older .xls files, .csv files and the spreadsheets that banks and portals export.": "Excel en PDF ouvre maintenant les anciens fichiers .xls, les fichiers .csv et les feuilles de calcul exportées par les banques et les portails.",
+  "Older .xls files now keep their fonts, colours, borders, text wrapping and pictures when converted to PDF.": "Les anciens fichiers .xls conservent maintenant leurs polices, couleurs, bordures, retours à la ligne et images lors de la conversion en PDF.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

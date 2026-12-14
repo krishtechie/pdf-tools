@@ -15,7 +15,56 @@ async function modernise(bytes, name) {
   const wb = X.read(bytes, { type: 'array', cellNF: true, cellStyles: true, raw: !zip && !ole }); // text files (.csv, web tables) are shown exactly as written, not reinterpreted as dates or numbers if (!wb.SheetNames.length) throw new Error('empty');
   for (const n of wb.SheetNames) { const sh = wb.Sheets[n]; if (!sh['!ref'] || sh['!cols']) continue; const rg = X.utils.decode_range(sh['!ref']); const cols = [];
     for (let c = rg.s.c; c <= Math.min(rg.e.c, rg.s.c + 200); c++) { let w = 6; for (let r = rg.s.r; r <= Math.min(rg.e.r, rg.s.r + 400); r++) { const cell = sh[X.utils.encode_cell({ r, c })]; if (cell && cell.v != null) w = Math.max(w, Math.min(48, String(cell.w ?? cell.v).length + 2)); } cols[c] = { wch: w }; } sh['!cols'] = cols; }
-  return X.write(wb, { type: 'array', bookType: 'xlsx' });
+  let looks = null; if (ole) { try { const stream = X.CFB.find(X.CFB.read(new Uint8Array(bytes), { type: 'array' }), 'Workbook') || X.CFB.find(X.CFB.read(new Uint8Array(bytes), { type: 'array' }), 'Book'); if (stream && stream.content) looks = xlsLooks(stream.content instanceof Uint8Array ? stream.content : new Uint8Array(stream.content)); } catch { looks = null; } }
+  return { bytes: X.write(wb, { type: 'array', bookType: 'xlsx' }), looks };
+}
+
+// The look of an older .xls file: fonts, colours, fills, borders, alignment and row heights. The library used for reading old files
+// does not report these, so they are read here straight from the file's own records (the BIFF8 layout Excel 97 to 2003 wrote).
+function xlsLooks(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); const fonts = [], xfs = [], sheets = []; let palette = INDEXED.slice(), depth = 0, sheet = null, first = true, pos = 0; const art = []; let last = 0; // drawing records: the workbook's picture store, then each sheet's placements
+  const colourOf = (i) => (i >= 8 && i < 64 ? palette[i] : i < 8 ? INDEXED[i] : '');
+  const LINES = ['', 'thin', 'medium', 'dashed', 'dotted', 'thick', 'double', 'hair', 'mediumDashed', 'dashDot', 'mediumDashDot', 'dashDotDot', 'mediumDashDotDot', 'slantDashDot'];
+  while (pos + 4 <= u.length) {
+    const id = dv.getUint16(pos, true), len = dv.getUint16(pos + 2, true), at = pos + 4; pos = at + len; if (pos > u.length) break;
+    // Pictures: the store (0x00EB) and each sheet's placements (0x00EC) can run on into "continue" records (0x003C).
+    if (id === 0x00eb || id === 0x00ec || (id === 0x003c && last)) { if (id !== 0x003c) last = id; const to = last === 0x00eb ? art : sheet && (sheet.art = sheet.art || []); if (to) to.push(u.subarray(at, at + len)); continue; } if (id !== 0x005d && id !== 0x01b6) last = 0;
+    if (id === 0x0809) { depth++; if (depth === 1) { if (first) first = false; else { const kind = dv.getUint16(at + 2, true); sheet = kind === 0x0010 ? { cells: new Map(), rows: new Map() } : null; if (sheet) sheets.push(sheet); } } continue; }
+    if (id === 0x000a) { depth--; if (depth === 0) sheet = null; continue; }
+    if (id === 0x002f) return null; // protected with a password: the records cannot be read
+    if (!sheets.length && !sheet) { // workbook-wide records come first
+      if (id === 0x0031 && len >= 16) { const flags = dv.getUint16(at + 2, true), n = u[at + 14], wide = u[at + 15] & 1; let name = ''; for (let i = 0; i < n; i++) name += String.fromCharCode(wide ? dv.getUint16(at + 16 + i * 2, true) : u[at + 16 + i]);
+        if (fonts.length === 4) fonts.push(null); /* position 4 is never used */ fonts.push({ name, size: dv.getUint16(at, true) / 20, bold: dv.getUint16(at + 6, true) >= 600, italic: !!(flags & 2), strike: !!(flags & 8), underline: u[at + 10] !== 0, colour: dv.getUint16(at + 4, true) }); }
+      else if (id === 0x00e0 && len >= 20) { const al = u[at + 6], b1 = dv.getUint32(at + 10, true), b2 = dv.getUint32(at + 14, true), fc = dv.getUint16(at + 18, true);
+        xfs.push({ font: dv.getUint16(at, true), h: al & 7, wrap: !!(al & 8), v: (al >> 4) & 7, indent: u[at + 8] & 15, line: { left: b1 & 15, right: (b1 >> 4) & 15, top: (b1 >> 8) & 15, bottom: (b1 >> 12) & 15 }, ink: { left: (b1 >> 16) & 127, right: (b1 >> 23) & 127, top: b2 & 127, bottom: (b2 >> 7) & 127 }, pattern: (b2 >>> 26) & 63, fore: fc & 127, back: (fc >> 7) & 127 }); }
+      else if (id === 0x0092 && len >= 2) { const n = dv.getUint16(at, true); for (let i = 0; i < n && at + 2 + i * 4 + 3 <= pos; i++) palette[8 + i] = [0, 1, 2].map((k) => u[at + 2 + i * 4 + k].toString(16).padStart(2, '0')).join('').toUpperCase(); }
+      continue;
+    }
+    if (!sheet || depth !== 1) continue;
+    if ([0x0201, 0x0203, 0x0204, 0x0205, 0x0006, 0x027e, 0x00fd].includes(id) && len >= 6) sheet.cells.set(dv.getUint16(at, true) + ':' + dv.getUint16(at + 2, true), dv.getUint16(at + 4, true));
+    else if (id === 0x00bd && len >= 6) { const r = dv.getUint16(at, true), c0 = dv.getUint16(at + 2, true); for (let i = 0, p = at + 4; p + 6 <= at + len - 2; i++, p += 6) sheet.cells.set(r + ':' + (c0 + i), dv.getUint16(p, true)); }
+    else if (id === 0x00be && len >= 6) { const r = dv.getUint16(at, true), c0 = dv.getUint16(at + 2, true); for (let i = 0, p = at + 4; p + 2 <= at + len - 2; i++, p += 2) sheet.cells.set(r + ':' + (c0 + i), dv.getUint16(p, true)); }
+    else if (id === 0x0208 && len >= 16) { const h = dv.getUint16(at + 6, true), flags = dv.getUint16(at + 12, true); if (!(h & 0x8000) && (flags & 0x40)) sheet.rows.set(dv.getUint16(at, true), (h & 0x7fff) / 20); }
+  }
+  if (!xfs.length || !fonts.length) return null;
+  // Pictures are kept in "Office drawing" containers: a header of 8 bytes (kind and length), then either more containers or data.
+  const join = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+  const walk = (b, from, to, fn) => { const d = new DataView(b.buffer, b.byteOffset, b.byteLength); for (let p = from; p + 8 <= to;) { const ver = d.getUint16(p, true), type = d.getUint16(p + 2, true), n = d.getUint32(p + 4, true), body = p + 8, end = Math.min(to, body + n); if ((ver & 15) === 15) { fn(type, ver >> 4, body, end, true); walk(b, body, end, fn); } else fn(type, ver >> 4, body, end, false); p = body + n; } };
+  const pictures = []; try { if (art.length) { const b = join(art); walk(b, 0, b.length, (type, inst, body, end, box) => { if (type !== 0xf007 || box) return; const d = new DataView(b.buffer, b.byteOffset, b.byteLength); let p = body + 36 + b[body + 33]; // a store entry: 36 bytes of description, an optional name, then the picture itself
+        if (p + 8 > end) { pictures.push(null); return; } const kind = d.getUint16(p + 2, true), ins = d.getUint16(p, true) >> 4; p += 8; const two = [0x46b, 0x6e3, 0x6e1, 0x7a9].includes(ins); p += 16 + (two ? 16 : 0) + 1;
+        pictures.push(kind === 0xf01e ? { extension: 'png', data: b.slice(p, end) } : kind === 0xf01d || kind === 0xf02a ? { extension: 'jpeg', data: b.slice(p, end) } : null); }); } } catch { pictures.length = 0; }
+  for (const sh of sheets) { sh.pictures = []; if (!sh.art || !pictures.length) continue; try { const b = join(sh.art), d = new DataView(b.buffer, b.byteOffset, b.byteLength); let cur = null;
+      walk(b, 0, b.length, (type, inst, body, end, box) => { if (type === 0xf004 && box) { cur = {}; sh.pictures.push(cur); return; } if (!cur) return;
+        if (type === 0xf00b) { for (let i = 0; i < inst && body + i * 6 + 6 <= end; i++) { const pid = d.getUint16(body + i * 6, true) & 0x3fff; if (pid === 0x0104) cur.pic = pictures[d.getUint32(body + i * 6 + 2, true) - 1]; } }
+        else if (type === 0xf010 && end - body >= 18) cur.at = { c1: d.getUint16(body + 2, true), r1: d.getUint16(body + 6, true), c2: d.getUint16(body + 10, true), dx2: d.getUint16(body + 12, true), r2: d.getUint16(body + 14, true), dy2: d.getUint16(body + 16, true) }; });
+      sh.pictures = sh.pictures.filter((x) => x.pic && x.at); } catch { sh.pictures = []; } }
+  const H = ['', 'left', 'center', 'right', 'fill', 'justify', 'centerContinuous', 'distributed'], V = ['top', 'middle', 'bottom', 'justify', 'distributed'];
+  const style = (ix) => { const x = xfs[ix]; if (!x) return null; const f = fonts[x.font] || fonts[0]; const out = { alignment: { horizontal: H[x.h] || undefined, vertical: V[x.v] || 'bottom', wrapText: x.wrap, indent: x.indent || undefined } };
+    if (f) { const ink = f.colour === 0x7fff ? '' : colourOf(f.colour); out.font = { name: f.name, size: f.size, bold: f.bold, italic: f.italic, strike: f.strike, underline: f.underline, color: ink ? { argb: 'FF' + ink } : undefined }; }
+    if (x.pattern === 1) { const bg = colourOf(x.fore); if (bg) out.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + bg } }; }
+    const border = {}; for (const side of ['left', 'right', 'top', 'bottom']) if (x.line[side]) border[side] = { style: LINES[x.line[side]] || 'thin', color: { argb: 'FF' + (colourOf(x.ink[side]) || '000000') } }; if (Object.keys(border).length) out.border = border;
+    return out; };
+  return { sheets, style };
 }
 const MAX_ROWS = 5000, MAX_COLS = 120; // beyond this a PDF stops being useful, and a phone runs out of memory
 
@@ -103,7 +152,13 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
   let wb = new window.ExcelJS.Workbook(); const bytes = await file.arrayBuffer(); let plainLook = false;
   const sorry = () => new UserError(`"${file.name}" could not be read as a spreadsheet. It may be damaged or protected with a password.`);
   if (/\.(xlsx|xlsm)$/i.test(file.name || '')) { try { await wb.xlsx.load(bytes); } catch { /* not really an .xlsx inside: try it as an older kind */ plainLook = true; } } else plainLook = true;
-  if (plainLook) { wb = new window.ExcelJS.Workbook(); try { await wb.xlsx.load(await modernise(bytes, file.name || '')); } catch { throw sorry(); } }
+  if (plainLook) { wb = new window.ExcelJS.Workbook(); let old; try { old = await modernise(bytes, file.name || ''); await wb.xlsx.load(old.bytes); } catch { throw sorry(); }
+    // An .xls file's own fonts, colours, borders and alignment are put back onto the cells. If they cannot be read, the plain look with grid lines stays.
+    const looks = old.looks; if (looks && looks.sheets.length === wb.worksheets.length) { try { const made = new Map();
+      wb.worksheets.forEach((ws, i) => { const from = looks.sheets[i]; for (const [key, ix] of from.cells) { const [r, c] = key.split(':').map(Number); if (r >= MAX_ROWS || c >= MAX_COLS) continue; if (!made.has(ix)) made.set(ix, looks.style(ix)); const st = made.get(ix); if (!st) continue; const cell = ws.getCell(r + 1, c + 1); cell.style = { numFmt: cell.numFmt, ...st }; } // a new style each time: cells read from one file share theirs
+        for (const [r, h] of from.rows) if (r < MAX_ROWS) ws.getRow(r + 1).height = h;
+        for (const pic of from.pictures || []) { try { const id = wb.addImage({ buffer: pic.pic.data, extension: pic.pic.extension }); ws.addImage(id, { tl: { col: pic.at.c1, row: pic.at.r1 }, br: { col: pic.at.c2 + (pic.at.dx2 ? 1 : 0), row: pic.at.r2 + (pic.at.dy2 ? 1 : 0) }, editAs: 'oneCell' }); } catch { /* a picture that cannot be placed is left out */ } } });
+      plainLook = false; } catch { plainLook = true; } } }
   const { host, holder } = stage(); const style = document.createElement('style');
   style.textContent = '.pm-doc table{border-collapse:collapse;table-layout:fixed;border-spacing:0} .pm-doc td{padding:0 3px;overflow:visible;white-space:nowrap;vertical-align:bottom;box-sizing:border-box} .pm-doc td.wrap{white-space:pre-wrap;overflow-wrap:anywhere} .pm-doc td.clip{overflow:hidden} .pm-doc header{font:9pt Calibri;color:#666}';
   holder.before(style); let any = false, cut = false;
@@ -130,7 +185,7 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
       const total = cols.reduce((n, c) => n + c.w, 0); const room = (land) => (land ? paper[1] : paper[0]) * inch - M.l - M.r;
       let land = setup.orientation === 'landscape'; let k = Math.min(1, Math.max(0.1, (setup.scale || 100) / 100));
       if (setup.fitToPage && (setup.fitToWidth ?? 1) >= 1) k = Math.min(1, room(land) / total);
-      else if (total * k > room(land)) { land = true; k = Math.max(0.5, Math.min(k, room(true) / total)); }
+      else if (total * k > room(land)) { land = true; k = Math.max(0.6, Math.min(k, room(true) / total)); }
       const W = (land ? paper[1] : paper[0]) * inch, H = (land ? paper[0] : paper[1]) * inch, avail = W - M.l - M.r;
       const groups = [[]]; let run = 0; for (const c of cols) { const w = c.w * k; if (run + w > avail + 0.5 && groups[groups.length - 1].length) { groups.push([]); run = 0; } groups[groups.length - 1].push(c); run += w; }
       const grid = setup.showGridLines || plainLook ? `${Math.max(0.75, k)}px solid #d0d0d0` : '';
@@ -194,7 +249,7 @@ export function excelToPdf(root) {
     if (!file) return; if (!isXlsx(file)) { toast(new UserError(`"${file.name}" is not a spreadsheet. Excel to PDF opens .xlsx, .xls and .csv files.`)); return; }
     const prog = progressView('Turning your workbook into a PDF…'); body.replaceChildren(prog.node);
     try { const out = await xlsxToPdf(file, (f, label) => prog.set(f, label)); window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
-      body.replaceChildren(resultsView([{ name: out.name, blob: out }], { onReset: start, note: out.cut ? 'This workbook is very large, so only the first 5,000 rows and 120 columns of each sheet were converted.' : out.plainLook ? 'This is an older kind of spreadsheet file, so the values and layout are kept but fonts and colours are not. Light grid lines were added to keep it readable.' : 'Each sheet starts on a new page. Wide sheets are turned sideways and shrunk to fit. Charts are not included.' })); }
+      body.replaceChildren(resultsView([{ name: out.name, blob: out }], { onReset: start, note: out.cut ? 'This workbook is very large, so only the first 5,000 rows and 120 columns of each sheet were converted.' : out.plainLook ? 'This kind of spreadsheet file carries no fonts or colours of its own, so light grid lines were added to keep it readable.' : 'Each sheet starts on a new page. Wide sheets are turned sideways and shrunk to fit. Charts are not included.' })); }
     catch (e) { start(); toast(e); }
   } }), el('p', { class: 'muted word-note', text: 'Works with .xlsx, .xls and .csv files. The workbook is converted on your device and is never uploaded.' }));
   start();

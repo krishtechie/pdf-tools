@@ -79,6 +79,10 @@ document.getElementById('scrim').addEventListener('click', closeMenu);
 for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.preventDefault());
 
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// The PDFMoosie extension in the Chrome Web Store. It is only offered where it can be installed: Chrome, Edge and similar browsers on a computer.
+const EXT_URL = 'https://chromewebstore.google.com/detail/jjgccgndmokcijanjjdodglhkhahooad';
+const canAddExtension = () => { const ua = navigator.userAgent; const brands = (navigator.userAgentData?.brands || []).map((b) => b.brand).join(' '); return !/Mobi|Android|iPhone|iPad|iPod/i.test(ua) && !navigator.userAgentData?.mobile && (/Chromium|Google Chrome|Microsoft Edge/i.test(brands) || (/Chrome\//.test(ua) && !/OPR\/|Firefox/.test(ua))); };
+const extLink = (text, cls) => el('a', { class: cls, href: EXT_URL, target: '_blank', rel: 'noopener', 'data-ext': '1', text });
 // The "Open with" picker: every tool that can take the file.
 function chooseTool(name, isPdf) {
   const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
@@ -167,6 +171,7 @@ function settingsPage(root) {
       return el('section', { class: 'panel set-card about-app' }, el('h2', { class: 'set-h', text: 'About this app' }),
         el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Version' }), el('strong', { class: 'app-version' }, document.createTextNode('v' + v.version))),
         el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Released' }), el('span', {}, document.createTextNode(when))),
+        canAddExtension() ? el('div', { class: 'set-line ext-line' }, el('span', { class: 'muted', text: 'Open any PDF from a browser tab' }), extLink('Add to Chrome', 'btn ghost')) : null,
         el('div', { class: 'about-acts' }, btn('Check for updates', { class: 'ghost', icon: 'refresh-cw', onclick: checkForUpdate }), btn("What's new", { class: 'ghost', icon: 'sparkles', onclick: whatsNew })),
         el('p', { class: 'upd-status', role: 'status', 'aria-live': 'polite', hidden: true })); })()));
 }
@@ -382,7 +387,7 @@ function home() {
   const promise = (ic, text) => el('li', {}, icon(ic, 22), el('span', { text }));
   const foot = el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
     el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
-    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact')),
+    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
     el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 
   const page = el('div', { class: 'home v2' },

@@ -1323,3 +1323,5 @@ html[data-theme=dark] .upd-status{background:#1c2536;color:var(--ink)}html[data-
   body.reading-doc .rd-stage{border-radius:10px}
 }
 @media(max-width:700px) and (prefers-reduced-motion:reduce){body.reading-doc .rd-bar{transition:none}}
+
+.ext-line{align-items:center}.ext-line .btn{min-height:36px;padding:0 14px}

@@ -556,6 +556,8 @@ const exact = {
   "Works with .xlsx, .xls and .csv files. The workbook is converted on your device and is never uploaded.": "Fonctionne avec les fichiers .xlsx, .xls et .csv. Le classeur est converti sur votre appareil et n'est jamais téléversé.",
   "Excel to PDF now opens older .xls files, .csv files and the spreadsheets that banks and portals export.": "Excel en PDF ouvre maintenant les anciens fichiers .xls, les fichiers .csv et les feuilles de calcul exportées par les banques et les portails.",
   "Older .xls files now keep their fonts, colours, borders, text wrapping and pictures when converted to PDF.": "Les anciens fichiers .xls conservent maintenant leurs polices, couleurs, bordures, retours à la ligne et images lors de la conversion en PDF.",
+  "Chrome extension": "Extension Chrome", "Add to Chrome": "Ajouter à Chrome", "Open any PDF from a browser tab": "Ouvrez un PDF depuis un onglet du navigateur",
+  "New: the PDFMoosie extension for Chrome. Open the PDF in any tab with one click, or right-click a PDF link. Find it in Settings or the page footer on a computer.": "Nouveau : l'extension PDFMoosie pour Chrome. Ouvrez le PDF d'un onglet en un clic, ou cliquez avec le bouton droit sur un lien PDF. Elle se trouve dans les Réglages ou au bas de la page, sur un ordinateur.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

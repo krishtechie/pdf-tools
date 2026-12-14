@@ -38,8 +38,11 @@ if (!isset($_GET['code']) && !isset($_GET['error'])) {
     $state = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
     setcookie('pdfmoosie_g', $state, ['expires' => time() + 600, 'path' => '/api/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
     header('Cache-Control: no-store');
+    // Only the email address is asked for. When the name is asked for as well, Google's return address carries the text
+    // "userinfo.profile", and the hosting company's firewall refuses any address with ".profile" in it (a 403 page instead of signing in).
+    // People add their name themselves in Account.
     header('Location: ' . ($c['google_auth_url'] ?? 'https://accounts.google.com/o/oauth2/v2/auth') . '?' . http_build_query([
-        'client_id' => $id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'openid email profile',
+        'client_id' => $id, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'openid email',
         'state' => $state, 'nonce' => hash('sha256', $state), 'prompt' => 'select_account']), true, 302);
     exit;
 }

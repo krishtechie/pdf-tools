@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '4.0', date: '2026-12-14', announce: false, items: ['Signing in with Google works again.'] },
   { v: '3.9', date: '2026-12-14', announce: false, items: ['Faster first visits and faster updates: program files are now delivered from a copy near you. Updates no longer give up on large files over a slow connection.'] },
   { v: '3.8', date: '2026-12-14', announce: false, items: ['Fixed the logo not showing in dark mode. The home page text is up to date again: 12 signature styles, Word and Excel files.'] },
   { v: '3.7', date: '2026-12-14', announce: false, items: ['After an update the app now switches to the new version when it restarts, on iPhone too, with no need to close and reopen it.'] },

@@ -570,6 +570,7 @@ const exact = {
   "It does not convert PDFs to Word or Excel, and it cannot send a document to someone else for signing. Charts in Excel files are not carried into the PDF. Editing existing text keeps the original font and works one line at a time.": "Il ne convertit pas les PDF en Word ou en Excel et ne peut pas envoyer un document à quelqu'un d'autre pour signature. Les graphiques des fichiers Excel ne sont pas repris dans le PDF. La modification du texte existant conserve la police d'origine et se fait une ligne à la fois.",
   "Fixed the logo not showing in dark mode. The home page text is up to date again: 12 signature styles, Word and Excel files.": "Correction du logo qui ne s'affichait pas en mode sombre. Le texte de la page d'accueil est de nouveau à jour : 12 styles de signature, fichiers Word et Excel.",
   "Faster first visits and faster updates: program files are now delivered from a copy near you. Updates no longer give up on large files over a slow connection.": "Premières visites et mises à jour plus rapides : les fichiers du programme sont maintenant livrés depuis une copie proche de vous. Les mises à jour n'abandonnent plus les gros fichiers sur une connexion lente.",
+  "Signing in with Google works again.": "La connexion avec Google fonctionne de nouveau.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

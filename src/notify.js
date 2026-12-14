@@ -4,23 +4,26 @@ import { el, icon, t, lang, modal, toast } from './core.js';
 import { auth, api } from './account.js';
 import { RELEASES, VERSION, RELEASED } from './version.js';
 
-const SEEN = 'pdfmoosie.notes.seen', LAST = 'pdfmoosie.version';
+const SEEN = 'pdfmoosie.notes.seen', LAST = 'pdfmoosie.version', READ = 'pdfmoosie.notes.release';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const day = (iso) => new Date(iso + 'T12:00:00').getTime();
 const when = (ms) => { const d = Math.floor((Date.now() - ms) / 86400000); return d <= 0 ? t('Today') : d === 1 ? t('Yesterday') : new Date(ms).toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }); };
 const announced = () => RELEASES.filter((r) => r.announce);
 
 // Someone opening the app for the very first time has nothing to catch up on. Someone who used it before sees the newest notes.
-(() => { if (store.get(SEEN) !== null) return; let used = false; try { used = Object.keys(localStorage).some((k) => k.startsWith('pdftools') || k.startsWith('pdfmoosie')); } catch { /* ignore */ } store.set(SEEN, String(used ? 0 : Math.max(Date.now(), ...RELEASES.map((r) => day(r.date))) + 1)); })();
+(() => { if (store.get(SEEN) !== null) return; let used = false; try { used = Object.keys(localStorage).some((k) => k.startsWith('pdftools') || k.startsWith('pdfmoosie')); } catch { /* ignore */ } store.set(SEEN, String(used ? 0 : Math.max(Date.now(), ...RELEASES.map((r) => day(r.date))) + 1)); if (!used) store.set(READ, RELEASES[0].v); })();
 
 let server = { items: [], seen: 0 }; const bells = new Set();
-const releaseItems = () => announced().map((r) => ({ id: 'rel-' + r.v, kind: 'release', at: day(r.date), title: `${t('Updated to')} v${r.v}`, body: t(r.items[0]), local: true, open: () => whatsNew() }));
+const releaseItems = () => announced().map((r) => ({ v: r.v, id: 'rel-' + r.v, kind: 'release', at: day(r.date), title: `${t('Updated to')} v${r.v}`, body: t(r.items[0]), local: true, open: () => whatsNew() }));
 const all = () => [...releaseItems(), ...server.items.map((x) => ({ ...x, at: x.at * 1000 }))].sort((a, b) => b.at - a.at).slice(0, 12);
 // Release notes are marked read on this device; account items (files, requests, alerts) are marked read on the account, so every device agrees.
-const isNew = (x) => x.at > (x.local ? +store.get(SEEN) || 0 : (server.seen || 0) * 1000);
+// A release note is read once the bell has been opened on that release or a later one. This goes by release number, not by the clock:
+// a note is stamped with the middle of its release day, so on the morning of a release "read at 9 am" used to count as older than the note, and the dot never cleared.
+const later = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); return x[0] !== y[0] ? x[0] > y[0] : (x[1] || 0) > (y[1] || 0); };
+const isNew = (x) => (x.local ? (store.get(READ) ? later(x.v, store.get(READ)) : x.at > (+store.get(SEEN) || 0)) : x.at > (server.seen || 0) * 1000);
 const unread = () => all().filter(isNew).length;
 async function fetchServer() { if (!auth.user || auth.offline) { server = { items: [], seen: 0 }; return; } try { server = await api('notifications'); } catch { /* keep what we had */ } }
-function markRead() { store.set(SEEN, String(Date.now())); if (auth.user && !auth.offline) api('notifications', { method: 'POST', body: {} }).catch(() => {}); server.seen = Math.floor(Date.now() / 1000); bells.forEach((b) => b.paint()); }
+function markRead() { store.set(SEEN, String(Date.now())); store.set(READ, RELEASES[0].v); if (auth.user && !auth.offline) api('notifications', { method: 'POST', body: {} }).catch(() => {}); server.seen = Math.floor(Date.now() / 1000); bells.forEach((b) => b.paint()); }
 
 const ICONS = { release: 'sparkles', expiry: 'clock', request: 'message-circle', inbox: 'mail', security: 'shield-check' };
 export function bell() {

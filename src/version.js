@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '3.5', date: '2026-12-14', announce: false, items: ['The bell now clears properly when you read a release note on the day it comes out.'] },
   { v: '3.4', date: '2026-12-14', announce: true, items: ['New: the PDFMoosie extension for Chrome. Open the PDF in any tab with one click, or right-click a PDF link. Find it in Settings or the page footer on a computer.'] },
   { v: '3.3', date: '2026-12-13', announce: false, items: ['Older .xls files now keep their fonts, colours, borders, text wrapping and pictures when converted to PDF.'] },
   { v: '3.2', date: '2026-12-13', announce: false, items: ['Excel to PDF now opens older .xls files, .csv files and the spreadsheets that banks and portals export.'] },

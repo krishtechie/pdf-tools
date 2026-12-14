@@ -558,6 +558,7 @@ const exact = {
   "Older .xls files now keep their fonts, colours, borders, text wrapping and pictures when converted to PDF.": "Les anciens fichiers .xls conservent maintenant leurs polices, couleurs, bordures, retours à la ligne et images lors de la conversion en PDF.",
   "Chrome extension": "Extension Chrome", "Add to Chrome": "Ajouter à Chrome", "Open any PDF from a browser tab": "Ouvrez un PDF depuis un onglet du navigateur",
   "New: the PDFMoosie extension for Chrome. Open the PDF in any tab with one click, or right-click a PDF link. Find it in Settings or the page footer on a computer.": "Nouveau : l'extension PDFMoosie pour Chrome. Ouvrez le PDF d'un onglet en un clic, ou cliquez avec le bouton droit sur un lien PDF. Elle se trouve dans les Réglages ou au bas de la page, sur un ordinateur.",
+  "The bell now clears properly when you read a release note on the day it comes out.": "La cloche s'efface maintenant correctement lorsque vous lisez une note de version le jour même de sa sortie.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -13,7 +13,11 @@ const ORIGIN = 'https://pdfmoosie.com';
 const LASTMOD = '2026-12-04'; // change when page text changes
 // With --check nothing is written: it only reports whether the files are up to date (used by the tests).
 const CHECK = process.argv.includes('--check'); const stale = [];
-const write = (file, text) => { if (CHECK) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) stale.push(path.relative(ROOT, file)); } else fs.writeFileSync(file, text); };
+// Every release's program files get their own addresses: r/3.7/src/app.js and so on. The release part is only a label (the server and the
+// offline helper both hand back the current file), but it means a browser has no older copy in memory to reuse after an update.
+const RELEASE = /\{ v: '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/version.js'), 'utf8'))[1];
+const stamp = (html) => html.replace(/\b(href|src)="(?:r\/[\d.]+\/)?((?:src|style|vendor)\/)/g, `$1="r/${RELEASE}/$2`);
+const write = (file, text) => { if (file.endsWith('.html')) text = stamp(text); if (CHECK) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) stale.push(path.relative(ROOT, file)); } else fs.writeFileSync(file, text); };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 const between = (html, a, b, inner) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error('Marker missing: ' + a); return html.slice(0, i + a.length) + '\n' + inner + '\n' + html.slice(j); };

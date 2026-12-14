@@ -543,6 +543,9 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); if (href === location.pathname && !location.hash) { window.scrollTo(0, 0); return; }
   history.pushState(null, '', href); route();
 });
+// A restart after an update goes to a new address (the same page with a one-time marker), not a plain reload: on iPhone a plain reload can bring back the page it already had in memory.
+window.pdfmoosieRestart = () => { const u = new URL(location.href); u.searchParams.set('fresh', Date.now().toString(36)); location.replace(u.href); };
+if (new URLSearchParams(location.search).has('fresh')) { const u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
 route(); takeShared(); jumpToTools();
 { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
 
@@ -558,13 +561,13 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   const had = !!navigator.serviceWorker.controller; let fresh = false;
   const atHome = () => routeOf().id === '';
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (window.pdfmoosieChecking) return; // Check for updates is running: it reports and restarts itself
-    if (atHome()) location.reload(); else { fresh = true; readyNote(); } });
+    if (atHome()) window.pdfmoosieRestart(); else { fresh = true; readyNote(); } });
   // Away from the home page, a short note offers the restart instead of doing it, so work in progress is not lost.
   function readyNote() { if (document.querySelector('.ready-note')) return; let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
-    const note = el('div', { class: 'toast info update-note ready-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', { text: 'A new version of PDFMoosie is ready.' }), el('button', { type: 'button', class: 'linkbtn', text: 'Restart now', onclick: () => location.reload() })),
+    const note = el('div', { class: 'toast info update-note ready-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', { text: 'A new version of PDFMoosie is ready.' }), el('button', { type: 'button', class: 'linkbtn', text: 'Restart now', onclick: () => window.pdfmoosieRestart() })),
       el('button', { type: 'button', class: 'un-close', 'aria-label': t('Close'), onclick: () => note.remove() }, icon('x', 16)));
     host.append(note); }
-  window.addEventListener('hashchange', () => { if (fresh && atHome()) location.reload(); });
+  window.addEventListener('hashchange', () => { if (fresh && atHome()) window.pdfmoosieRestart(); });
   // Checks for a newer release and waits for it to finish installing. Then asks the offline helper which release it holds:
   // a release can already have arrived in the background (when the app came back to the front) while this page still runs the older code.
   const swVersion = (w) => new Promise((done) => { if (!w) return done(''); const ch = new MessageChannel(); const t = setTimeout(() => done(''), 2000); ch.port1.onmessage = (e) => { clearTimeout(t); done(String(e.data || '')); }; try { w.postMessage({ type: 'version' }, [ch.port2]); } catch { clearTimeout(t); done(''); } });
@@ -578,7 +581,7 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
     return { newer: !!held && held !== 'v' + APP_VERSION, version: held };
   };
   // Pull to refresh asks for the newest release first, then reloads.
-  window.pdfmoosieRefresh = async () => { try { await window.pdfmoosieUpdate(); } catch { /* offline: reload what we have */ } location.reload(); };
+  window.pdfmoosieRefresh = async () => { try { await window.pdfmoosieUpdate(); } catch { /* offline: reload what we have */ } window.pdfmoosieRestart(); };
 }
 
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.

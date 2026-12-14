@@ -74,7 +74,7 @@ export async function checkForUpdate(e) {
     let tried = ''; try { tried = sessionStorage.getItem('pm.upd') || ''; } catch { /* private mode */ }
     if (tried === res.version) { say('The update is downloaded, but this device is still holding the older files. Close the app completely and open it again.', 'bad'); return; }
     try { sessionStorage.setItem('pm.upd', res.version); } catch { /* private mode */ }
-    restarting = true; say(`${t('Updating to')} ${res.version}. ${t('Restarting…')}`, 'ok'); setTimeout(() => location.reload(), 1200);
+    restarting = true; say(`${t('Updating to')} ${res.version}. ${t('Restarting…')}`, 'ok'); setTimeout(() => (window.pdfmoosieRestart || (() => location.reload()))(), 1200);
   } catch { say('Could not check for updates. Check your connection and try again.', 'bad'); }
   finally { if (!restarting) { window.pdfmoosieChecking = false; if (b) { b.disabled = false; b.classList.remove('busy'); if (label) label.textContent = was; } } }
 }

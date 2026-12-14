@@ -561,6 +561,7 @@ const exact = {
   "The bell now clears properly when you read a release note on the day it comes out.": "La cloche s'efface maintenant correctement lorsque vous lisez une note de version le jour même de sa sortie.",
   "This is taking too long. Check your connection, then close the app completely and open it again.": "Cela prend trop de temps. Vérifiez votre connexion, puis fermez complètement l'application et rouvrez-la.",
   "Check for updates can no longer get stuck spinning. A slow or stalled download is given up and tried again later.": "La recherche de mises à jour ne peut plus rester bloquée. Un téléchargement lent ou interrompu est abandonné, puis repris plus tard.",
+  "After an update the app now switches to the new version when it restarts, on iPhone too, with no need to close and reopen it.": "Après une mise à jour, l'application passe maintenant à la nouvelle version dès son redémarrage, sur iPhone aussi, sans avoir à la fermer et à la rouvrir.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

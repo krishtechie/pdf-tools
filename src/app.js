@@ -91,15 +91,18 @@ function chooseTool(name, isPdf) {
     [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
 }
 // Files handed to the installed app: "Open with PDFMoosie" on a computer, or Share on a phone. Nothing leaves the device.
-async function incoming(files) {
+// A PDF opened from the computer itself (double-click, or Open with) goes straight to the reader, like any other PDF app. Shared files and
+// files from the browser extension still ask which tool to use.
+async function incoming(files, fromComputer = false) {
   const docs = files.filter((f) => /\.(pdf|docx|xlsx|xlsm|xls|xlsb|ods|csv)$/i.test(f.name) || f.type === 'application/pdf'), pics = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(f.name));
   if (!docs.length && !pics.length) { if (files.length) toast('PDFMoosie opens PDF files, Word and Excel documents and pictures.', 'info'); return; }
   if (!docs.length) { setPending(pics); location.hash = '#/jpg-to-pdf'; return; }
   if (docs.length > 1) { setPending(docs); location.hash = '#/merge'; return; }
-  const go = await chooseTool(docs[0].name, true); if (!go) return; setPending(docs[0]); location.hash = '#/' + go;
+  const isPdf = /\.pdf$/i.test(docs[0].name) || docs[0].type === 'application/pdf';
+  const go = fromComputer && isPdf ? 'read' : await chooseTool(docs[0].name, true); if (!go) return; setPending(docs[0]); location.hash = '#/' + go;
 }
 window.pdfmoosieIncoming = incoming;
-if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => { if (p.files?.length) incoming(await Promise.all(p.files.map((h) => h.getFile()))); });
+if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => { if (p.files?.length) incoming(await Promise.all(p.files.map((h) => h.getFile())), true); });
 // The PDFMoosie browser extension hands over a PDF the person chose to open. It arrives from this same window, never from another site.
 window.addEventListener('message', (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;

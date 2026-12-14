@@ -571,6 +571,7 @@ const exact = {
   "Fixed the logo not showing in dark mode. The home page text is up to date again: 12 signature styles, Word and Excel files.": "Correction du logo qui ne s'affichait pas en mode sombre. Le texte de la page d'accueil est de nouveau à jour : 12 styles de signature, fichiers Word et Excel.",
   "Faster first visits and faster updates: program files are now delivered from a copy near you. Updates no longer give up on large files over a slow connection.": "Premières visites et mises à jour plus rapides : les fichiers du programme sont maintenant livrés depuis une copie proche de vous. Les mises à jour n'abandonnent plus les gros fichiers sur une connexion lente.",
   "Signing in with Google works again.": "La connexion avec Google fonctionne de nouveau.",
+  "A PDF opened from your computer now goes straight to the reader.": "Un PDF ouvert depuis votre ordinateur va maintenant directement dans le lecteur.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -16,6 +16,12 @@ const CHECK = process.argv.includes('--check'); const stale = [];
 // Every release's program files get their own addresses: r/3.7/src/app.js and so on. The release part is only a label (the server and the
 // offline helper both hand back the current file), but it means a browser has no older copy in memory to reuse after an update.
 const RELEASE = /\{ v: '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/version.js'), 'utf8'))[1];
+// The server marks labelled files "keep for good", so they are answered from the delivery network's copy near each visitor. That is only
+// safe once every file of the release is in place, so a marker file is written for the release: zz-release/3.9.txt. It sorts last, so an
+// update on the server writes it after all the program files, and until it exists the server keeps answering with "check before reuse".
+// The marker holds a fingerprint of the program files. If they change, the release number must change too, or visitors would keep the old copy.
+import crypto from 'node:crypto'; import { execSync } from 'node:child_process';
+const fingerprint = () => { const h = crypto.createHash('sha256'); const walk = (dir) => { for (const n of fs.readdirSync(dir).sort()) { const f = path.join(dir, n); if (fs.statSync(f).isDirectory()) walk(f); else { h.update(path.relative(ROOT, f) + '\0'); h.update(fs.readFileSync(f)); } } }; for (const d of ['src', 'style', 'vendor', 'assets']) walk(path.join(ROOT, d)); return h.digest('hex').slice(0, 32); };
 const stamp = (html) => html.replace(/\b(href|src)="(?:r\/[\d.]+\/)?((?:src|style|vendor)\/)/g, `$1="r/${RELEASE}/$2`);
 const write = (file, text) => { if (file.endsWith('.html')) text = stamp(text); if (CHECK) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) stale.push(path.relative(ROOT, file)); } else fs.writeFileSync(file, text); };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -85,9 +91,16 @@ const homeFaq = [['Is PDFMoosie really private?', 'Yes. The tools run in your br
   ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers, and can be installed like an app. Very large files depend on how much memory your device has.'],
   ['Can I edit the existing text in a PDF?', 'Yes. Tap a line of text to change it. The document keeps its own embedded font, so the edit matches the rest of the page.']];
 let home = head(template, { title: homeTitle, desc: homeDesc, url: ORIGIN + '/', ld: [app('PDFMoosie', ORIGIN + '/', `Free PDF editor that runs in your browser: edit, sign, merge, split, compress, convert and protect PDF files without uploading them.`, TOOLS.map((x) => x.name)), faqLd(homeFaq), org] });
-home = between(home, '<!-- seo:start -->', '<!-- seo:end -->', `<div class="prerender">\n<h1>PDFMoosie: free PDF editor that works in your browser</h1>\n<p>Edit, sign, organise, convert and protect PDF documents with ${n} free tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it. No account needed. Available in English and French.</p>\n${toolList()}\n<h2>Common questions</h2>\n${homeFaq.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}\n</div>`);
+home = between(home, '<!-- seo:start -->', '<!-- seo:end -->', `<div class="prerender">\n<h1>PDFMoosie: free PDF editor that works in your browser</h1>\n<p>Edit, sign, organize, convert and protect PDF documents with ${n} free tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it. No account needed. Available in English and French.</p>\n${toolList()}\n<h2>Common questions</h2>\n${homeFaq.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}\n</div>`);
 write(path.join(ROOT, 'index.html'), home);
 
 write(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${LASTMOD}</lastmod><priority>${u.pri}</priority></url>`).join('\n')}\n</urlset>\n`);
+// The release marker, and a guard against changing program files without a new release number.
+{ const dir = path.join(ROOT, 'zz-release'), file = path.join(dir, RELEASE + '.txt'), text = `PDFMoosie ${RELEASE}\n${fingerprint()}\n`;
+  if (!CHECK) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); }
+  write(file, text);
+  if (CHECK && fs.existsSync(dir) && fs.readdirSync(dir).length !== 1) stale.push('zz-release/ (old markers)');
+  let pushed = ''; try { pushed = execSync(`git show HEAD:zz-release/${RELEASE}.txt`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { /* this release has not been committed yet */ }
+  if (pushed && pushed !== text) { console.log(`Program files changed since ${RELEASE} was committed. Give the change a new release number in src/version.js and sw.js.`); process.exit(1); } }
 if (CHECK) { if (fs.readdirSync(out).length !== urls.length - 1) stale.push('p/ (extra or missing pages)'); console.log(stale.length ? 'Out of date, run node tools/seo-pages.mjs: ' + stale.join(', ') : 'Search pages are up to date.'); process.exit(stale.length ? 1 : 0); }
 console.log(`Wrote ${urls.length - 1} pages, index.html and sitemap.xml (${urls.length} addresses).`);

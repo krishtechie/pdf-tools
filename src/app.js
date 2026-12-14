@@ -308,7 +308,7 @@ function home() {
   const tool = (id) => TOOLS.find((x) => x.id === id);
 
   // Product showcase: real screens of the app, switched with tabs.
-  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.'], ['organize', 'Organise', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
+  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.'], ['organize', 'Organize', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
   const shotImg = el('img', { class: 'shot-img', src: 'assets/shots/edit.webp', alt: 'The PDFMoosie editor with a document open', width: 1600, height: 965 });
   const shotNote = el('p', { class: 'shot-note', text: SHOTS[0][2] });
   const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour' }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
@@ -316,7 +316,7 @@ function home() {
 
   const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
     el('h1', { text: 'Every PDF task, in one private workspace' }),
-    el('p', { class: 'v2-lede', text: `Edit, sign, organise, convert and protect documents with ${TOOLS.length} tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.` }),
+    el('p', { class: 'v2-lede', text: `Edit, sign, organize, convert and protect documents with ${TOOLS.length} tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.` }),
     el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
     el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
     el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));

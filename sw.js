@@ -2,22 +2,35 @@
 // from that set, and a new release is fetched in the background and used from the next time the app opens (or right away on the home page).
 // Libraries, fonts and OCR data in vendor/: cache first, because they change rarely.
 // Release number: keep it the same as VERSION in src/version.js.
-const VERSION = 'v3.8';
+const VERSION = 'v3.9';
 const APP = 'pdftools-app-' + VERSION, VENDOR = 'pdftools-vendor-' + VERSION;
 const SHELL = ['./', 'index.html', 'style/app.css', 'style/fonts.css', 'src/app.js', 'src/core.js', 'src/tools.js', 'src/editor.js', 'src/organize.js', 'src/reader.js', 'src/account.js', 'src/pages.js', 'src/theme.js', 'src/i18n.js', 'src/trail.js', 'src/fr.js', 'src/xfa.js', 'src/stats.js', 'src/adminstats.js', 'src/version.js', 'src/notify.js', 'src/routes.js', 'src/seo.js', 'src/pagetools.js', 'src/compare.js', 'src/word.js', 'src/excel.js', 'style/xfa.css', 'src/config.js', 'src/icons.js', 'assets/brand/logo.webp', 'assets/brand/logo-dark.webp', 'assets/brand/moosie.webp', 'assets/brand/leaf.webp', 'assets/brand/sparks.webp', 'assets/icons/favicon-32.png', 'assets/manifest.json', 'assets/icons/icon-192.png'];
 const LIBS = ['vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/Sortable.min.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'vendor/fonts/inter-ext.woff2', 'vendor/fonts/inter.woff2', 'vendor/fonts/caveat.woff2'];
 
-// Each release's files are fetched fresh from the server once, when this helper installs, with the release number added so no
-// cache in between can hand back an older copy. After that the app opens straight from this copy, with no waiting on the server.
-const STAMP = Date.now().toString(36);
-const fresh = (u) => { const x = new URL(u, self.location); x.searchParams.set('v', VERSION + '.' + STAMP); return new Request(x, { cache: 'reload' }); };
-// Every copy kept here is marked "check before reuse". Without this, a "keep for 4 hours" instruction added on the way from the
-// server stays on the file, and some browsers (iPhone) then reuse their own older copy after an update instead of asking this helper.
+// Each release's files are fetched fresh from the server once, when this helper installs. Program files, libraries and pictures are asked
+// for under the release's own label (r/3.9/src/app.js): the server marks those "keep for good", so the delivery network answers from a copy
+// near the person instead of going back to the slow origin server each time. Everything else gets the release number added as a question mark part.
+const HOME = new URL('./', self.location).href, REL = VERSION.slice(1);
+const fresh = (u) => { const x = new URL(u, self.location); const rel = x.href.startsWith(HOME) ? x.href.slice(HOME.length) : '';
+  if (/^(src|style|vendor|assets)\//.test(rel)) return new Request(HOME + 'r/' + REL + '/' + rel, { cache: 'reload' });
+  x.searchParams.set('v', VERSION); return new Request(x, { cache: 'reload' }); };
+// Every copy kept here is marked "check before reuse". Without this, a "keep for 4 hours" (or "keep for good") instruction stays on the file,
+// and some browsers (iPhone) then reuse their own older copy after an update instead of asking this helper.
+const relabel = (res, body) => { const h = new Headers(res.headers); h.set('Cache-Control', 'no-cache'); h.delete('Expires'); h.delete('Age'); return new Response(body, { status: res.status, statusText: res.statusText, headers: h }); };
 // The copy is read in full first and rebuilt from that, not passed along as a stream: some browsers (iPhone) can stall when a stream is put into the store.
-const marked = async (res) => { if ([101, 204, 205, 304].includes(res.status)) return res; const h = new Headers(res.headers); h.set('Cache-Control', 'no-cache'); h.delete('Expires'); h.delete('Age'); return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: h }); };
-// One file for a new release, with a time limit. A request that stalls on a weak connection must not leave the whole update hanging: it is tried twice, then the update is given up and tried again at the next check.
-const LIMIT = 25000;
-const grab = async (u) => { let why = ''; for (let go = 0; go < 2; go++) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), LIMIT); try { const res = await fetch(fresh(u), { signal: stop.signal }); if (res.ok) return await marked(res); why = String(res.status); } catch (err) { why = err && err.name === 'AbortError' ? 'took too long' : 'no answer'; } finally { clearTimeout(t); } } throw new Error(u + ': ' + why); };
+const marked = async (res) => ([101, 204, 205, 304].includes(res.status) ? res : relabel(res, await res.blob()));
+// One file for a new release. A request that stalls on a weak connection must not leave the whole update hanging, so it is watched: the server
+// has 40 seconds to start answering, and after that the download may never go quiet for more than 30 seconds. A large file on a slow line is
+// fine as long as it keeps arriving. A stalled file is tried once more, then the update is given up and tried again at the next check.
+const WAIT = 40000, QUIET = 30000;
+const grab = async (u) => { let why = ''; for (let go = 0; go < 2; go++) { const stop = new AbortController(); let t = setTimeout(() => stop.abort(), WAIT);
+    try { const res = await fetch(fresh(u), { signal: stop.signal }); if (!res.ok) { why = String(res.status); continue; }
+      const parts = [], reader = res.body.getReader(); for (;;) { clearTimeout(t); t = setTimeout(() => stop.abort(), QUIET); const { done, value } = await reader.read(); if (done) break; parts.push(value); }
+      return relabel(res, new Blob(parts, { type: res.headers.get('content-type') || '' })); }
+    catch (err) { why = stop.signal.aborted ? 'took too long' : 'no answer'; } finally { clearTimeout(t); } }
+  throw new Error(u + ': ' + why); };
+// A few files at a time, not all ninety at once: a small server answers each one sooner that way.
+const inTurn = async (items, fn, lanes = 8) => { let next = 0; await Promise.all(Array.from({ length: lanes }, async () => { while (next < items.length) await fn(items[next++]); })); };
 // Which release the app files on the server belong to. The set must be this release through and through: if the server is caught
 // halfway through an update, nothing is kept, and it is tried again at the next check.
 const told = async (text) => { const m = /\{ v: '([^']+)'/.exec(await text); return m ? 'v' + m[1] : ''; };
@@ -26,9 +39,8 @@ self.addEventListener('install', (e) => {
     const before = await told((await grab('src/version.js')).text()); if (before !== VERSION) throw new Error('server has ' + before + ', expected ' + VERSION);
     const [app, vendor] = await Promise.all([caches.open(APP), caches.open(VENDOR)]);
     try {
-      await Promise.all([...SHELL.map(async (u) => { await app.put(new URL(u, self.location).href, await grab(u)); }),
-        // Libraries too are fetched fresh, so a copy the browser kept from an older release is never reused.
-        ...LIBS.map(async (u) => { await vendor.put(new URL(u, self.location).href, await grab(u)); })]);
+      // Libraries too are fetched fresh, so a copy the browser kept from an older release is never reused.
+      await inTurn([...SHELL.map((u) => [app, u]), ...LIBS.map((u) => [vendor, u])], async ([store, u]) => { await store.put(new URL(u, self.location).href, await grab(u)); });
       const after = await told((await app.match(new URL('src/version.js', self.location).href)).text()); if (after !== VERSION) throw new Error('files are from ' + after + ', expected ' + VERSION);
     } catch (err) { await Promise.all([caches.delete(APP), caches.delete(VENDOR)]); throw err; }
     await self.skipWaiting();

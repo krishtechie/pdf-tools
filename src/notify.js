@@ -66,7 +66,9 @@ export async function checkForUpdate(e) {
   try {
     if (!window.pdfmoosieUpdate || !navigator.serviceWorker) { say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
     say('Checking for updates…');
-    const res = await window.pdfmoosieUpdate(() => say('A new version was found. Downloading it…'));
+    // Never left spinning: if no answer comes in two minutes, say so and say what helps.
+    const res = await Promise.race([window.pdfmoosieUpdate(() => say('A new version was found. Downloading it…')), new Promise((d) => setTimeout(() => d('slow'), 120000))]);
+    if (res === 'slow') { say('This is taking too long. Check your connection, then close the app completely and open it again.', 'bad'); return; }
     if (!res.newer) { try { sessionStorage.removeItem('pm.upd'); } catch { /* private mode */ } say(`${t('You have the newest version.')} (v${VERSION})`, 'ok'); return; }
     // If a restart onto this same release was just tried and the app is still on the older one, restarting again would only repeat it. Say what helps instead.
     let tried = ''; try { tried = sessionStorage.getItem('pm.upd') || ''; } catch { /* private mode */ }

@@ -570,7 +570,8 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   const swVersion = (w) => new Promise((done) => { if (!w) return done(''); const ch = new MessageChannel(); const t = setTimeout(() => done(''), 2000); ch.port1.onmessage = (e) => { clearTimeout(t); done(String(e.data || '')); }; try { w.postMessage({ type: 'version' }, [ch.port2]); } catch { clearTimeout(t); done(''); } });
   window.pdfmoosieUpdate = async (onDownload) => {
     const r = await navigator.serviceWorker.getRegistration(); if (!r) return { newer: false };
-    await r.update(); const w = r.installing || r.waiting;
+    // Some browsers (iPhone) only answer this once the new release has finished downloading, so it gets a time limit of its own.
+    await Promise.race([r.update().catch(() => {}), new Promise((d) => setTimeout(d, 60000))]); const w = r.installing || r.waiting;
     if (w) onDownload?.();
     if (w) await new Promise((done) => { const t = setTimeout(done, 45000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); done(); } }); });
     const held = await swVersion(r.active || navigator.serviceWorker.controller);

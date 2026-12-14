@@ -559,6 +559,8 @@ const exact = {
   "Chrome extension": "Extension Chrome", "Add to Chrome": "Ajouter à Chrome", "Open any PDF from a browser tab": "Ouvrez un PDF depuis un onglet du navigateur",
   "New: the PDFMoosie extension for Chrome. Open the PDF in any tab with one click, or right-click a PDF link. Find it in Settings or the page footer on a computer.": "Nouveau : l'extension PDFMoosie pour Chrome. Ouvrez le PDF d'un onglet en un clic, ou cliquez avec le bouton droit sur un lien PDF. Elle se trouve dans les Réglages ou au bas de la page, sur un ordinateur.",
   "The bell now clears properly when you read a release note on the day it comes out.": "La cloche s'efface maintenant correctement lorsque vous lisez une note de version le jour même de sa sortie.",
+  "This is taking too long. Check your connection, then close the app completely and open it again.": "Cela prend trop de temps. Vérifiez votre connexion, puis fermez complètement l'application et rouvrez-la.",
+  "Check for updates can no longer get stuck spinning. A slow or stalled download is given up and tried again later.": "La recherche de mises à jour ne peut plus rester bloquée. Un téléchargement lent ou interrompu est abandonné, puis repris plus tard.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

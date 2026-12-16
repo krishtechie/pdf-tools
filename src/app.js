@@ -221,7 +221,7 @@ function dashboard() {
   };
   const up = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/jpeg,image/png,.txt', multiple: true, hidden: true, onchange: async () => {
     const files = [...up.files]; up.value = ''; let added = 0, dup = 0;
-    for (const f of files) { try { const j = await uploadDoc(f); if (j.duplicate) dup++; else added++; } catch (e) { toast(e); } }
+    for (const f of files) { try { if (f.size > 2 * 1048576) toast(`Uploading ${f.name}…`, 'info'); const j = await uploadDoc(f); if (j.duplicate) dup++; else added++; } catch (e) { toast(e); } }
     if (added) toast(added === 1 ? 'Uploaded to your account.' : `${added} files uploaded to your account.`, 'ok'); if (dup) toast(dup === 1 ? 'This file is already in your saved documents.' : `${dup} files were already in your saved documents.`, 'info');
     if (added || dup) load(); } });
   const bulk = el('div', { class: 'f-bulk', hidden: true, role: 'region', 'aria-label': 'Selected files' });

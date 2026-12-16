@@ -171,7 +171,10 @@ export async function setDocExpiry(id, days) { return (await api('doc_expiry', {
 // The file name is sent encoded: the firewall also turns away some ordinary names, such as "file (1).pdf".
 const b64name = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s || 'document'))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fileForm = (blob, name) => { const f = new FormData(); f.append('n', b64name(name)); f.append('file', blob, 'upload'); return f; };
-export async function uploadDoc(file) { const j = await api('doc', { method: 'POST', form: fileForm(file, file.name), query: '&tool=' }); auth.usage = j.usage; return j; }
+export async function uploadDoc(file) {
+  // Checked here first, so a file over the limit is refused at once instead of being sent for minutes and then turned away.
+  const max = auth.usage?.max_file; if (max && file.size > max) { const e = new UserError(`${file.name} is ${fmtSize(file.size)}. The largest file you can save to your account is ${fmtSize(max)}.`); e.kind = 'too_big'; throw e; }
+  const j = await api('doc', { method: 'POST', form: fileForm(file, file.name), query: '&tool=' }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
 // Signing out clears what this browser kept for the person: recent files, saved signatures and the trail. Signatures and the trail come back from the account at the next sign-in.
 // Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.

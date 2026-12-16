@@ -582,6 +582,7 @@ const exact = {
   "A saved file that was changed on the server now shows a clear message, and the change is logged.": "Un fichier enregistré modifié sur le serveur affiche maintenant un message clair, et la modification est consignée.",
   "Files with names like \"file (1).pdf\" upload and rename again.": "Les fichiers nommés par exemple « file (1).pdf » se téléversent et se renomment de nouveau.",
   "The server's firewall turned this request away (403). Please tell us which file and what you did.": "Le pare-feu du serveur a refusé cette demande (403). Dites-nous quel fichier et ce que vous faisiez.",
+  "Files over the saving limit are refused at once with a clear message.": "Les fichiers au-delà de la limite sont refusés tout de suite, avec un message clair.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

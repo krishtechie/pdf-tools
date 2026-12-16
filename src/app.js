@@ -12,6 +12,8 @@ import { editor } from './editor.js';
 import { reader } from './reader.js';
 import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
+import { guidesPage, guidePage, guideHead } from './guides.js';
+import { GUIDES } from './guides-data.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
@@ -52,7 +54,8 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'] };
+  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
+  guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
 setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
@@ -390,7 +393,7 @@ function home() {
   const promise = (ic, text) => el('li', {}, icon(ic, 22), el('span', { text }));
   const foot = el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
     el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
-    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
+    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/guides', text: 'Guides' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
     el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 
   const page = el('div', { class: 'home v2' },
@@ -459,7 +462,7 @@ function route() {
   homeWho = whoKey();
   if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashboard()); return; }
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
-  const seo = SEO[r.slug] || null, info = INFO_PAGES[id];
+  const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
   setHead(seo && lang() === 'en' ? seo.title : info && lang() === 'en' ? info.title : `${t(tool.name)} · ${SITE.name}`, seo?.desc || info?.desc, r.slug ? '/' + r.slug : null);
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && tool.id !== 'admin' ? ' narrow' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="A crossed-out printer next to a laptop with a document being signed with a pen">
+<rect width="800" height="420" fill="#fff6ec"/>
+<circle cx="680" cy="80" r="110" fill="#fde8d6"/><circle cx="110" cy="330" r="100" fill="#fde8d6"/>
+<g transform="translate(60 120)" opacity=".9"><rect x="20" y="0" width="110" height="46" rx="6" fill="#fff" stroke="#9aa5b8" stroke-width="3"/><rect y="40" width="150" height="78" rx="14" fill="#9aa5b8"/><rect x="24" y="100" width="102" height="60" rx="4" fill="#fff" stroke="#9aa5b8" stroke-width="3"/><circle cx="128" cy="62" r="6" fill="#fff"/>
+<circle cx="75" cy="80" r="98" fill="none" stroke="#E52427" stroke-width="12"/><path d="M6 12l138 136" stroke="#E52427" stroke-width="12" stroke-linecap="round"/></g>
+<g transform="translate(300 60)"><rect width="400" height="250" rx="18" fill="#102B60"/><rect x="16" y="16" width="368" height="218" rx="8" fill="#fff"/><path d="M-30 252h460l-26 30h-408z" fill="#cfd6e3"/>
+<rect x="44" y="40" width="150" height="12" rx="6" fill="#102B60"/><rect x="44" y="66" width="300" height="8" rx="4" fill="#d9dee8"/><rect x="44" y="82" width="280" height="8" rx="4" fill="#d9dee8"/><rect x="44" y="98" width="290" height="8" rx="4" fill="#d9dee8"/><rect x="44" y="114" width="200" height="8" rx="4" fill="#d9dee8"/>
+<path d="M60 186c14-30 26-36 30-14s-8 28 6 12 18-32 26-12 4 18 18 2 18-16 30-4 20 6 38-6" fill="none" stroke="#102B60" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="50" y1="200" x2="250" y2="200" stroke="#9aa5b8" stroke-width="2.5"/><rect x="276" y="180" width="80" height="22" rx="6" fill="#fff6ec" stroke="#B96A32" stroke-width="2"/><rect x="286" y="188" width="56" height="6" rx="3" fill="#B96A32"/></g>
+<g transform="translate(560 170) rotate(35)"><rect x="0" y="0" width="22" height="130" rx="6" fill="#E52427"/><rect x="0" y="0" width="22" height="26" rx="6" fill="#102B60"/><path d="M0 126h22l-11 26z" fill="#f3d2b5"/><path d="M8 142h6l-3 10z" fill="#102B60"/></g>
+</svg>

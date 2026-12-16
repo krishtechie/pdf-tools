@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.0, December 16, 2026
+**Latest:** v5.1, December 16, 2026
 
 ## December 2026
+
+### v5.1 · Dec 16
+
+- **New:** PDF guides with step-by-step help for everyday documents. Start with filling and signing a lease, compressing a PDF under 1 MB, and signing without printing. Find them in the page footer.
 
 ### v5.0 · Dec 16
 

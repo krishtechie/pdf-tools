@@ -2,6 +2,8 @@
 // Search engines index these addresses; each has its own page with its own title, description and help text (see seo.js).
 // Account pages (sign in, dashboard, settings) keep the #/ form: they are private and not meant for search results.
 
+import { GUIDES } from './guides-data.js';
+
 export const SLUGS = {
   read: 'read-pdf', compare: 'compare-pdf', merge: 'merge-pdf', split: 'split-pdf', organize: 'organize-pdf', rotate: 'rotate-pdf', crop: 'crop-pdf',
   'delete-pages': 'delete-pdf-pages', 'extract-pages': 'extract-pdf-pages', 'insert-pages': 'insert-pdf-pages',
@@ -9,7 +11,8 @@ export const SLUGS = {
   'header-footer': 'add-header-and-footer-to-pdf', redact: 'redact-pdf', compress: 'compress-pdf', ocr: 'ocr-pdf', flatten: 'flatten-pdf',
   'jpg-to-pdf': 'jpg-to-pdf', scan: 'scan-to-pdf', 'word-to-pdf': 'word-to-pdf', 'excel-to-pdf': 'excel-to-pdf', 'text-to-pdf': 'text-to-pdf', 'pdf-to-jpg': 'pdf-to-jpg', 'pdf-to-text': 'pdf-to-text',
   'pdf-to-ppt': 'pdf-to-powerpoint', protect: 'protect-pdf', metadata: 'remove-pdf-metadata', unlock: 'unlock-pdf',
-  about: 'about', privacy: 'privacy', terms: 'terms',
+  about: 'about', privacy: 'privacy', terms: 'terms', guides: 'guides',
+  ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, g.slug])),
 };
 
 // Extra addresses that open an existing tool, already set up for one kind of file.

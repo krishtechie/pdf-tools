@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { PAGES, INFO_PAGES, commonFaq, RELATED } from '../src/seo.js';
 import { SLUGS, ALIASES } from '../src/routes.js';
 import { RELEASES } from '../src/version.js';
+import { GUIDES, GUIDES_INFO, readMinutes, guideBySlug, prettyDate } from '../src/guides-data.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://pdfmoosie.com';
@@ -82,6 +83,27 @@ for (const [slug, info] of Object.entries(INFO_PAGES)) {
   html = between(html, '<!-- seo:start -->', '<!-- seo:end -->', `<div class="prerender">\n<h1>${esc(info.title.split(' | ')[0])}</h1>\n<p>${esc(info.desc)}</p>\n${toolList()}\n</div>`);
   write(path.join(out, slug + '.html'), html); urls.push({ loc: url, pri: '0.4' });
 }
+
+// Guides: a list page and one page per guide, with the article, its picture and its questions marked up for search engines.
+{ const gUrl = (g) => `${ORIGIN}/${g.slug}`;
+  const card = (g) => `<li><a href="/${g.slug}">${esc(g.title)}</a>: ${esc(g.desc)}</li>`;
+  let html = head(template, { title: GUIDES_INFO.title + ' | PDFMoosie', desc: GUIDES_INFO.desc, url: ORIGIN + '/guides', ld: [crumbs('Guides', ORIGIN + '/guides'), org,
+    { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: GUIDES.map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: gUrl(g), name: g.title })) }] });
+  html = between(html, '<!-- seo:start -->', '<!-- seo:end -->', `<div class="prerender">\n<h1>PDF guides</h1>\n<p>${esc(GUIDES_INFO.desc)}</p>\n<ul>\n${GUIDES.map(card).join('\n')}\n</ul>\n${toolList()}\n</div>`);
+  write(path.join(out, 'guides.html'), html); urls.push({ loc: ORIGIN + '/guides', pri: '0.6' });
+  for (const g of GUIDES) {
+    const url = gUrl(g), tool = TOOLS.find((x) => x.id === g.tool);
+    const article = { '@context': 'https://schema.org', '@type': 'Article', headline: g.title, description: g.desc, image: `${ORIGIN}/assets/guides/${g.slug}.svg`, datePublished: g.date, dateModified: g.date, inLanguage: 'en-CA',
+      author: { '@type': 'Organization', name: 'PDFMoosie', url: ORIGIN + '/' }, publisher: { '@type': 'Organization', name: 'PDFMoosie', logo: { '@type': 'ImageObject', url: ORIGIN + '/assets/icons/icon-512.png' } }, mainEntityOfPage: url };
+    const howto = g.sections.find((x) => x.steps);
+    const ld = [article, faqLd(g.faq), { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'PDFMoosie', item: ORIGIN + '/' }, { '@type': 'ListItem', position: 2, name: 'Guides', item: ORIGIN + '/guides' }, { '@type': 'ListItem', position: 3, name: g.title, item: url }] }, org];
+    if (howto) ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: g.title, step: howto.steps.map((t, i) => ({ '@type': 'HowToStep', position: i + 1, text: t })) });
+    let page = head(template, { title: `${g.title} | PDFMoosie`, desc: g.desc, url, ld });
+    const secs = g.sections.map((x) => [`<h2>${esc(x.h)}</h2>`, ...(x.p || []).map((t) => `<p>${esc(t)}</p>`), x.list ? `<ul>${x.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '', x.steps ? `<ol>${x.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '', x.tip ? `<p><strong>Tip:</strong> ${esc(x.tip)}</p>` : ''].join('\n')).join('\n');
+    const rel = g.related.map(guideBySlug).filter(Boolean);
+    page = between(page, '<!-- seo:start -->', '<!-- seo:end -->', `<div class="prerender">\n<article class="seo-page">\n<h1>${esc(g.title)}</h1>\n<p>${esc(g.cat)} · ${esc(prettyDate(g.date))} · ${readMinutes(g)} min read</p>\n<img src="/assets/guides/${g.slug}.svg" alt="" width="800" height="420">\n<p>${esc(g.intro)}</p>\n${secs}\n<p><a href="/${SLUGS[g.tool]}">Open ${esc(tool ? tool.name : 'the tool')}</a>: free, and your file stays on your device.</p>\n<h2>Questions and answers</h2>\n${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}\n<h2>Related guides</h2>\n<ul>${rel.map(card).join('')}</ul>\n</article>\n${toolList()}\n</div>`);
+    write(path.join(out, g.slug + '.html'), page); urls.push({ loc: url, pri: '0.7' });
+  } }
 
 // The home page keeps its own text, with the tool list and structured data brought up to date.
 const n = TOOLS.length;

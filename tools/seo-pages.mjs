@@ -103,8 +103,14 @@ write(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<
   if (CHECK && fs.existsSync(dir) && fs.readdirSync(dir).length !== 1) stale.push('zz-release/ (old markers)');
   let pushed = ''; try { pushed = execSync(`git show HEAD:zz-release/${RELEASE}.txt`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { /* this release has not been committed yet */ }
   if (pushed && pushed !== text) { console.log(`Program files changed since ${RELEASE} was committed. Give the change a new release number in src/version.js and sw.js.`); process.exit(1); } }
-// CHANGELOG.md for the GitHub page, written from the same release notes the app shows.
-{ const day = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
-  write(path.join(ROOT, 'CHANGELOG.md'), '# Changelog\n\nEvery PDFMoosie release, newest first. Releases marked **Announced** were shown to visitors in the app.\n\n' + RELEASES.map((r) => `## v${r.v} (${day(r.date)})${r.announce ? ' · Announced' : ''}\n\n${r.items.map((x) => '- ' + x).join('\n')}\n`).join('\n')); }
+// CHANGELOG.md for the GitHub page, written from the same release notes the app shows: grouped by month, newest first,
+// with "New tool:" and similar openings in bold so the big changes stand out.
+{ const d = (x) => new Date(x + 'T12:00:00Z'); const opt = (o) => ({ ...o, timeZone: 'UTC' });
+  const month = (x) => d(x).toLocaleDateString('en-CA', opt({ year: 'numeric', month: 'long' })); const short = (x) => d(x).toLocaleDateString('en-CA', opt({ month: 'short', day: 'numeric' }));
+  const line = (t) => '- ' + t.replace(/^(New tool|New tools|New|Five new tools|Seven new [a-z ]+styles|Fixed|Faster)(:)?/, (m, a, b) => `**${a}${b || ''}**`);
+  let md = `# Changelog\n\nWhat changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.\n\n**Latest:** v${RELEASES[0].v}, ${d(RELEASES[0].date).toLocaleDateString('en-CA', opt({ year: 'numeric', month: 'long', day: 'numeric' }))}\n`;
+  let cur = '';
+  for (const r of RELEASES) { const m = month(r.date); if (m !== cur) { md += `\n## ${m}\n`; cur = m; } md += `\n### v${r.v} · ${short(r.date)}\n\n${r.items.map(line).join('\n')}\n`; }
+  write(path.join(ROOT, 'CHANGELOG.md'), md); }
 if (CHECK) { if (fs.readdirSync(out).length !== urls.length - 1) stale.push('p/ (extra or missing pages)'); console.log(stale.length ? 'Out of date, run node tools/seo-pages.mjs: ' + stale.join(', ') : 'Search pages are up to date.'); process.exit(stale.length ? 1 : 0); }
 console.log(`Wrote ${urls.length - 1} pages, index.html and sitemap.xml (${urls.length} addresses).`);

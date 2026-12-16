@@ -44,9 +44,16 @@ export function initAccount() {
     if (b && b.classList.contains('busy')) return;
     const mark = (done) => { if (!b) return; b.classList.toggle('busy', !done && done !== null); if (done) { b.classList.add('saved'); b.replaceChildren(icon('circle-check', 18)); b.title = t('Saved to your account'); b.setAttribute('aria-label', b.title); } };
     if (r.savedId) { toast('This file is already in your saved documents.', 'info'); return; }
+    // An edited copy of a file that is already saved: replace that saved file, or keep both.
+    let replace = null;
+    if (r.replaces) {
+      const pick = await modal('Save your changes', el('p', { class: 'muted', text: `You opened ${r.replacesName} from your saved files.` }), [{ label: 'Cancel' }, { label: 'Save as a new file', value: () => 'new' }, { label: 'Replace the saved file', primary: true, value: () => 'replace' }]);
+      if (!pick) return; if (pick === 'replace') replace = r.replaces;
+    }
     mark(false);
     try {
-      const j = await api('doc', { method: 'POST', form: fileForm(r.blob, r.name), query: `&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
+      const j = await api('doc', { method: 'POST', form: fileForm(r.blob, replace ? r.replacesName : r.name), query: `&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
+      if (replace && !j.duplicate && j.id !== replace) { try { await api('doc_delete', { method: 'POST', body: { id: replace } }); } catch { /* the new copy is saved either way */ } toast(`Saved. ${r.replacesName} now has your changes.`, 'ok'); return; }
       if (j.duplicate) toast('This file is already in your saved documents.', 'info');
       else toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account. It is kept until you delete it.', 'ok');
     } catch (e) { mark(null); toast(e); }
@@ -245,7 +252,7 @@ export async function accountPage(root) {
   auth.user = j.user; auth.usage = j.usage; const u = j.user;
   const docsBox = el('div', { class: 'recent' }); const usageLine = el('p', { class: 'muted' });
   const drawUsage = (use) => { usageLine.textContent = `${use.count} saved, using ${fmtSize(use.bytes)} of ${fmtSize(use.quota)}. Largest file you can save: ${fmtSize(use.max_file)}.`; };
-  const fetchFile = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
+  const fetchFile = async (d) => { const f = new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime }); f.savedId = d.id; return f; };
   const drawDocs = (docs) => docsBox.replaceChildren(...(docs.length ? docs.map((d) => {
     const left = d.expires ? Math.max(0, Math.ceil((d.expires - Date.now() / 1000) / 86400)) : null; const isPdf = d.mime === 'application/pdf';
     const row = el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('file', 20)),

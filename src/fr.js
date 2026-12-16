@@ -583,6 +583,14 @@ const exact = {
   "Files with names like \"file (1).pdf\" upload and rename again.": "Les fichiers nommés par exemple « file (1).pdf » se téléversent et se renomment de nouveau.",
   "The server's firewall turned this request away (403). Please tell us which file and what you did.": "Le pare-feu du serveur a refusé cette demande (403). Dites-nous quel fichier et ce que vous faisiez.",
   "Files over the saving limit are refused at once with a clear message.": "Les fichiers au-delà de la limite sont refusés tout de suite, avec un message clair.",
+  "Save a PDF to your account straight from Read PDF.": "Enregistrez un PDF dans votre compte directement depuis Lire un PDF.",
+  "Saving an edited copy of a saved file asks whether to replace it or keep both.": "L'enregistrement d'une copie modifiée d'un fichier enregistré demande s'il faut le remplacer ou garder les deux.",
+  "Each tool now opens fresh, without the last file.": "Chaque outil s'ouvre maintenant à neuf, sans le dernier fichier.",
+  "Tool help hides once a file is open.": "L'aide de l'outil se masque dès qu'un fichier est ouvert.",
+  "Saved files can now be up to 50 MB.": "Les fichiers enregistrés peuvent maintenant atteindre 50 Mo.",
+  "Save your changes": "Enregistrer vos modifications",
+  "Save as a new file": "Enregistrer comme nouveau fichier",
+  "Replace the saved file": "Remplacer le fichier enregistré",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

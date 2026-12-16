@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, printPdf, canShare, shareFile } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, printPdf, canShare, shareFile, saveToAccount } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -48,6 +48,7 @@ export function reader(root) {
       btn('', { class: 'icon ghost rd-more', icon: 'printer', title: 'Print', onclick: print }),
       canShare(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) ? btn('', { class: 'icon ghost rd-more', icon: 'share-2', title: 'Share', onclick: () => shareFile(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }) : null,
       btn('', { class: 'icon ghost rd-more', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
+      btn('', { class: 'icon ghost rd-more save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: (e) => { st.saveRec = st.saveRec || { name: st.f.name, blob: new Blob([st.f.bytes], { type: 'application/pdf' }) }; saveToAccount(st.saveRec, 'read', e.currentTarget); } }),
       btn('', { class: 'icon ghost rd-more', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
       btn('Edit', { class: 'primary rd-more', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }),
       ui.tools);

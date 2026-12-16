@@ -474,7 +474,9 @@ function unseal(string $blob): string
 function usage(int $userId): array
 {
     $r = q('SELECT COUNT(*) n, COALESCE(SUM(size), 0) bytes FROM docs WHERE user_id = ?', [$userId])->fetch();
-    return ['count' => (int) $r['n'], 'bytes' => (int) $r['bytes'], 'quota' => cfg()['user_quota_bytes'], 'max_file' => cfg()['max_file_bytes'], 'max_docs' => cfg()['max_docs']];
+    $u = q('SELECT * FROM users WHERE id = ?', [$userId])->fetch(); $c = cfg(); $adm = $u && is_admin($u);
+    return ['count' => (int) $r['n'], 'bytes' => (int) $r['bytes'], 'quota' => $adm ? ($c['admin_quota_bytes'] ?? $c['user_quota_bytes']) : $c['user_quota_bytes'],
+        'max_file' => $adm ? ($c['admin_max_file_bytes'] ?? $c['max_file_bytes']) : $c['max_file_bytes'], 'max_docs' => $c['max_docs']];
 }
 
 function is_admin(array $u): bool

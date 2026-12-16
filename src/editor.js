@@ -43,7 +43,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
     const prog = progressView('Opening…'); body.replaceChildren(prog.node);
-    try { st.f = await readPdf(file); rememberPdf(file);
+    try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null; st.savedName = file.name;
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
       await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
@@ -506,7 +506,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     try {
       const blob = redact ? await exportRedacted(prog.set) : await exportEdited(prog.set);
       const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });
-      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob }], { onReset: () => { forgetPdf(); [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
+      const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob, replaces: st.savedId, replacesName: st.savedName }], { onReset: () => { forgetPdf(); [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
         note: redact ? 'Redacted pages were rebuilt as images. The covered content is permanently removed from them.' : null });
       res.lastChild.prepend(back); body.replaceChildren(res);
     } catch (e) { body.replaceChildren(...view); layout(); toast(e); }

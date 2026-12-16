@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '4.8', date: '2026-12-16', announce: true, items: ['Save a PDF to your account straight from Read PDF.', 'Saving an edited copy of a saved file asks whether to replace it or keep both.', 'Each tool now opens fresh, without the last file.', 'Tool help hides once a file is open.', 'Saved files can now be up to 50 MB.'] },
   { v: '4.7', date: '2026-12-16', announce: false, items: ['Files over the saving limit are refused at once with a clear message.'] },
   { v: '4.6', date: '2026-12-16', announce: false, items: ['Files with names like "file (1).pdf" upload and rename again.'] },
   { v: '4.5', date: '2026-12-16', announce: false, items: ['A saved file that was changed on the server now shows a clear message, and the change is logged.'] },

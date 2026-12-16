@@ -404,6 +404,7 @@ export function forgetPdf() { current = null; }
 // Set by the account module: saves a finished file to the signed-in account.
 let saver = null;
 export function setSaver(fn) { saver = fn; }
+export const saveToAccount = (r, toolId, b) => (saver ? saver(r, toolId, b) : null);
 export const canShare = (blob, name) => { try { return !!navigator.canShare?.({ files: [new File([blob], name, { type: blob.type })] }); } catch { return false; } };
 export async function shareFile(blob, name) { window.dispatchEvent(new CustomEvent('pdfmoosie:used')); try { await navigator.share({ files: [new File([blob], name, { type: blob.type })], title: name }); } catch (e) { if (e?.name !== 'AbortError') toast(new UserError('This file could not be shared from this browser. Download it instead.')); } }
 
@@ -443,7 +444,6 @@ export function dropzone({ accept, multiple, onFiles, label, extra }) {
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   bindDrop(zone, onFiles);
   if (pending) { const f = pending; pending = null; queueMicrotask(() => onFiles(Array.isArray(f) ? (multiple ? f : f.slice(0, 1)) : [f])); }
-  else if (current && /pdf/i.test(accept || '')) { const f = current; queueMicrotask(() => onFiles([f])); }
   return zone;
 }
 export function bindDrop(node, onFiles) {

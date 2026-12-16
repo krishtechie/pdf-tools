@@ -1328,3 +1328,6 @@ html[data-theme=dark] .upd-status{background:#1c2536;color:var(--ink)}html[data-
 
 /* Moosie in the closing section carries the maple leaf, as in the logo */
 .v2-moosie{position:relative}.v2-moosie>img{display:block;width:100%;position:relative}.v2-moosie>.v2-leaf{position:absolute;width:36%;left:-13%;bottom:1%;transform:rotate(-10deg);z-index:1}
+
+/* The help under a tool is for choosing a file. Once a file is open it only gets in the way, so it is hidden. */
+main:not(:has(.dropzone)) > .seo-help { display: none; }

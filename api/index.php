@@ -143,22 +143,22 @@ switch ("$method $a") {
     // so those reach this point only from older copies of the app, and are still read the old way.
     case 'POST doc':
     case 'PUT doc':
-        $u = need_user(); $c = cfg(); $use = usage((int) $u['id']);
+        $u = need_user(); $c = cfg(); $use = usage((int) $u['id']); $max = $use['max_file'];
         $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
-        $tooBig = 'That file is larger than the ' . round($c['max_file_bytes'] / 1048576) . ' MB limit for saved documents.';
-        if ($len > $c['max_file_bytes'] + 65536) fail($tooBig, 413, 'too_big');
+        $tooBig = 'That file is larger than the ' . round($max / 1048576) . ' MB limit for saved documents.';
+        if ($len > $max + 65536) fail($tooBig, 413, 'too_big');
         if ($method === 'POST') {
             $up = $_FILES['file'] ?? null;
             if (!$up) fail($len > 0 ? $tooBig : 'The file arrived empty. Please try again.', $len > 0 ? 413 : 400, $len > 0 ? 'too_big' : 'bad_request');
             if (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) fail($tooBig, 413, 'too_big');
             if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) { error_log('PDFMoosie upload: error ' . $up['error'] . ' ' . $GLOBALS['pm_last_warning']); fail('The file could not be received by the server (code ' . $up['error'] . '). Please try again.'); }
-            $bytes = file_get_contents($up['tmp_name'], false, null, 0, $c['max_file_bytes'] + 1);
+            $bytes = file_get_contents($up['tmp_name'], false, null, 0, $max + 1);
         } else {
-            $bytes = file_get_contents('php://input', false, null, 0, $c['max_file_bytes'] + 1);
+            $bytes = file_get_contents('php://input', false, null, 0, $max + 1);
         }
         $size = strlen((string) $bytes);
         if ($size === 0) fail('The file arrived empty. Please try again.');
-        if ($size > $c['max_file_bytes']) fail('That file is too large to save to your account.', 413, 'too_big');
+        if ($size > $max) fail('That file is too large to save to your account.', 413, 'too_big');
         // Saving the very same file again does not make a second copy. Older rows get their fingerprint the first time they are compared.
         $hash = hash('sha256', (string) $bytes);
         foreach (q('SELECT id, file FROM docs WHERE user_id = ? AND size = ? AND hash IS NULL', [$u['id'], $size])->fetchAll() as $old) {
@@ -168,7 +168,7 @@ switch ("$method $a") {
         $dup = q('SELECT id, expires FROM docs WHERE user_id = ? AND hash = ? ORDER BY id DESC LIMIT 1', [$u['id'], $hash])->fetch();
         if ($dup) out(['ok' => true, 'duplicate' => true, 'id' => (int) $dup['id'], 'expires' => $dup['expires'] === null ? null : (int) $dup['expires'], 'usage' => $use]);
         if ($use['count'] >= $c['max_docs']) fail('You have reached the limit of saved documents. Delete some to make room.', 413, 'full');
-        if ($use['bytes'] + $size > $c['user_quota_bytes']) fail('Your account storage is full. Delete some saved documents to make room.', 413, 'full');
+        if ($use['bytes'] + $size > $use['quota']) fail('Your account storage is full. Delete some saved documents to make room.', 413, 'full');
         if ((int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn() + $size > $c['server_quota_bytes']) fail('Saved-document storage is full right now. Please try again later.', 507, 'full');
         // Only the kinds of file the tools produce are accepted, decided by the file's own contents.
         $raw_name = isset($_POST['n']) ? base64_decode(strtr((string) $_POST['n'], '-_', '+/'), true) : false;

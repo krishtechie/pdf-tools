@@ -1,6 +1,11 @@
-# PDFMoosie
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/logo-dark.webp" />
+    <img src="./assets/brand/logo.webp" alt="PDFMoosie logo: Moosie the moose with a maple leaf" width="300" />
+  </picture>
+</p>
 
-<img src="./assets/brand/moosie.webp" alt="Moosie, the PDFMoosie moose" width="128" />
+# PDFMoosie
 
 **Free PDF tools that work on your own device. Your files are never uploaded.**
 

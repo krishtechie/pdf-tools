@@ -10,7 +10,7 @@ const t = (title) => `${title} | ${SITE}`;
 export const PAGES = {
   'read-pdf': {
     kw: 'read a PDF', title: t('Read PDF online free: fast PDF viewer'), h1: 'Read PDF online',
-    desc: 'Open and read PDF files in your browser with search, thumbnails, bookmarks, night mode and printing. Free, private and nothing is uploaded.',
+    desc: 'Open and read PDF files in your browser with search, thumbnails, bookmarks, night mode and printing. Free and private: nothing is uploaded.',
     intro: 'A clean, fast PDF reader that opens files right in your browser. Search the text, jump between pages with thumbnails and bookmarks, switch to night mode for late reading and print when you need paper. PDFMoosie remembers the page you stopped on.',
     steps: ['Open a PDF from your device, or drop it on the page.', 'Scroll, zoom, search or jump with thumbnails and bookmarks.', 'Print it, or open it in Edit PDF to make changes.'],
     why: ['Opens large PDFs quickly without installing a reader.', 'Night mode and focus mode for comfortable reading.', 'Picks up where you left off next time you open the same file.'],
@@ -34,7 +34,7 @@ export const PAGES = {
     steps: ['Select the PDF files you want to combine, or drop them on the page.', 'Drag the files into the order you want.', 'Press Merge PDF and download your combined file.'],
     why: ['Combine as many PDFs as your device can handle, with no page limits.', 'Keeps each page exactly as it was, with links and quality intact.', 'Works offline once the page has loaded.'],
     faq: [['How do I combine PDF files into one?', 'Add the files, drag them into order and press Merge PDF. The pages of every file are joined into one PDF in that order.'],
-      ['Can I merge only some pages?', 'Yes. Merge the files first, then use Delete PDF pages or Organize PDF to remove or reorder pages before you download.']],
+      ['Can I merge only some pages?', 'Yes. Merge the files first, then use Delete pages or Organize pages to remove or reorder pages before you download.']],
   },
   'split-pdf': {
     kw: 'split a PDF', title: t('Split PDF online free: separate PDF pages'), h1: 'Split PDF',
@@ -51,7 +51,7 @@ export const PAGES = {
     intro: 'See every page as a thumbnail and put your document in order. Drag pages to reorder them, rotate pages that are sideways, duplicate or delete pages, insert blank pages, and mix pages from several PDFs into one file.',
     steps: ['Open one or more PDF files.', 'Drag thumbnails to reorder, and use the buttons to rotate, duplicate or delete pages.', 'Save the new PDF.'],
     why: ['A visual page view, so you can see exactly what you are changing.', 'Combine and reorder pages from several documents in one go.', 'Nothing changes in the original file until you save.'],
-    faq: [['How do I rearrange pages in a PDF?', 'Open the PDF in Organize PDF and drag the page thumbnails into the order you want, then save.'],
+    faq: [['How do I rearrange pages in a PDF?', 'Open the PDF in Organize pages and drag the page thumbnails into the order you want, then save.'],
       ['Can I add pages from another PDF?', 'Yes. Add more PDF files and their pages appear alongside the first one, ready to drag into place.']],
   },
   'rotate-pdf': {
@@ -83,11 +83,11 @@ export const PAGES = {
   },
   'extract-pdf-pages': {
     kw: 'extract pages from a PDF', title: t('Extract PDF pages online free'), h1: 'Extract pages from a PDF',
-    desc: 'Pick the pages you need and save them as a new PDF. Free, visual page picker, and nothing is uploaded.',
+    desc: 'Pick the pages you need from a PDF and save them as a new file. A free, visual page picker that works on your device, with nothing uploaded.',
     intro: 'Extract PDF pages copies the pages you choose into a new, smaller PDF. Tap the pages to keep, or type a range, and download just those pages without touching the original.',
     steps: ['Open the PDF.', 'Tap the pages you want to keep, or type the page numbers.', 'Press Extract pages and download the new PDF.'],
     why: ['A visual picker, so you never grab the wrong page.', 'Keep pages in their original order and quality.', 'Choose a single new file, or one file per page.'],
-    faq: [['How do I save certain pages of a PDF?', 'Open it in Extract PDF pages, tap the pages you need and press Extract pages. Only those pages are saved.'],
+    faq: [['How do I save certain pages of a PDF?', 'Open it in Extract pages, tap the pages you need and press Extract pages. Only those pages are saved.'],
       ['Can I extract every page as a separate file?', 'Yes. Choose "One file per page" before extracting.']],
   },
   'insert-pdf-pages': {
@@ -96,7 +96,7 @@ export const PAGES = {
     intro: 'Insert PDF pages adds new pages exactly where you need them: blank pages for notes or printing, or pages from another PDF, such as a signed form or an extra chapter.',
     steps: ['Open the PDF you want to add pages to.', 'Choose blank pages or another PDF, and where to insert them.', 'Press Insert pages and download the result.'],
     why: ['Insert at the start, the end or after any page.', 'Blank pages match the size of the page next to them.', 'No re-scanning or re-printing needed.'],
-    faq: [['How do I add a page to a PDF?', 'Open the PDF in Insert PDF pages, choose a blank page or another PDF, pick where it goes and download.'],
+    faq: [['How do I add a page to a PDF?', 'Open the PDF in Insert pages, choose a blank page or another PDF, pick where it goes and download.'],
       ['Can I add a blank page between pages?', 'Yes. Choose blank pages and the page they should follow, for example after page 3.']],
   },
   'edit-pdf': {
@@ -146,7 +146,7 @@ export const PAGES = {
   },
   'add-header-and-footer-to-pdf': {
     kw: 'add a header and footer to a PDF', title: t('Add header and footer to PDF online'), h1: 'Add a header and footer to a PDF',
-    desc: 'Add text, dates and page counts to the top or bottom of PDF pages. Free, flexible and private, with no upload.',
+    desc: 'Add a header or footer to PDF pages: a title, a company name, today\'s date or Page 1 of 10. Free, flexible and private, with no upload.',
     intro: 'Header and footer places text at the top or bottom of each page: a company name, a document title, today\'s date or page counts. Choose left, centre or right and the pages to include.',
     steps: ['Open the PDF.', 'Type the header and footer text, using {page}, {total} and {date} if you like.', 'Press Apply and download.'],
     why: ['Left, centre and right positions at top and bottom.', 'Automatic dates and page counts.', 'Apply to all pages or a range.'],
@@ -174,18 +174,18 @@ export const PAGES = {
   'ocr-pdf': {
     kw: 'make a scanned PDF searchable', title: t('OCR PDF online free: searchable scans'), h1: 'OCR PDF',
     desc: 'Turn scanned PDFs into searchable, selectable text with OCR in English, French or Spanish. Free and private: recognition runs on your device.',
-    intro: 'OCR PDF recognises the text in scanned pages and photos and adds it to the PDF, so you can search, select and copy it. The scan looks the same, but now it behaves like a real document.',
-    steps: ['Open the scanned PDF.', 'Choose the language of the document.', 'Press Recognise text and download the searchable PDF.'],
+    intro: 'OCR PDF recognizes the text in scanned pages and photos and adds it to the PDF, so you can search, select and copy it. The scan looks the same, but now it behaves like a real document.',
+    steps: ['Open the scanned PDF.', 'Choose the language of the document.', 'Press Make searchable and download the searchable PDF.'],
     why: ['English, French and Spanish recognition.', 'Runs on your device, which matters for private scans.', 'Keeps the original look of every page.'],
     faq: [['What does OCR do to a PDF?', 'OCR reads the letters in a scanned image and adds an invisible text layer, so the PDF can be searched and copied from.'],
-      ['Can I convert a scanned PDF to text?', 'Yes. Run OCR PDF first, then use PDF to text to save all the recognised text as a plain text file.']],
+      ['Can I convert a scanned PDF to text?', 'Yes. Run OCR PDF first, then use PDF to text to save all the recognized text as a plain text file.']],
   },
   'flatten-pdf': {
     kw: 'flatten a PDF', title: t('Flatten PDF online free: lock form fields'), h1: 'Flatten PDF',
     desc: 'Lock filled form fields and annotations into the page, or turn pages into images that cannot be edited. Free and private in your browser.',
     intro: 'Flatten PDF makes a document final. Filled form answers, comments and stamps become part of the page so they cannot be changed, or every page can be turned into an image for the strongest lock.',
     steps: ['Open the PDF.', 'Choose to flatten forms only, or turn pages into images.', 'Press Flatten and download.'],
-    why: ['Stops form answers being changed after you send them.', 'Makes the file look the same in every PDF reader.', 'Optional image mode for documents that must not be edited.'],
+    why: ['Stops form answers from being changed after you send them.', 'Makes the file look the same in every PDF reader.', 'Optional image mode for documents that must not be edited.'],
     faq: [['What does flattening a PDF mean?', 'It merges form fields and annotations into the page itself, so they look the same everywhere and can no longer be edited.'],
       ['Should I flatten a form before sending it?', 'Flatten when the recipient should not change your answers. Keep an unflattened copy if you may need to edit it later.']],
   },
@@ -200,10 +200,10 @@ export const PAGES = {
   },
   'png-to-pdf': {
     kw: 'convert PNG to PDF', title: t('PNG to PDF converter online free'), h1: 'PNG to PDF',
-    desc: 'Convert PNG images and screenshots to PDF, one per page or many in one file. Keeps transparency-safe quality. Free and private.',
+    desc: 'Convert PNG images and screenshots to PDF, one per page or many in one file, with sharp text and lines. Free and private: nothing is uploaded.',
     intro: 'Turn PNG screenshots, diagrams and graphics into a PDF. PNG files keep their sharp edges, and you can combine several into one document with the page size you choose.',
     steps: ['Select your PNG files.', 'Drag them into order and choose the page size.', 'Press Create PDF and download.'],
-    why: ['Sharp text and lines from screenshots stay crisp.', 'Many PNGs into one PDF.', 'Nothing is uploaded.'],
+    why: ['Text and lines from screenshots stay crisp.', 'Many PNGs into one PDF.', 'Nothing is uploaded.'],
     faq: [['How do I convert a screenshot to PDF?', 'Select the screenshot in PNG to PDF and press Create PDF. Add more screenshots to combine them.'],
       ['Does PNG to PDF lose quality?', 'No. PNG images are placed in the PDF without recompression when their size allows.']],
   },
@@ -228,7 +228,7 @@ export const PAGES = {
   'bmp-to-pdf': {
     kw: 'convert BMP to PDF', title: t('BMP to PDF converter online free'), h1: 'BMP to PDF',
     desc: 'Convert BMP bitmap images to a compact PDF. Combine several images and choose page size and margins. Free, fast and private.',
-    intro: 'BMP files are large and not always easy to share. Converting them to PDF makes them smaller and opens them in any reader.',
+    intro: 'BMP files are large and not always easy to share. Converting them to PDF makes them smaller and lets them open in any reader.',
     steps: ['Select your BMP files.', 'Order them and choose the page size.', 'Press Create PDF and download.'],
     why: ['Usually much smaller than the original BMP.', 'Combine many images into one document.', 'Converted on your device.'],
     faq: [['Why convert BMP to PDF?', 'A PDF is smaller, opens everywhere and can hold many images in one file.'],
@@ -360,7 +360,7 @@ export const PAGES = {
 export const INFO_PAGES = {
   about: { title: t('About: private PDF tools made in Canada'), desc: 'PDFMoosie is a free set of PDF tools that run in your browser, so your files stay on your device. Made in Canada, with no ads.' },
   privacy: { title: t('Privacy policy'), desc: 'How PDFMoosie handles your files and personal information: files stay on your device, no ads, no outside analytics, and clear retention periods.' },
-  terms: { title: t('Terms of use'), desc: 'The terms for using PDFMoosie, the free online PDF tools that run in your browser.' },
+  terms: { title: t('Terms of use'), desc: 'The terms for using PDFMoosie, the free online PDF tools that run in your browser: your files, accounts, acceptable use and our limits.' },
 };
 
 // Questions every tool page answers, worded for that tool.

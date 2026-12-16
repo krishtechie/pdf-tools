@@ -38,7 +38,7 @@ export function split(root) {
       mode = select([['ranges', 'Custom ranges, one file per range'], ['extract', 'Extract pages into one file'], ['every', 'Split every N pages'], ['each', 'Every page as its own file']], 'ranges');
       ranges = text('e.g. 1-3, 4-8, 9-' + n, n > 1 ? `1-${Math.ceil(n / 2)}, ${Math.min(n, Math.ceil(n / 2) + 1)}-${n}` : '1');
       every = number(1, 1, n);
-      const fr = field('Pages', ranges, `This document has ${n} pages. Separate ranges with commas.`);
+      const fr = field('Pages', ranges, `This document has ${n} page${n === 1 ? '' : 's'}. Separate ranges with commas.`);
       const fe = field('Pages per file', every);
       const sync = () => { fr.hidden = !['ranges', 'extract'].includes(mode.value); fe.hidden = mode.value !== 'every'; };
       mode.addEventListener('change', sync); sync();
@@ -79,7 +79,7 @@ export function rotate(root) {
       const show = () => { let turn; try { turn = new Set(pagesFromInput(range.value, f.pages)); } catch { turn = new Set(); }
         cells.forEach((c, i) => { const on = turn.has(i); c.classList.toggle('on', on); c.firstChild.style.transform = on ? `rotate(${angle.value}deg)` : ''; }); };
       angle.addEventListener('change', show); range.addEventListener('input', show); show();
-      return el('div', {}, grid(field('Rotation', angle), field('Pages', range, 'Leave empty for all pages, or e.g. 1, 3-5.')),
+      return el('div', {}, grid(field('Rotation', angle), field('Pages', range, 'Leave empty for all pages, or type pages like 1, 3-5.')),
         el('div', { class: 'rot-preview' }, el('p', { class: 'muted' }, el('span', { text: 'Preview' }), f.pages > shown || files.length > 1 ? document.createTextNode(' · ') : null, f.pages > shown || files.length > 1 ? el('span', { text: 'first pages of the first file' }) : null), strip));
     },
     async run(files, prog) {
@@ -296,7 +296,7 @@ export function compress(root) {
         results.push({ name: baseName(f.name) + '-compressed.pdf', blob });
       }
       const saved = Math.round((1 - after / before) * 100);
-      return { results, zipName: 'compressed.zip', note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimised, so it could not be made smaller at this level.' };
+      return { results, zipName: 'compressed.zip', note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimized, so it could not be made smaller at this level.' };
     },
   });
 }
@@ -495,7 +495,7 @@ export function ocr(root) {
     options() {
       skip = check('Skip pages that already contain text', true);
       lang = select([['eng', 'English'], ['fra', 'French'], ['spa', 'Spanish'], ['eng+fra', 'English and French'], ['eng+spa', 'English and Spanish']], 'eng');
-      return el('div', {}, grid(field('Language of the document', lang)), skip.node, el('p', { class: 'muted', text: 'Recognises text in scanned pages and adds an invisible text layer, so you can search, select and copy. The first run loads a few MB of recognition data. Allow a few seconds per page.' }));
+      return el('div', {}, grid(field('Language of the document', lang)), skip.node, el('p', { class: 'muted', text: 'Recognizes text in scanned pages and adds an invisible text layer, so you can search, select and copy. The first run loads a few MB of recognition data. Allow a few seconds per page.' }));
     },
     async run([f], prog) {
       prog(0, 'Loading text recognition…');
@@ -526,7 +526,7 @@ export function ocr(root) {
         }
         const base = baseName(f.name);
         return { results: [await pdfResult(doc, base + '-searchable.pdf'), { name: base + '-text.txt', blob: new Blob([texts.join('\n\n') + '\n'], { type: 'text/plain' }) }],
-          zipName: base + '-ocr.zip', note: found ? `Recognised ${found} words.` : 'No new text was recognised on the scanned pages.' };
+          zipName: base + '-ocr.zip', note: found ? `Recognized ${found} words.` : 'No new text was recognized on the scanned pages.' };
       } finally { await worker.terminate(); }
     },
   });
@@ -595,7 +595,7 @@ export function flatten(root) {
   fileTool(root, {
     action: 'Flatten PDF',
     options() {
-      mode = select([['forms', 'Form fields only: answers become part of the page, text stays selectable'], ['all', 'Everything: each page becomes an image, nothing can be edited or copied']], 'forms');
+      mode = select([['forms', 'Form fields only: answers become part of the page, and text stays selectable'], ['all', 'Everything: each page becomes an image, so nothing can be edited or copied']], 'forms');
       return grid(field('What to flatten', mode));
     },
     async run([f], prog) {

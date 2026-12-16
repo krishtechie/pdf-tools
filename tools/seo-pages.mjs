@@ -10,7 +10,7 @@ import { SLUGS, ALIASES } from '../src/routes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://pdfmoosie.com';
-const LASTMOD = '2026-12-04'; // change when page text changes
+const LASTMOD = '2026-12-15'; // change when page text changes
 // With --check nothing is written: it only reports whether the files are up to date (used by the tests).
 const CHECK = process.argv.includes('--check'); const stale = [];
 // Every release's program files get their own addresses: r/3.7/src/app.js and so on. The release part is only a label (the server and the

@@ -4,7 +4,7 @@ import { VERSION } from './version.js';
 import { SITE } from './config.js';
 
 // Change this date whenever the privacy policy, terms or about page change.
-const UPDATED = '2026-12-11';
+const UPDATED = '2026-12-15';
 const updated = () => new Date(UPDATED + 'T12:00:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
 const sec = (title, ...kids) => [el('h2', { text: title }), ...kids.map((k) => (typeof k === 'string' ? el('p', { text: k }) : k))];
 const list = (...items) => el('ul', {}, items.map((t) => el('li', { text: t })));
@@ -21,7 +21,7 @@ export function privacyPage(root) {
       list('Your email address, used to sign in and to send account emails such as confirmation and password reset links.',
         'Your password, stored only as a one-way hash. We cannot read it.',
         'Your first and last name, so the site can greet you. A profile picture if you choose to add one; it is shrunk to a small square on your device before it is saved.',
-        'If you choose Continue with Google, Google tells us your email address, that it is confirmed, and your name. We do not take your Google profile picture or anything else from your Google account, and we never see your Google password.',
+        'If you choose Continue with Google, Google tells us your email address and that it is confirmed. We do not take your name, your Google profile picture or anything else from your Google account, and we never see your Google password.',
         'Sign-in history: the date and time, network (IP) address and browser of sign-ins, failed attempts, sign-outs and password changes. It is kept for 90 days so you can spot activity that is not yours.',
         'Documents you choose to save. They are encrypted on the server and deleted automatically 30 days after you save them, unless your account has been given permission to keep files. You can delete any of them sooner.',
         'Your saved signatures, settings and the list of tools you have used (for your trail and badges), so they are the same on each device you sign in on.',
@@ -68,7 +68,7 @@ export function aboutPage(root) {
       'It started from a simple annoyance: most PDF sites ask you to upload your contract, your tax form or your ID to a server you know nothing about, and the desktop alternative costs a subscription. We wanted the convenience of the first without the trade-off.'),
     sec('How it is different', list('Your files are opened and changed on your own device. Nothing is uploaded to use a tool.', 'Every tool is free, with no page limits and no account required.', 'Editing existing text keeps the document\'s own font, so a correction does not look pasted on.', 'It works offline after your first visit and can be installed like an app.', 'It is available in English and French.')),
     sec('Who makes it', `${SITE.name} is designed and built in Canada by a small independent team with a background in product design. There are no investors asking us to sell your data, and no advertising.`),
-    sec('What it is built with', 'The app is written for the browser and uses well-known open-source libraries for reading and writing PDF files and for recognising text in scans. Those libraries are bundled with the site, so the tools do not call out to anyone else while you work.'),
+    sec('What it is built with', 'The app is written for the browser and uses well-known open-source libraries for reading and writing PDF files and for recognizing text in scans. Those libraries are bundled with the site, so the tools do not call out to anyone else while you work.'),
     sec('Accounts and your data', 'An account is optional. It lets you keep finished files for 30 days and carries your signatures and settings to your other devices. The details are in the privacy policy.'),
     sec('Version', el('p', {}, document.createTextNode((lang() === 'fr' ? 'Version actuelle : v' : 'Current version: v') + VERSION + '. '), el('a', { class: 'inline', href: '#/settings', text: 'See what is new in Settings' }), '.')),
     sec('Get in touch', contact(), el('p', {}, 'You can also find us on ', ...Object.entries(SITE.social).flatMap(([name, url], n, all) => [el('a', { class: 'inline', href: url, target: '_blank', rel: 'noopener noreferrer' }, document.createTextNode(name)), n < all.length - 1 ? ' and ' : '.']))));

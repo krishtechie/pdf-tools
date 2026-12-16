@@ -136,7 +136,7 @@ function moosieStage() {
     chip('c1', 'signature', 'Signed in seconds'), chip('c2', 'shield-check', 'Nothing uploaded'), chip('c3', 'combine', '3 files merged'), bubble);
   const stage = el('div', { class: 'stage3d', role: 'img', 'aria-label': 'Moosie the moose holding a PDF. Drag to turn him, or drop a PDF on him to edit it.' },
     el('div', { class: 'float' }, standee), el('div', { class: 'stage-hint', text: 'Drag to spin Moosie, or drop a PDF on him' }));
-  const tips = ['Drop a PDF on me to edit it.', 'Your files never leave your device.', 'I can sign in twelve handwriting styles.', 'I work offline too, eh.', "Hi, I'm Moosie!"]; let tip = 0, hideTip;
+  const tips = ['Drop a PDF on me to edit it.', 'Your files never leave your device.', 'I can write your signature in twelve handwriting styles.', 'I work offline too, eh.', "Hi, I'm Moosie!"]; let tip = 0, hideTip;
   const say = (text) => { bubble.textContent = text; bubble.classList.add('show'); clearTimeout(hideTip); hideTip = setTimeout(() => bubble.classList.remove('show'), 3200); };
   let tx = 0, ty = 0, cx = 0, cy = 0, idle = true, wake, drag = null;
   const rest = () => { clearTimeout(wake); wake = setTimeout(() => { idle = true; }, 2200); };
@@ -168,7 +168,7 @@ function settingsPage(root) {
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
-    toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organisation.'),
+    toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organization.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
     (() => { const v = versionInfo(), when = new Date(v.released + 'T12:00:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
       return el('section', { class: 'panel set-card about-app' }, el('h2', { class: 'set-h', text: 'About this app' }),
@@ -242,7 +242,7 @@ function dashboard() {
     drawTiles();
     const due = st.items.filter((x) => x.kind === 'cloud' && x.expires && daysLeft(x) <= 7).sort((a, b) => a.expires - b.expires).slice(0, 3);
     soon.hidden = !due.length;
-    soon.replaceChildren(el('h2', {}, icon('clock', 18), el('span', { text: 'Deleted soon' })), el('div', { class: 'soon-list' }, due.map((x) => el('div', { class: 'soon-item' }, el('span', { class: 'f-ic' }, icon('file', 18)), el('span', { class: 'soon-name' }, document.createTextNode(x.name)), el('span', { class: 'pill-s bad', text: daysLeft(x) === 1 ? '1 day left' : `${daysLeft(x)} days left` }), act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name))))));
+    soon.replaceChildren(el('h2', {}, icon('clock', 18), el('span', { text: 'Deleting soon' })), el('div', { class: 'soon-list' }, due.map((x) => el('div', { class: 'soon-item' }, el('span', { class: 'f-ic' }, icon('file', 18)), el('span', { class: 'soon-name' }, document.createTextNode(x.name)), el('span', { class: 'pill-s bad', text: daysLeft(x) === 1 ? '1 day left' : `${daysLeft(x)} days left` }), act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name))))));
     const q = st.q.trim().toLowerCase();
     let list = st.items.filter((x) => (st.where === 'all' || x.kind === st.where) && (!q || x.name.toLowerCase().includes(q)));
     list.sort(st.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : st.sort === 'size' ? (a, b) => b.size - a.size : (a, b) => b.when - a.when);
@@ -257,7 +257,7 @@ function dashboard() {
       btn('Delete', { class: 'ghost danger', icon: 'trash-2', onclick: async () => { const ok = await modal(chosen.length === 1 ? 'Delete 1 file?' : `Delete ${chosen.length} files?`, el('p', { class: 'muted', text: 'Files in your account are deleted for good. Files on this device are removed from the list.' }), [{ label: 'Cancel' }, { label: 'Delete', primary: true, value: () => true }]); if (!ok) return;
         let n = 0; for (const x of chosen) { try { await x.del(); st.items = st.items.filter((y) => y !== x); n++; } catch (e) { toast(e); } } st.sel.clear(); draw(); if (n) toast(n === 1 ? '1 file deleted.' : `${n} files deleted.`, 'ok'); } }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear selection', onclick: () => { st.sel.clear(); draw(); } }));
-    const empty = !st.ready ? 'Loading your files...' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
+    const empty = !st.ready ? 'Loading your files…' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
     rows.replaceChildren(...[head, ...(list.length ? visible.map((x) => {
       const tool = TOOLS.find((y) => y.id === x.tool), d = daysLeft(x);
       const item = (label, name, fn, cls = '') => el('button', { type: 'button', class: 'umenu-item ' + cls, role: 'menuitem', onclick: async () => { st.menu = null; draw(); try { await fn(); } catch (e) { toast(e); } } }, icon(name, 18), el('span', { text: label }));
@@ -273,9 +273,9 @@ function dashboard() {
             st.menu === x ? el('div', { class: 'f-menu', role: 'menu' },
               pdf(x) ? item('Read', 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
               pdf(x) ? item('Edit', 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
-              pdf(x) || /\.(jpe?g|png)$/i.test(x.name) ? item('Open with...', 'layout-grid', () => openWith(x), 'open-with') : null,
+              pdf(x) || /\.(jpe?g|png)$/i.test(x.name) ? item('Open with…', 'layout-grid', () => openWith(x), 'open-with') : null,
               item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
-              x.kind === 'cloud' ? item('Keep for...', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
+              x.kind === 'cloud' ? item('Keep for…', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
               el('div', { class: 'umenu-sep' }),
               item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null)));
     }) : [el('p', { class: 'muted f-empty', text: empty })]),

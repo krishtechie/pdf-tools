@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '5.4', date: '2026-12-16', announce: false, items: ['The security log keeps alerts for real threats; single bot visits are logged as information.'] },
   { v: '5.3', date: '2026-12-16', announce: false, items: ['Guide pages look right on large screens and in dark mode, and only major releases appear in What\'s new.'] },
   { v: '5.2', date: '2026-12-16', announce: false, items: ['Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.'] },
   { v: '5.1', date: '2026-12-16', announce: true, items: ['New: PDF guides with step-by-step help for everyday documents. Start with filling and signing a lease, compressing a PDF under 1 MB, and signing without printing. Find them in the page footer.'] },

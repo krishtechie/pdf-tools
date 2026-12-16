@@ -185,7 +185,7 @@ function body(): array
 function guard_write(bool $beacon = false): void
 {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1' && !($beacon && $origin !== '') && (sec_log('alert', 'Request not sent by the app', null, '', (string) ($_GET['a'] ?? '')) || true)) fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
+    if (($_SERVER['HTTP_X_PDFMOOSIE'] ?? '') !== '1' && !($beacon && $origin !== '') && (sec_log(outside_level(), 'Request not sent by the app', null, '', (string) ($_GET['a'] ?? '')) || true)) fail('This request was not sent by the PDFMoosie app.', 403, 'forbidden');
     if ($origin !== '' && strtolower((string) parse_url($origin, PHP_URL_HOST)) !== strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''))) fail('Cross-site requests are not allowed.', 403, 'forbidden');
 }
 
@@ -208,6 +208,14 @@ function record(?int $userId, string $kind): void
 // password and account changes, administrator actions and requests that did not come from the app. Kept for 90 days.
 // level: info (routine), warn (worth a look), alert (likely an attack or misuse).
 function mask_email(string $e): string { $e = strtolower(trim($e)); if (!str_contains($e, '@')) return $e === '' ? '' : mb_substr($e, 0, 1) . '•••'; [$a, $d] = explode('@', $e, 2); return mb_substr($a, 0, 1) . '•••@' . mb_substr($d, 0, 60); }
+// A single request from outside the app is usually a scanner or bot knocking on a public address, so it is logged as information.
+// Only many from one network address within an hour suggest someone probing the site, and that is an alert.
+function outside_level(): string
+{
+    try { $ip = client_ip(); $n = (int) q("SELECT COUNT(*) FROM security WHERE kind = 'Request not sent by the app' AND ip = ? AND at > ?", [$ip, time() - 3600])->fetchColumn(); return $n >= 9 ? 'alert' : ($n >= 2 ? 'warn' : 'info'); }
+    catch (Throwable $e) { return 'info'; }
+}
+
 function sec_log(string $level, string $kind, ?int $userId = null, string $who = '', string $detail = ''): void
 {
     try {

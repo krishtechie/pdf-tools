@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.3, December 16, 2026
+**Latest:** v5.4, December 16, 2026
 
 ## December 2026
+
+### v5.4 · Dec 16
+
+- The security log keeps alerts for real threats; single bot visits are logged as information.
 
 ### v5.3 · Dec 16
 

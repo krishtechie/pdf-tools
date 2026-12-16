@@ -599,6 +599,7 @@ const exact = {
   "New: PDF guides with step-by-step help for everyday documents. Start with filling and signing a lease, compressing a PDF under 1 MB, and signing without printing. Find them in the page footer.": "Nouveau : des guides PDF avec une aide étape par étape pour les documents de tous les jours. Pour commencer : remplir et signer un bail, compresser un PDF sous 1 Mo et signer sans imprimer. Ils se trouvent en bas de page.",
   "Guides": "Guides",
   "PDF guides": "Guides PDF",
+  "Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.": "Les guides s'ouvrent maintenant en pages de lecture épurées, avec la table des matières à côté du texte, et Guides figure dans le menu.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

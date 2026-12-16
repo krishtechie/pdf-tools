@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.1, December 16, 2026
+**Latest:** v5.2, December 16, 2026
 
 ## December 2026
+
+### v5.2 · Dec 16
+
+- Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.
 
 ### v5.1 · Dec 16
 

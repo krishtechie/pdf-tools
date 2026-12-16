@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '5.2', date: '2026-12-16', announce: false, items: ['Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.'] },
   { v: '5.1', date: '2026-12-16', announce: true, items: ['New: PDF guides with step-by-step help for everyday documents. Start with filling and signing a lease, compressing a PDF under 1 MB, and signing without printing. Find them in the page footer.'] },
   { v: '5.0', date: '2026-12-16', announce: false, items: ['A clearer project page on GitHub, with a changelog, security policy and issue forms.'] },
   { v: '4.9', date: '2026-12-16', announce: false, items: ['Pop-up windows keep a close button at the top, so long ones never need scrolling to close.', 'Edit PDF and Fill and sign can save a file without changes, for example to keep it in your account.'] },

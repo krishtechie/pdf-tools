@@ -68,7 +68,7 @@ function setNav(g, open, keep = true) {
   if (keep) try { localStorage.setItem(NAVKEY, JSON.stringify([...navOpen])); } catch { /* storage unavailable */ }
   const head = nav.querySelector(`.nav-group[data-group="${g}"]`); if (!head) return; head.setAttribute('aria-expanded', String(open)); head.nextElementSibling.hidden = !open;
 }
-nav.append(el('a', { class: 'nav-link nav-home', href: '#/', 'data-id': '' }, icon('layout-grid', 17), el('span', { text: 'Home' })));
+nav.append(el('a', { class: 'nav-link nav-home', href: '#/', 'data-id': '' }, icon('layout-grid', 17), el('span', { text: 'Home' })), el('a', { class: 'nav-link', href: '#/guides', 'data-id': 'guides' }, icon('book-open', 17), el('span', { text: 'Guides' })));
 for (const g of GROUPS) {
   // Each kind of tool is a section that folds away, so the menu stays short. Open sections are remembered on this device.
   const items = el('div', { class: 'nav-items', id: 'nav-' + g.toLowerCase(), hidden: !navOpen.has(g) }, TOOLS.filter((x) => x.group === g).map((x) => el('a', { class: 'nav-link', href: '#/' + x.id, 'data-id': x.id }, icon(x.icon, 17), el('span', { text: x.name }))));
@@ -304,6 +304,15 @@ function dashboard() {
   return page;
 }
 
+// The site footer, shared by the home page and the guides.
+function siteFoot() {
+  const promise = (ic, text) => el('li', {}, icon(ic, 22), el('span', { text }));
+  return el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
+    el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
+    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/guides', text: 'Guides' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
+    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
+}
+
 function home() {
   const { stage, look } = moosieStage();
   const aic = ic;
@@ -390,14 +399,10 @@ function home() {
 
   // A short footer that repeats why people choose PDFMoosie. Tools live in the menu and on every tool page; sign-in is at the top.
   // Facebook and Instagram links return here once those pages exist (SITE.social).
-  const promise = (ic, text) => el('li', {}, icon(ic, 22), el('span', { text }));
-  const foot = el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
-    el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
-    el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/guides', text: 'Guides' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
-    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
+  const foot = siteFoot();
 
   const page = el('div', { class: 'home v2' },
-    el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), navBtn('Security', 'security'), navBtn('Questions', 'faq')),
+    el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), el('a', { href: '/guides', text: 'Guides' }), navBtn('Security', 'security'), navBtn('Questions', 'faq')),
       langButton('site-lang'), themeButton('site-theme'), authButtons(), menuBtn), menu),
     hero, recentHost, trailSec, features, tools, security, how, faq, closer, foot);
   drawTrail(); queueMicrotask(() => { drawTrail(); watchIcons(page); });
@@ -464,6 +469,12 @@ function route() {
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
   const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
   setHead(seo && lang() === 'en' ? seo.title : info && lang() === 'en' ? info.title : `${t(tool.name)} · ${SITE.name}`, seo?.desc || info?.desc, r.slug ? '/' + r.slug : null);
+  if (id === 'guides' || id.startsWith('guide-')) {
+    document.body.classList.add('landing'); const body = el('div', { class: 'gd-main' });
+    const bar = el('header', { class: 'sitebar gd-bar' }, el('div', { class: 'wrap' }, el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src: 'assets/brand/logo.webp', alt: SITE.name })),
+      el('nav', { class: 'gd-nav', 'aria-label': 'Site' }, el('a', { href: '/', text: 'All tools' }), el('a', { href: '/guides', class: id === 'guides' ? 'on' : '', text: 'Guides' })), langButton('site-lang'), themeButton('site-theme')));
+    main.append(el('div', { class: 'home v2 gd-shell' }, bar, body, siteFoot())); try { tool.mount(body); } catch (e) { console.error(e); } return;
+  }
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && tool.id !== 'admin' ? ' narrow' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && seo && lang() === 'en' ? seo.h1 : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));

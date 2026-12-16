@@ -1,6 +1,16 @@
 <?php
 declare(strict_types=1);
 
+// PHP warnings must never be printed into a reply: the app reads every reply as JSON, and a stray warning turned
+// a working request into "The account service is not available right now". They go to the server's error log instead.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+ob_start();
+$GLOBALS['pm_last_warning'] = '';
+set_error_handler(function (int $no, string $msg, string $file = '', int $line = 0): bool {
+    $GLOBALS['pm_last_warning'] = $msg; error_log('PDFMoosie PHP: ' . $msg . ' at ' . basename($file) . ':' . $line); return true;
+});
+
 function cfg(): array
 {
     static $c = null;
@@ -14,6 +24,7 @@ function cfg(): array
 
 function out(array $data, int $code = 200): never
 {
+    while (ob_get_level() > 0) ob_end_clean();
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');

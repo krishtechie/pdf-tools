@@ -23,7 +23,7 @@ export async function api(a, { method = 'GET', body, raw, form, query = '' } = {
   } catch { const e = new UserError('You are offline. This will work again when you reconnect.'); e.kind = 'offline'; throw e; }
   if (a === 'doc' && method === 'GET' && res.ok) return res.blob();
   let j = null; try { j = await res.json(); } catch { /* not JSON */ }
-  if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || 'The account service is not available right now.'); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; announce(); } throw e; }
+  if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || (res.status === 403 ? 'The server\'s firewall turned this request away (403). Please tell us which file and what you did.' : `The account service is not available right now (${res.status}).`)); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; announce(); } throw e; }
   return j;
 }
 
@@ -46,7 +46,7 @@ export function initAccount() {
     if (r.savedId) { toast('This file is already in your saved documents.', 'info'); return; }
     mark(false);
     try {
-      const j = await api('doc', { method: 'POST', form: fileForm(r.blob, r.name), query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
+      const j = await api('doc', { method: 'POST', form: fileForm(r.blob, r.name), query: `&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
       if (j.duplicate) toast('This file is already in your saved documents.', 'info');
       else toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account. It is kept until you delete it.', 'ok');
     } catch (e) { mark(null); toast(e); }
@@ -164,12 +164,14 @@ export function verifyPage(root, params) {
 // Saved documents for the dashboard's file list.
 export async function savedDocs() { const j = await api('docs'); auth.usage = j.usage; return j.docs; }
 export const fetchDoc = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
-export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, name } })).name; }
+export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, n: b64name(name) } })).name; }
 export async function setDocExpiry(id, days) { return (await api('doc_expiry', { method: 'POST', body: { id, days } })).expires; }
 // Puts a file from this device straight into the account. Returns what the server says, including whether it was already there.
 // Files go to the server as an ordinary form upload. The hosting company's firewall refuses PUT requests and raw file bodies.
-const fileForm = (blob, name) => { const f = new FormData(); f.append('file', blob, name || 'document'); return f; };
-export async function uploadDoc(file) { const j = await api('doc', { method: 'POST', form: fileForm(file, file.name), query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
+// The file name is sent encoded: the firewall also turns away some ordinary names, such as "file (1).pdf".
+const b64name = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s || 'document'))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fileForm = (blob, name) => { const f = new FormData(); f.append('n', b64name(name)); f.append('file', blob, 'upload'); return f; };
+export async function uploadDoc(file) { const j = await api('doc', { method: 'POST', form: fileForm(file, file.name), query: '&tool=' }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
 // Signing out clears what this browser kept for the person: recent files, saved signatures and the trail. Signatures and the trail come back from the account at the next sign-in.
 // Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.

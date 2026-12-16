@@ -580,6 +580,8 @@ const exact = {
   "Uploading and saving files to your account works again.": "Le téléversement et l'enregistrement de fichiers dans votre compte fonctionnent de nouveau.",
   "This file was changed on the server after you saved it, so it will not be opened, to keep you safe. Your other files are not affected. Delete it here and save it again from your device.": "Ce fichier a été modifié sur le serveur après son enregistrement. Il ne sera donc pas ouvert, pour votre sécurité. Vos autres fichiers ne sont pas touchés. Supprimez-le ici et enregistrez-le de nouveau depuis votre appareil.",
   "A saved file that was changed on the server now shows a clear message, and the change is logged.": "Un fichier enregistré modifié sur le serveur affiche maintenant un message clair, et la modification est consignée.",
+  "Files with names like \"file (1).pdf\" upload and rename again.": "Les fichiers nommés par exemple « file (1).pdf » se téléversent et se renomment de nouveau.",
+  "The server's firewall turned this request away (403). Please tell us which file and what you did.": "Le pare-feu du serveur a refusé cette demande (403). Dites-nous quel fichier et ce que vous faisiez.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

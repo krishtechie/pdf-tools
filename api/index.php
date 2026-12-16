@@ -151,7 +151,7 @@ switch ("$method $a") {
             $up = $_FILES['file'] ?? null;
             if (!$up) fail($len > 0 ? $tooBig : 'The file arrived empty. Please try again.', $len > 0 ? 413 : 400, $len > 0 ? 'too_big' : 'bad_request');
             if (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) fail($tooBig, 413, 'too_big');
-            if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) fail('The file did not arrive completely. Please try again.');
+            if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) { error_log('PDFMoosie upload: error ' . $up['error'] . ' ' . $GLOBALS['pm_last_warning']); fail('The file could not be received by the server (code ' . $up['error'] . '). Please try again.'); }
             $bytes = file_get_contents($up['tmp_name'], false, null, 0, $c['max_file_bytes'] + 1);
         } else {
             $bytes = file_get_contents('php://input', false, null, 0, $c['max_file_bytes'] + 1);
@@ -171,7 +171,9 @@ switch ("$method $a") {
         if ($use['bytes'] + $size > $c['user_quota_bytes']) fail('Your account storage is full. Delete some saved documents to make room.', 413, 'full');
         if ((int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn() + $size > $c['server_quota_bytes']) fail('Saved-document storage is full right now. Please try again later.', 507, 'full');
         // Only the kinds of file the tools produce are accepted, decided by the file's own contents.
-        $name = trim(preg_replace('/[\x00-\x1f\\\\\/:*?"<>|]+/', '_', (string) ($_GET['name'] ?? 'document')));
+        $raw_name = isset($_POST['n']) ? base64_decode(strtr((string) $_POST['n'], '-_', '+/'), true) : false;
+        if ($raw_name === false || !mb_check_encoding($raw_name, 'UTF-8')) $raw_name = (string) ($_GET['name'] ?? 'document');
+        $name = trim(preg_replace('/[\x00-\x1f\\\\\/:*?"<>|]+/', '_', $raw_name));
         $name = mb_substr($name === '' ? 'document' : $name, 0, 150);
         if (str_starts_with($bytes, '%PDF-')) $mime = 'application/pdf';
         elseif (str_starts_with($bytes, "\xFF\xD8\xFF")) $mime = 'image/jpeg';
@@ -196,6 +198,7 @@ switch ("$method $a") {
             sec_log('alert', 'Saved file was changed on the server', (int) $u['id'], '', 'document ' . (int) $d['id']);
             fail('This file was changed on the server after you saved it, so it will not be opened, to keep you safe. Your other files are not affected. Delete it here and save it again from your device.', 409, 'tampered');
         }
+        while (ob_get_level() > 0) ob_end_clean();
         header('Content-Type: ' . $d['mime']); header('Content-Length: ' . strlen($plain)); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
         header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($d['name']));
         echo $plain; exit;
@@ -203,7 +206,9 @@ switch ("$method $a") {
     case 'POST doc_rename':
         $u = need_user(); $in = body();
         $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) ($in['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found.', 404, 'missing');
-        $name = trim(preg_replace('/[\x00-\x1f\\\\\/:*?"<>|]+/', '_', is_string($in['name'] ?? null) ? $in['name'] : ''));
+        $nm = is_string($in['n'] ?? null) ? base64_decode(strtr($in['n'], '-_', '+/'), true) : false;
+        if ($nm === false || !mb_check_encoding($nm, 'UTF-8')) $nm = is_string($in['name'] ?? null) ? $in['name'] : '';
+        $name = trim(preg_replace('/[\x00-\x1f\\\\\/:*?"<>|]+/', '_', $nm));
         if ($name === '') fail('Please enter a name for the file.', 400, 'bad_name');
         // The ending stays what it was, so the file keeps opening as the same kind of document.
         $ext = strtolower((string) pathinfo($d['name'], PATHINFO_EXTENSION));

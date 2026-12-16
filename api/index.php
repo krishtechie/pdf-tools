@@ -163,7 +163,7 @@ switch ("$method $a") {
         $hash = hash('sha256', (string) $bytes);
         foreach (q('SELECT id, file FROM docs WHERE user_id = ? AND size = ? AND hash IS NULL', [$u['id'], $size])->fetchAll() as $old) {
             $pth = data_dir() . '/docs/' . $old['file'];
-            if (is_file($pth)) q('UPDATE docs SET hash = ? WHERE id = ?', [hash('sha256', unseal((string) file_get_contents($pth))), $old['id']]);
+            if (is_file($pth) && ($old_plain = try_unseal((string) file_get_contents($pth))) !== null) q('UPDATE docs SET hash = ? WHERE id = ?', [hash('sha256', $old_plain), $old['id']]);
         }
         $dup = q('SELECT id, expires FROM docs WHERE user_id = ? AND hash = ? ORDER BY id DESC LIMIT 1', [$u['id'], $hash])->fetch();
         if ($dup) out(['ok' => true, 'duplicate' => true, 'id' => (int) $dup['id'], 'expires' => $dup['expires'] === null ? null : (int) $dup['expires'], 'usage' => $use]);
@@ -189,7 +189,13 @@ switch ("$method $a") {
         $d = q('SELECT * FROM docs WHERE id = ? AND user_id = ?', [(int) ($_GET['id'] ?? 0), $u['id']])->fetch() ?: fail('That document was not found. It may have been deleted.', 404, 'missing');
         $path = data_dir() . '/docs/' . $d['file'];
         if (!is_file($path)) fail('That document is no longer on the server.', 404, 'missing');
-        $plain = unseal((string) file_get_contents($path));
+        // Every saved file is sealed. If even one byte was changed on the server after saving (by hand in the hosting
+        // file manager, or by an intruder), the seal no longer matches: the file is refused and the change is logged.
+        $plain = try_unseal((string) file_get_contents($path));
+        if ($plain === null) {
+            sec_log('alert', 'Saved file was changed on the server', (int) $u['id'], '', 'document ' . (int) $d['id']);
+            fail('This file was changed on the server after you saved it, so it will not be opened, to keep you safe. Your other files are not affected. Delete it here and save it again from your device.', 409, 'tampered');
+        }
         header('Content-Type: ' . $d['mime']); header('Content-Length: ' . strlen($plain)); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
         header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($d['name']));
         echo $plain; exit;

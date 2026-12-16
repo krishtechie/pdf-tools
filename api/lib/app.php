@@ -444,6 +444,14 @@ function seal(string $plain): string
     return 'PM1' . $iv . $tag . $ct;
 }
 
+// Like unseal(), but answers null instead of stopping when the file was changed or damaged after it was saved.
+function try_unseal(string $blob): ?string
+{
+    if (strlen($blob) < 31 || substr($blob, 0, 3) !== 'PM1') return null;
+    $pt = openssl_decrypt(substr($blob, 31), 'aes-256-gcm', file_key(), OPENSSL_RAW_DATA, substr($blob, 3, 12), substr($blob, 15, 16));
+    return $pt === false ? null : $pt;
+}
+
 function unseal(string $blob): string
 {
     if (substr($blob, 0, 3) !== 'PM1') fail('This saved document is damaged.', 500);

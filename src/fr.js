@@ -578,6 +578,8 @@ const exact = {
   "Keep working": "Continuer",
   "Wording and grammar tidied up across the site.": "Formulations et grammaire révisées sur tout le site.",
   "Uploading and saving files to your account works again.": "Le téléversement et l'enregistrement de fichiers dans votre compte fonctionnent de nouveau.",
+  "This file was changed on the server after you saved it, so it will not be opened, to keep you safe. Your other files are not affected. Delete it here and save it again from your device.": "Ce fichier a été modifié sur le serveur après son enregistrement. Il ne sera donc pas ouvert, pour votre sécurité. Vos autres fichiers ne sont pas touchés. Supprimez-le ici et enregistrez-le de nouveau depuis votre appareil.",
+  "A saved file that was changed on the server now shows a clear message, and the change is logged.": "Un fichier enregistré modifié sur le serveur affiche maintenant un message clair, et la modification est consignée.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

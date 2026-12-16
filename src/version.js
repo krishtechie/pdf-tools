@@ -3,11 +3,12 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '5.3', date: '2026-12-16', announce: false, items: ['Guide pages look right on large screens and in dark mode, and only major releases appear in What\'s new.'] },
   { v: '5.2', date: '2026-12-16', announce: false, items: ['Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.'] },
   { v: '5.1', date: '2026-12-16', announce: true, items: ['New: PDF guides with step-by-step help for everyday documents. Start with filling and signing a lease, compressing a PDF under 1 MB, and signing without printing. Find them in the page footer.'] },
   { v: '5.0', date: '2026-12-16', announce: false, items: ['A clearer project page on GitHub, with a changelog, security policy and issue forms.'] },
   { v: '4.9', date: '2026-12-16', announce: false, items: ['Pop-up windows keep a close button at the top, so long ones never need scrolling to close.', 'Edit PDF and Fill and sign can save a file without changes, for example to keep it in your account.'] },
-  { v: '4.8', date: '2026-12-16', announce: true, items: ['Save a PDF to your account straight from Read PDF.', 'Saving an edited copy of a saved file asks whether to replace it or keep both.', 'Each tool now opens fresh, without the last file.', 'Tool help hides once a file is open.', 'Saved files can now be up to 50 MB.'] },
+  { v: '4.8', date: '2026-12-16', announce: false, items: ['Save a PDF to your account straight from Read PDF.', 'Saving an edited copy of a saved file asks whether to replace it or keep both.', 'Each tool now opens fresh, without the last file.', 'Tool help hides once a file is open.', 'Saved files can now be up to 50 MB.'] },
   { v: '4.7', date: '2026-12-16', announce: false, items: ['Files over the saving limit are refused at once with a clear message.'] },
   { v: '4.6', date: '2026-12-16', announce: false, items: ['Files with names like "file (1).pdf" upload and rename again.'] },
   { v: '4.5', date: '2026-12-16', announce: false, items: ['A saved file that was changed on the server now shows a clear message, and the change is logged.'] },

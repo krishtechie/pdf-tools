@@ -600,6 +600,7 @@ const exact = {
   "Guides": "Guides",
   "PDF guides": "Guides PDF",
   "Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.": "Les guides s'ouvrent maintenant en pages de lecture épurées, avec la table des matières à côté du texte, et Guides figure dans le menu.",
+  "Guide pages look right on large screens and in dark mode, and only major releases appear in What's new.": "Les guides s'affichent correctement sur les grands écrans et en mode sombre, et seules les versions majeures apparaissent dans Nouveautés.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

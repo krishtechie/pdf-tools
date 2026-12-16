@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.2, December 16, 2026
+**Latest:** v5.3, December 16, 2026
 
 ## December 2026
+
+### v5.3 · Dec 16
+
+- Guide pages look right on large screens and in dark mode, and only major releases appear in What's new.
 
 ### v5.2 · Dec 16
 

@@ -4,7 +4,7 @@ import { el, icon } from './core.js';
 import { GUIDES, GUIDES_INFO, readMinutes, guideBySlug, prettyDate } from './guides-data.js';
 import { SLUGS } from './routes.js';
 
-const cover = (g, cls) => el('img', { class: cls, src: `assets/guides/${g.slug}.svg`, alt: '', width: 800, height: 420, loading: 'lazy', decoding: 'async' });
+const cover = (g, cls) => el('img', { class: cls, src: `assets/guides/${g.slug}.svg`, alt: '', width: 800, height: 420, loading: cls === 'gd-hero' ? 'eager' : 'lazy', decoding: 'async', fetchpriority: cls === 'gd-hero' ? 'high' : 'auto' });
 const meta = (g) => el('p', { class: 'gd-meta' }, el('span', { class: 'gd-cat', text: g.cat }), el('span', { text: `${prettyDate(g.date)} · ${readMinutes(g)} min read` }));
 
 // What the browser tab and a shared link show for a guide page.

@@ -572,6 +572,10 @@ const exact = {
   "Faster first visits and faster updates: program files are now delivered from a copy near you. Updates no longer give up on large files over a slow connection.": "Premières visites et mises à jour plus rapides : les fichiers du programme sont maintenant livrés depuis une copie proche de vous. Les mises à jour n'abandonnent plus les gros fichiers sur une connexion lente.",
   "Signing in with Google works again.": "La connexion avec Google fonctionne de nouveau.",
   "A PDF opened from your computer now goes straight to the reader.": "Un PDF ouvert depuis votre ordinateur va maintenant directement dans le lecteur.",
+  "The editor asks before closing a file you have added to.": "L'éditeur demande avant de fermer un fichier auquel vous avez ajouté du contenu.",
+  "Open another file?": "Ouvrir un autre fichier ?",
+  "This file closes and what you added to it is lost. Save it first if you want to keep it.": "Ce fichier se ferme et ce que vous y avez ajouté est perdu. Enregistrez-le d'abord si vous voulez le garder.",
+  "Keep working": "Continuer",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

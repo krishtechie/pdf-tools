@@ -68,7 +68,14 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       for (const k of ['font', 'size', 'color']) ui[k].addEventListener('input', applyProps);
       bar.append(el('div', { class: 'ed-props' }, ui.font, ui.size, ui.bold, ui.italic, ui.color));
     }
-    const another = () => { forgetPdf(); body.remove(); editor(root, { mode }); };
+    // Opening another file throws away this one, so it asks first whenever something has been added or typed in.
+    const another = async () => {
+      if (st.items.length || st.formDirty.size) {
+        const yes = await modal('Open another file?', el('p', { class: 'muted', text: 'This file closes and what you added to it is lost. Save it first if you want to keep it.' }), [{ label: 'Keep working' }, { label: 'Open another file', primary: true, value: () => true }]);
+        if (!yes) return;
+      }
+      forgetPdf(); body.remove(); editor(root, { mode });
+    };
     bar.append(el('div', { class: 'spacer' }),
       btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: another }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),

@@ -88,7 +88,10 @@ export function modal(title, content, actions, bind) {
     const onKey = (e) => { if (e.key === 'Escape') close(null); };
     const foot = el('div', { class: 'modal-foot' });
     for (const a of actions) foot.append(btn(a.label, { class: a.primary ? 'primary' : 'ghost', onclick: () => { const v = a.value ? a.value() : null; if (v !== undefined) close(v); } }));
-    const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('h3', { text: title }), content, foot);
+    // The title and a close button stay at the top and the buttons at the bottom; only the middle scrolls, so a long window never hides its way out.
+    const head = el('div', { class: 'modal-head' }, el('h3', { text: title }), btn('', { class: 'icon ghost modal-x', icon: 'x', title: 'Close', onclick: () => close(null) }));
+    const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, el('div', { class: 'modal-body' }, content), foot);
+    if (!foot.childNodes.length) foot.remove();
     const back = el('div', { class: 'modal-back', onpointerdown: (e) => { if (e.target === back) close(null); } }, box);
     document.body.append(back);
     document.addEventListener('keydown', onKey);

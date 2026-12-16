@@ -221,7 +221,9 @@ body.landing #main{margin-left:0;padding:0;background:#fff}
 .toast{background:#0e2247;color:#fff;border-radius:10px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.error{background:#b42318}
 .modal-back{position:fixed;inset:0;background:rgba(8,18,44,.55);z-index:90;display:grid;place-items:center;padding:14px}
-.modal{background:#fff;border-radius:16px;padding:20px;width:min(100%,560px);max-height:92vh;overflow:auto}
+.modal{background:#fff;border-radius:16px;padding:20px;width:min(100%,560px);max-height:92vh;overflow:hidden;display:flex;flex-direction:column}
+.modal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex:none}.modal .modal-head h3{flex:1;margin:0}.modal-x{margin:-6px -8px -6px 0;flex:none}
+.modal-body{overflow:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain}.modal-foot{flex:none}
 .modal h3{font-size:18px;margin-bottom:12px}
 .modal p{margin-bottom:10px}
 .modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}

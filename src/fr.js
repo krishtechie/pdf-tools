@@ -591,6 +591,10 @@ const exact = {
   "Save your changes": "Enregistrer vos modifications",
   "Save as a new file": "Enregistrer comme nouveau fichier",
   "Replace the saved file": "Remplacer le fichier enregistré",
+  "Pop-up windows keep a close button at the top, so long ones never need scrolling to close.": "Les fenêtres gardent un bouton de fermeture en haut : plus besoin de défiler pour les fermer.",
+  "Close": "Fermer",
+  "Nothing was changed, so this is your original file.": "Rien n'a été modifié : voici votre fichier d'origine.",
+  "Edit PDF and Fill and sign can save a file without changes, for example to keep it in your account.": "Modifier un PDF et Remplir et signer peuvent enregistrer un fichier sans modification, par exemple pour le garder dans votre compte.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

@@ -500,7 +500,13 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   /* ----- save ----- */
   async function save() {
     pick(null);
-    if (!st.items.length && !st.formDirty.size) return toast(new UserError(redact ? 'Drag over at least one area to redact first.' : 'Fill in or add something first.'));
+    if (!st.items.length && !st.formDirty.size) {
+      if (redact) return toast(new UserError('Drag over at least one area to redact first.'));
+      // Nothing changed: the original file is offered as it is, so it can still be saved to the account, shared or downloaded.
+      const view = [...body.childNodes]; const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });
+      const res = resultsView([{ name: st.f.name, blob: new Blob([st.f.bytes], { type: 'application/pdf' }) }], { onReset: () => { forgetPdf(); [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); }, note: 'Nothing was changed, so this is your original file.' });
+      res.lastChild.prepend(back); body.replaceChildren(res); return;
+    }
     for (const it of st.items) if (it.type === 'text') { it.bw = it.node.offsetWidth / st.scale; it.bh = it.node.offsetHeight / st.scale; }
     const view = [...body.childNodes]; const prog = progressView('Saving…'); body.replaceChildren(prog.node);
     try {

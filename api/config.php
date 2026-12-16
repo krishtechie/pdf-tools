@@ -12,7 +12,7 @@ return [
     'stats_tz' => 'America/Toronto',      // the time zone that decides where one day of visitor numbers ends and the next begins
     'notify_email' => '',                  // where new feedback and requests are announced; empty = the mail_from address
     'max_file_bytes' => 50 * 1024 * 1024, // largest single saved document
-    'user_quota_bytes' => 500 * 1024 * 1024,
+    'user_quota_bytes' => 200 * 1024 * 1024,
     'admin_max_file_bytes' => 250 * 1024 * 1024, // administrators (admin_emails) may save larger files
     'admin_quota_bytes' => 2 * 1024 * 1024 * 1024,
     'server_quota_bytes' => 4 * 1024 * 1024 * 1024, // all accounts together, to protect the hosting plan

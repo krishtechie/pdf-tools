@@ -1,54 +1,93 @@
 # PDFMoosie
 
-A free, private set of PDF tools that runs entirely in the browser. Files are processed on the visitor's own device and are never uploaded, so the site is plain static files and works on any shared hosting.
+<img src="./assets/brand/moosie.webp" alt="Moosie, the PDFMoosie moose" width="128" />
+
+**Free PDF tools that work on your own device. Your files are never uploaded.**
+
+[![Website](https://img.shields.io/badge/Website-pdfmoosie.com-E52427?style=for-the-badge&logo=googlechrome&logoColor=white)](https://pdfmoosie.com)
+[![Chrome extension](https://img.shields.io/badge/Chrome-Add%20the%20extension-102B60?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/jjgccgndmokcijanjjdodglhkhahooad)
+[![Release notes](https://img.shields.io/badge/Release%20notes-Changelog-B96A32?style=for-the-badge)](./CHANGELOG.md)
+[![License](https://img.shields.io/badge/License-Source%20available-6b7280?style=for-the-badge)](./LICENSE)
+
+| Language | Link |
+| :--- | :--- |
+| English | [pdfmoosie.com](https://pdfmoosie.com) |
+| Français | [pdfmoosie.com](https://pdfmoosie.com), then FR at the top of the page |
+
+<img src="./assets/shots/edit.webp" alt="Editing a PDF in PDFMoosie" width="720" />
+
+## Why PDFMoosie?
+
+Most online PDF sites upload your document to their servers to work on it. That is a real risk for contracts, IDs, bank statements and medical forms.
+
+**PDFMoosie works differently:**
+
+- **Nothing is uploaded.** Every tool runs inside your browser, on your phone or computer.
+- **Free, no sign-up.** Download the finished file straight away. No watermark, no paywall at the download step.
+- **Works offline.** Once the site has loaded, the tools keep working without internet, and it can be installed as an app.
+- **Made in Canada.** English and French, Canadian spelling, and privacy written in plain words.
+- **An account only if you want one.** Sign in to keep finished files for 30 days and carry your signatures to every device. Saved files are encrypted on the server and sealed against tampering.
 
 ## Tools
 
 | Group | Tools |
-| --- | --- |
-| Read | Reader with page thumbnails, bookmarks, search, selectable text, working links, zoom, rotation, night mode, focus mode, print, and it reopens at the page you left |
-| Organize | Merge, Split, Organize pages (reorder, rotate, duplicate, delete, blank pages), Rotate, Crop |
-| Edit | Edit (change existing text, 15 embedded document fonts, notes, highlights, shapes, arrows, images, drawing, cover-up), Sign (draw, type in five styles, upload, saved signatures), Fill and sign (live form fields on the page, check, cross, dot and date stamps), Watermark, Page numbers, Header and footer, Redact |
-| Optimize | Compress, OCR (English, French, Spanish), Flatten |
-| Convert | Image to PDF, Scan to PDF (phone camera), PDF to image, PDF to text |
-| Security | Protect (AES-256), Unlock, Remove metadata |
+| :--- | :--- |
+| Read | Read PDF, Compare PDFs |
+| Organize | Merge PDF, Split PDF, Organize pages, Rotate PDF, Crop PDF, Delete pages, Extract pages, Insert pages |
+| Edit | Edit PDF, Sign PDF, Fill and sign, Watermark, Page numbers, Header and footer, Redact PDF |
+| Optimize | Compress PDF, OCR PDF, Flatten PDF |
+| Convert | Image to PDF, Scan to PDF, Word to PDF, Excel to PDF, Text to PDF, PDF to image, PDF to text, PDF to PowerPoint |
+| Security | Protect PDF, Remove metadata, Unlock PDF |
 
-Password-protected PDFs can be opened in any tool by entering the password.
+Also: twelve handwriting styles for typed signatures, drawn signatures that look like real ink, a reader with night mode and search, password-protected PDFs in every tool, and Word and Excel files opened directly by the PDF tools.
 
-A finished file can be passed straight to another tool, recent files are kept in the visitor's own browser (this can be turned off), and the site can be installed as an app and used offline. Nothing is stored on the server.
+<img src="./assets/shots/sign.webp" alt="Signing a PDF" width="360" /> <img src="./assets/shots/organize.webp" alt="Organizing pages" width="360" />
 
-## Deploy (cPanel)
+## How your files stay private
 
-1. Create a subdomain, for example `pdf.yourdomain.com`.
-2. In cPanel Git Version Control, clone this repository into the subdomain's document root (or upload the files there).
-3. Make sure HTTPS is on. The camera button and some browser features need it.
+```mermaid
+graph TD
+    You["You"] -->|1. Choose a file| App["PDFMoosie in your browser"]
+    subgraph Device ["Your device"]
+        App -->|2. Work on it| Engine["PDF engine: pdf-lib and PDF.js"]
+        Engine -->|3. Finished file| App
+    end
+    App -->|4. Download, share or print| You
+    Site["pdfmoosie.com"] -->|0. Sends the app itself, never your files| App
+    App -.->|Only if you sign in and press Save| Vault["Your account: encrypted and sealed, kept 30 days by default"]
+    style Device fill:#fff6ec,stroke:#B96A32,stroke-width:2px
+```
 
-There is no build step, database or server code. The `.htaccess` file sets a strict Content Security Policy that only allows requests to the site itself.
+- **Front end:** plain JavaScript modules, no build step, no tracking scripts.
+- **PDF engine:** [pdf-lib](https://pdf-lib.js.org/) and [PDF.js](https://mozilla.github.io/pdf.js/), with [Tesseract.js](https://tesseract.projectnaptha.com/) for OCR, [ExcelJS](https://github.com/exceljs/exceljs) and [SheetJS](https://sheetjs.com/) for spreadsheets.
+- **Accounts (optional):** a small PHP and SQLite service. Files saved to an account are encrypted with AES-256-GCM, so a changed file is refused and logged.
+- **Security:** a strict Content Security Policy that only lets the page talk to its own site.
+- **Testing:** more than 40 Playwright suites covering every tool, phones, dark mode, French and accessibility.
 
-## Icons and launch screens
+## Chrome extension
 
-Favicons, app icons, iOS launch screens, the link preview image and the app manifest live in `assets/`. The `assets/.htaccess` file keeps that folder readable without a password, because phones fetch icons without signing in when the site is added to a home screen.
+Open any PDF from a browser tab in PDFMoosie with one click, or right-click a link to a PDF. [Add it from the Chrome Web Store](https://chromewebstore.google.com/detail/jjgccgndmokcijanjjdodglhkhahooad).
 
-## Customise
+## Run it locally
 
-- Site name and tagline: `src/config.js` (also the `<title>` in `index.html`).
-- Licensed domains: `LICENSED_HOSTS` in `src/config.js`. The app only runs on the domains listed there.
-- Logo: replace `assets/logo.svg`.
-- Colours: the variables at the top of `style/app.css`.
-- More OCR languages: add `<lang>.traineddata.gz` files to `vendor/tesseract/lang/` and change `'eng'` in `src/tools.js`.
+You need any static web server. PHP 8 is needed only for accounts.
 
-## Limits worth knowing
+```bash
+git clone https://github.com/krishtechie/pdf-tools.git
+cd pdf-tools
+php -S 127.0.0.1:8080        # or: python3 -m http.server 8080
+```
 
-- Office conversions (PDF to Word, Excel, PowerPoint and back) are not included. Doing them well needs server software that shared hosting cannot run.
-- Editing existing text covers the original line and retypes it in the document's own embedded font, matching size, colour and position. Characters that font does not contain (embedded fonts usually hold only the letters the document used) fall back to the closest of the 15 bundled fonts. Editing works line by line and does not reflow paragraphs. The original characters stay inside the file underneath, so use Redact for anything sensitive.
-- Compression works by optimising images, so scans and photo-heavy files shrink a lot and text-only files shrink a little.
-- Very large files are limited by the memory of the visitor's device.
+Then open http://127.0.0.1:8080. After changing text or tools, run `node tools/seo-pages.mjs` to rebuild the search pages, the sitemap and this repository's changelog.
 
-## Licence
+## Contributing
 
-This code is published for review, not for reuse. All rights are reserved. Using, copying, modifying or hosting it needs written permission, and paid licences are available on request. See `LICENSE` for the terms and how to ask.
+Ideas and bug reports are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md). For security problems, see [SECURITY.md](./SECURITY.md).
 
-## Credits
+## License
 
-Built on open source libraries, all served locally from `vendor/`:
-pdf-lib (Cantoo fork, MIT), fontkit (MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0), JSZip (MIT), SortableJS (MIT), Lucide icons (ISC), and the Space Grotesk, Inter, Caveat, Dancing Script, Great Vibes and Sacramento fonts (OFL-1.1) and Homemade Apple (Apache-2.0). Document fonts in `vendor/fonts/doc/` (Arimo, Tinos, Cousine, Carlito, Caladea, Gelasio, EB Garamond, Roboto, Open Sans, Lato, Montserrat, Source Sans 3, Noto Sans, Noto Serif, Merriweather) are under OFL-1.1 or Apache-2.0.
+The source is published so it can be read and checked. It is not open source. See [LICENSE](./LICENSE).
+
+## About the name
+
+Moosie is a moose, the most Canadian animal there is, carrying a maple leaf. PDFMoosie is a friendly, homegrown alternative to the big PDF sites.

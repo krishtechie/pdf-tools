@@ -595,6 +595,7 @@ const exact = {
   "Close": "Fermer",
   "Nothing was changed, so this is your original file.": "Rien n'a été modifié : voici votre fichier d'origine.",
   "Edit PDF and Fill and sign can save a file without changes, for example to keep it in your account.": "Modifier un PDF et Remplir et signer peuvent enregistrer un fichier sans modification, par exemple pour le garder dans votre compte.",
+  "A clearer project page on GitHub, with a changelog, security policy and issue forms.": "Une page de projet plus claire sur GitHub, avec un journal des versions, une politique de sécurité et des formulaires de signalement.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

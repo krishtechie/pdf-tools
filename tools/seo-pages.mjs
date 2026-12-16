@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES, INFO_PAGES, commonFaq, RELATED } from '../src/seo.js';
 import { SLUGS, ALIASES } from '../src/routes.js';
+import { RELEASES } from '../src/version.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://pdfmoosie.com';
@@ -102,5 +103,8 @@ write(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<
   if (CHECK && fs.existsSync(dir) && fs.readdirSync(dir).length !== 1) stale.push('zz-release/ (old markers)');
   let pushed = ''; try { pushed = execSync(`git show HEAD:zz-release/${RELEASE}.txt`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { /* this release has not been committed yet */ }
   if (pushed && pushed !== text) { console.log(`Program files changed since ${RELEASE} was committed. Give the change a new release number in src/version.js and sw.js.`); process.exit(1); } }
+// CHANGELOG.md for the GitHub page, written from the same release notes the app shows.
+{ const day = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  write(path.join(ROOT, 'CHANGELOG.md'), '# Changelog\n\nEvery PDFMoosie release, newest first. Releases marked **Announced** were shown to visitors in the app.\n\n' + RELEASES.map((r) => `## v${r.v} (${day(r.date)})${r.announce ? ' · Announced' : ''}\n\n${r.items.map((x) => '- ' + x).join('\n')}\n`).join('\n')); }
 if (CHECK) { if (fs.readdirSync(out).length !== urls.length - 1) stale.push('p/ (extra or missing pages)'); console.log(stale.length ? 'Out of date, run node tools/seo-pages.mjs: ' + stale.join(', ') : 'Search pages are up to date.'); process.exit(stale.length ? 1 : 0); }
 console.log(`Wrote ${urls.length - 1} pages, index.html and sitemap.xml (${urls.length} addresses).`);

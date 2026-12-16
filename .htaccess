@@ -58,4 +58,6 @@ RedirectMatch 404 ^/tools/
 RedirectMatch 404 ^/extension/
 # Release markers are for the server's own use.
 RedirectMatch 404 ^/zz-release/
+# Files for the GitHub page only.
+RedirectMatch 404 ^/(\.github/|CHANGELOG\.md|CONTRIBUTING\.md|SECURITY\.md|README\.md|LICENSE)
 Options -Indexes

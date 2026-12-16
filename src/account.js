@@ -16,10 +16,10 @@ const keptProfile = () => { try { if (localStorage.getItem(HINT) !== '1') return
 // Until the server answers, go by how the last visit ended, so signed-in people do not see the public page flash by.
 export function signedIn() { if (auth.user) return true; if (auth.settled) return false; try { return localStorage.getItem(HINT) === '1'; } catch { return false; } }
 
-export async function api(a, { method = 'GET', body, raw, query = '' } = {}) {
+export async function api(a, { method = 'GET', body, raw, form, query = '' } = {}) {
   let res;
   try {
-    res = await fetch(`api/?a=${a}${query}`, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'X-PDFMoosie': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: raw ?? (body ? JSON.stringify(body) : undefined) });
+    res = await fetch(`api/?a=${a}${query}`, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'X-PDFMoosie': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: form ?? raw ?? (body ? JSON.stringify(body) : undefined) });
   } catch { const e = new UserError('You are offline. This will work again when you reconnect.'); e.kind = 'offline'; throw e; }
   if (a === 'doc' && method === 'GET' && res.ok) return res.blob();
   let j = null; try { j = await res.json(); } catch { /* not JSON */ }
@@ -46,7 +46,7 @@ export function initAccount() {
     if (r.savedId) { toast('This file is already in your saved documents.', 'info'); return; }
     mark(false);
     try {
-      const j = await api('doc', { method: 'PUT', raw: r.blob, query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
+      const j = await api('doc', { method: 'POST', form: fileForm(r.blob, r.name), query: `&name=${encodeURIComponent(r.name)}&tool=${encodeURIComponent(tool || '')}` }); auth.usage = j.usage; r.savedId = j.id; mark(true);
       if (j.duplicate) toast('This file is already in your saved documents.', 'info');
       else toast(j.expires ? `Saved to your account. It will be deleted automatically on ${day(j.expires)}.` : 'Saved to your account. It is kept until you delete it.', 'ok');
     } catch (e) { mark(null); toast(e); }
@@ -167,7 +167,9 @@ export const fetchDoc = async (d) => new File([await api('doc', { query: '&id=' 
 export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, name } })).name; }
 export async function setDocExpiry(id, days) { return (await api('doc_expiry', { method: 'POST', body: { id, days } })).expires; }
 // Puts a file from this device straight into the account. Returns what the server says, including whether it was already there.
-export async function uploadDoc(file) { const j = await api('doc', { method: 'PUT', raw: file, query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
+// Files go to the server as an ordinary form upload. The hosting company's firewall refuses PUT requests and raw file bodies.
+const fileForm = (blob, name) => { const f = new FormData(); f.append('file', blob, name || 'document'); return f; };
+export async function uploadDoc(file) { const j = await api('doc', { method: 'POST', form: fileForm(file, file.name), query: `&name=${encodeURIComponent(file.name)}&tool=` }); auth.usage = j.usage; return j; }
 export async function deleteDoc(id) { const r = await api('doc_delete', { method: 'POST', body: { id } }); auth.usage = r.usage; }
 // Signing out clears what this browser kept for the person: recent files, saved signatures and the trail. Signatures and the trail come back from the account at the next sign-in.
 // Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.

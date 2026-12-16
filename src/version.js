@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '4.4', date: '2026-12-15', announce: false, items: ['Uploading and saving files to your account works again.'] },
   { v: '4.3', date: '2026-12-15', announce: false, items: ['Wording and grammar tidied up across the site.'] },
   { v: '4.2', date: '2026-12-15', announce: false, items: ['The editor asks before closing a file you have added to.'] },
   { v: '4.1', date: '2026-12-14', announce: false, items: ['A PDF opened from your computer now goes straight to the reader.'] },

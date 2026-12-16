@@ -577,6 +577,7 @@ const exact = {
   "This file closes and what you added to it is lost. Save it first if you want to keep it.": "Ce fichier se ferme et ce que vous y avez ajouté est perdu. Enregistrez-le d'abord si vous voulez le garder.",
   "Keep working": "Continuer",
   "Wording and grammar tidied up across the site.": "Formulations et grammaire révisées sur tout le site.",
+  "Uploading and saving files to your account works again.": "Le téléversement et l'enregistrement de fichiers dans votre compte fonctionnent de nouveau.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

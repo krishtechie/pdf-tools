@@ -139,11 +139,23 @@ switch ("$method $a") {
         $u = need_user(); purge_expired();
         out(['ok' => true, 'docs' => q('SELECT id, name, size, mime, tool, created, expires FROM docs WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'usage' => usage((int) $u['id']), 'user' => public_user($u)]);
 
+    // The app sends the file as an ordinary form upload (POST). The hosting company's firewall turns away PUT requests and raw file bodies,
+    // so those reach this point only from older copies of the app, and are still read the old way.
+    case 'POST doc':
     case 'PUT doc':
         $u = need_user(); $c = cfg(); $use = usage((int) $u['id']);
         $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
-        if ($len > $c['max_file_bytes']) fail('That file is larger than the ' . round($c['max_file_bytes'] / 1048576) . ' MB limit for saved documents.', 413, 'too_big');
-        $bytes = file_get_contents('php://input', false, null, 0, $c['max_file_bytes'] + 1);
+        $tooBig = 'That file is larger than the ' . round($c['max_file_bytes'] / 1048576) . ' MB limit for saved documents.';
+        if ($len > $c['max_file_bytes'] + 65536) fail($tooBig, 413, 'too_big');
+        if ($method === 'POST') {
+            $up = $_FILES['file'] ?? null;
+            if (!$up) fail($len > 0 ? $tooBig : 'The file arrived empty. Please try again.', $len > 0 ? 413 : 400, $len > 0 ? 'too_big' : 'bad_request');
+            if (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) fail($tooBig, 413, 'too_big');
+            if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) fail('The file did not arrive completely. Please try again.');
+            $bytes = file_get_contents($up['tmp_name'], false, null, 0, $c['max_file_bytes'] + 1);
+        } else {
+            $bytes = file_get_contents('php://input', false, null, 0, $c['max_file_bytes'] + 1);
+        }
         $size = strlen((string) $bytes);
         if ($size === 0) fail('The file arrived empty. Please try again.');
         if ($size > $c['max_file_bytes']) fail('That file is too large to save to your account.', 413, 'too_big');

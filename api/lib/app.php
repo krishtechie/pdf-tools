@@ -260,6 +260,19 @@ function ua_family(string $ua): array
     return [$b, $o];
 }
 
+// Which bot it is, in words a person understands, for the Visitors page. Unknown bots are counted as "Other bots".
+function bot_name(string $ua): string
+{
+    $known = ['googlebot' => 'google', 'google-inspectiontool' => 'google', 'storebot-google' => 'google', 'adsbot-google' => 'google', 'bingbot' => 'bing', 'applebot' => 'apple', 'duckduckbot' => 'duckduckgo', 'yandex' => 'yandex',
+        'baiduspider' => 'baidu', 'petalbot' => 'petal', 'gptbot' => 'openai', 'chatgpt-user' => 'openai', 'oai-searchbot' => 'openai', 'claudebot' => 'anthropic', 'claude-user' => 'anthropic', 'perplexity' => 'perplexity', 'ccbot' => 'commoncrawl', 'bytespider' => 'bytedance',
+        'ahrefsbot' => 'ahrefs', 'semrushbot' => 'semrush', 'mj12bot' => 'majestic', 'dotbot' => 'moz', 'facebookexternalhit' => 'facebook', 'meta-externalagent' => 'facebook', 'twitterbot' => 'x',
+        'linkedinbot' => 'linkedin', 'slackbot' => 'slack', 'discordbot' => 'discord', 'whatsapp' => 'whatsapp', 'telegrambot' => 'telegram', 'redditbot' => 'reddit',
+        'lighthouse' => 'lighthouse', 'pagespeed' => 'lighthouse', 'headlesschrome' => 'headless', 'uptime' => 'uptime', 'monitor' => 'uptime', 'curl' => 'curl', 'wget' => 'wget', 'python' => 'python', 'go-http' => 'go', 'java/' => 'java', 'okhttp' => 'java', 'scrapy' => 'scrapy'];
+    if ($ua === '') return 'noname';
+    $l = strtolower($ua); foreach ($known as $k => $name) if (str_contains($l, $k)) return $name;
+    return 'other';
+}
+
 function is_bot_ua(string $ua): bool
 {
     return $ua === '' || (bool) preg_match('~bot\b|bot/|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|curl|wget|python|scrapy|httpclient|okhttp|java/|go-http|phantom|selenium|puppeteer|playwright|facebookexternalhit|embedly|monitor|uptime~i', $ua);

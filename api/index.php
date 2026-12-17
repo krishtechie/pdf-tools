@@ -309,7 +309,7 @@ switch ("$method $a") {
         $in = body(); $sid = (string) ($in['sid'] ?? ''); $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300);
         if (!preg_match('/^[a-z0-9]{12,32}$/', $sid)) fail('Bad request.');
         $bot = is_bot_ua($ua) ? 'bot_ua' : (!empty($in['wd']) ? 'bot_driver' : '');
-        if ($bot) { if (!q('SELECT 1 FROM hits WHERE kind = ? AND k = ?', ['botsid', $sid])->fetch()) { q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', ['botsid', $sid, time()]); bump($bot); } out(['ok' => true]); }
+        if ($bot) { if (!q('SELECT 1 FROM hits WHERE kind = ? AND k = ?', ['botsid', $sid])->fetch()) { q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', ['botsid', $sid, time()]); bump($bot); if ($bot === 'bot_ua') bump('botn_' . bot_name($ua)); } out(['ok' => true]); }
         limit('hit', client_ip(), 900, 3600);
         $now = time(); $day = stats_day($now); $ev = array_slice(is_array($in['ev'] ?? null) ? $in['ev'] : [], 0, 60);
         $page = static fn ($p) => preg_match('/^[a-z0-9-]{1,30}$/', (string) $p) ? (string) $p : 'home';
@@ -363,7 +363,7 @@ switch ("$method $a") {
         $sum = q("SELECT COUNT(*) s, COALESCE(SUM(MAX(secs, last - started)), 0) t, COALESCE(SUM(hits), 0) h FROM visits WHERE $w", $days)->fetch();
         $perDay = []; foreach (q('SELECT day, COUNT(DISTINCT vid) v, COUNT(*) s FROM visits WHERE day >= ?' . $adm . ' GROUP BY day', [$chart[0]])->fetchAll() as $r) $perDay[$r['day']] = [(int) $r['v'], (int) $r['s']];
         foreach (q('SELECT day, k, n FROM daystat WHERE day >= ? AND k IN (?, ?)', [$chart[0], 'v_visitors', 'v_sessions'])->fetchAll() as $r) if (!isset($perDay[$r['day']])) $perDay[$r['day']] = [0, 0];
-        $counters = []; foreach (q("SELECT k, SUM(n) n FROM daystat WHERE day IN ($in) AND (k LIKE 'bot\_%' ESCAPE '\\' OR k LIKE 'blk\_%' ESCAPE '\\' OR k LIKE 'req%') GROUP BY k", $days)->fetchAll() as $r) $counters[$r['k']] = (int) $r['n'];
+        $counters = []; foreach (q("SELECT k, SUM(n) n FROM daystat WHERE day IN ($in) AND (k LIKE 'bot\_%' ESCAPE '\\' OR k LIKE 'botn\_%' ESCAPE '\\' OR k LIKE 'blk\_%' ESCAPE '\\' OR k LIKE 'req%') GROUP BY k", $days)->fetchAll() as $r) $counters[$r['k']] = (int) $r['n'];
         $reqDay = []; foreach (q('SELECT day, n FROM daystat WHERE day >= ? AND k = ?', [$chart[0], 'req'])->fetchAll() as $r) $reqDay[$r['day']] = (int) $r['n'];
         $today = stats_day($now);
         out(['ok' => true, 'days' => $range, 'tz' => cfg()['stats_tz'],
@@ -434,8 +434,8 @@ switch ("$method $a") {
         $where = 'WHERE s.at > ?' . ($lv === 'warn' ? " AND s.level IN ('warn', 'alert')" : ($lv === 'alert' ? " AND s.level = 'alert'" : ''));
         $sum = fn (string $cond, int $secs) => (int) q("SELECT COUNT(*) FROM security WHERE at > ? AND $cond", [time() - $secs])->fetchColumn();
         out(['ok' => true, 'days' => $days,
-            'summary' => ['failed24' => $sum("kind LIKE 'Failed sign-in%'", 86400), 'blocked24' => $sum("kind LIKE 'Blocked:%'", 86400), 'newdev7' => $sum("kind = 'Signed in from a new device'", 7 * 86400), 'alerts7' => $sum("level = 'alert'", 7 * 86400), 'pw7' => $sum("kind IN ('Password changed', 'Password reset by email')", 7 * 86400)],
-            'top' => q("SELECT ip, COUNT(*) n, MAX(at) last FROM security WHERE at > ? AND level IN ('warn', 'alert') AND kind NOT IN ('Signed in from a new device', 'Password changed', 'Password reset by email', 'Account deleted by its owner') GROUP BY ip ORDER BY n DESC LIMIT 5", [time() - 7 * 86400])->fetchAll(),
+            'summary' => ['failed24' => $sum("kind LIKE 'Failed sign-in%'", $days * 86400), 'blocked24' => $sum("kind LIKE 'Blocked:%'", $days * 86400), 'newdev7' => $sum("kind = 'Signed in from a new device'", $days * 86400), 'alerts7' => $sum("level = 'alert'", $days * 86400), 'warns' => $sum("level = 'warn'", $days * 86400), 'all' => $sum('1 = 1', $days * 86400), 'pw7' => $sum("kind IN ('Password changed', 'Password reset by email')", $days * 86400)],
+            'top' => q("SELECT ip, COUNT(*) n, MAX(at) last FROM security WHERE at > ? AND level IN ('warn', 'alert') AND kind NOT IN ('Signed in from a new device', 'Password changed', 'Password reset by email', 'Account deleted by its owner') GROUP BY ip ORDER BY n DESC LIMIT 5", [time() - $days * 86400])->fetchAll(),
             'events' => q("SELECT s.at, s.level, s.kind, s.who, s.detail, s.ip, s.device, s.country, u.email FROM security s LEFT JOIN users u ON u.id = s.user_id $where ORDER BY s.id DESC LIMIT 400", [$since])->fetchAll()]);
 
     case 'GET admin_overview':

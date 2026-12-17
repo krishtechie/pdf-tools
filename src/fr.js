@@ -602,6 +602,16 @@ const exact = {
   "Guides now open as clean reading pages, with a contents list beside the text, and Guides is in the menu.": "Les guides s'ouvrent maintenant en pages de lecture épurées, avec la table des matières à côté du texte, et Guides figure dans le menu.",
   "Guide pages look right on large screens and in dark mode, and only major releases appear in What's new.": "Les guides s'affichent correctement sur les grands écrans et en mode sombre, et seules les versions majeures apparaissent dans Nouveautés.",
   "The security log keeps alerts for real threats; single bot visits are logged as information.": "Le journal de sécurité garde les alertes pour les vraies menaces ; les visites isolées de robots sont notées comme information.",
+  "Showing alerts only": "Alertes seulement",
+  "Showing warnings and alerts": "Avertissements et alertes",
+  "Showing everything": "Tout afficher",
+  "warnings": "avertissements",
+  "password changes or resets": "changements ou réinitialisations de mot de passe",
+  "days": "jours",
+  "Other bots (no name given)": "Autres robots (sans nom)",
+  "Scripted browsers (Selenium, Puppeteer or similar)": "Navigateurs pilotés par script (Selenium, Puppeteer, etc.)",
+  "Network addresses with the most warnings": "Adresses réseau avec le plus d'avertissements",
+  "Administrator pages: security filters and periods visibly change what is shown, and bots are listed by name.": "Pages d'administration : les filtres et périodes de sécurité changent visiblement l'affichage, et les robots sont nommés.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

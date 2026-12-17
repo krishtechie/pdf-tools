@@ -2,12 +2,17 @@
 import { NAMES, btn, el, icon, lang, t } from './core.js';
 
 const LABELS = {
-  bot_ua: 'Known bots and crawlers', bot_driver: 'Automated browsers', blk_contact_trap: 'Contact form: hidden field filled in', blk_contact_nopass: 'Contact form: sent without opening the form',
+  bot_ua: 'Other bots (no name given)', bot_driver: 'Scripted browsers (Selenium, Puppeteer or similar)', blk_contact_trap: 'Contact form: hidden field filled in', blk_contact_nopass: 'Contact form: sent without opening the form',
   blk_contact_fast: 'Contact form: sent too fast', blk_contact_stale: 'Contact form: form left open too long', blk_contact_links: 'Contact form: too many links',
   blk_limit_login: 'Sign-in: too many tries for one account', blk_limit_login_ip: 'Sign-in: too many tries from one network', blk_limit_signup: 'Sign-up: too many tries', blk_limit_forgot: 'Password reset: too many tries',
   blk_limit_forgot_ip: 'Password reset: too many tries from one network', blk_limit_resend: 'Confirmation email: too many resends', blk_limit_google: 'Google sign-in: too many tries', blk_limit_feedback: 'Feedback: too many messages',
   blk_limit_report: 'Error reports: too many', blk_limit_hit: 'Visitor counter: too many requests', blk_limit_use: 'Tool counter: too many requests', blk_limit_pwchange: 'Password change: too many tries',
 };
+// What each named bot is, so the Visitors page says who visited, not just "bots".
+const BOTS = { google: 'Googlebot (Google search)', bing: 'Bingbot (Bing search)', apple: 'Applebot (Apple search and Siri)', duckduckgo: 'DuckDuckBot (DuckDuckGo search)', yandex: 'YandexBot (Yandex search)', baidu: 'Baiduspider (Baidu search)', petal: 'PetalBot (Huawei search)',
+  openai: 'GPTBot (OpenAI)', anthropic: 'ClaudeBot (Anthropic)', perplexity: 'PerplexityBot (Perplexity)', commoncrawl: 'CCBot (Common Crawl)', bytedance: 'Bytespider (ByteDance)', ahrefs: 'AhrefsBot (SEO tool)', semrush: 'SemrushBot (SEO tool)', majestic: 'MJ12bot (Majestic SEO)', moz: 'DotBot (Moz SEO)',
+  facebook: 'Facebook link preview', x: 'X (Twitter) link preview', linkedin: 'LinkedIn link preview', slack: 'Slack link preview', discord: 'Discord link preview', whatsapp: 'WhatsApp link preview', telegram: 'Telegram link preview', reddit: 'Reddit link preview',
+  lighthouse: 'Google Lighthouse (speed test)', headless: 'Headless Chrome (automated testing or scraping)', uptime: 'Uptime monitor (checks the site is online)', curl: 'curl (command-line tool)', wget: 'wget (command-line tool)', python: 'Python script', go: 'Go script', java: 'Java script', scrapy: 'Scrapy (scraper)', noname: 'No browser name (scripts)', other: 'Other bots' };
 const dur = (s) => { s = Math.round(s || 0); if (s < 60) return `${s}s`; const m = Math.floor(s / 60); return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 const num = (n) => Number(n || 0).toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA');
 let regionNames; const country = (c) => { if (!c) return t('Unknown'); try { regionNames = regionNames || new Intl.DisplayNames([lang() === 'fr' ? 'fr-CA' : 'en-CA'], { type: 'region' }); return regionNames.of(c) || c; } catch { return c; } };
@@ -107,7 +112,8 @@ export function visitorsView(box, api, go = () => {}) {
   }
 
   const draw = () => {
-    const d = data, live = d.live.length, bots = Object.entries(d.counters).filter(([k]) => /^(bot|blk)_/.test(k)), botTotal = bots.reduce((a, [, n]) => a + n, 0), total = d.sessions;
+    const d = data, live = d.live.length, bots = (() => { const c = d.counters, named = Object.entries(c).filter(([k]) => k.startsWith('botn_')), namedSum = named.reduce((a, [, n]) => a + n, 0);
+      const rest = Math.max(0, (c.bot_ua || 0) - namedSum); return [...named, ...(rest ? [['bot_ua', rest]] : []), ...Object.entries(c).filter(([k]) => k === 'bot_driver' || k.startsWith('blk_'))]; })(), botTotal = bots.reduce((a, [, n]) => a + n, 0), total = d.sessions;
     livePill.replaceChildren(el('i'), plain(live === 1 ? t('1 live now') : `${live} ${t('live now')}`)); livePill.classList.toggle('none', !live);
     const cur = d.series.slice(-days), prev = d.series.slice(-2 * days, -days), sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
     const avg = (rows) => { const v = sum(rows, 'visits'); return v ? sum(rows, 'secs') / v : 0; };
@@ -147,7 +153,7 @@ export function visitorsView(box, api, go = () => {}) {
       card('Browsers', bars(d.browsers, (x) => x.k || t('Other'), total, '#102B60')),
       card('Operating systems', bars(d.oses, (x) => x.k || t('Other'), total, '#102B60')),
       card('Languages', bars(d.langs, (x) => (x.k === 'fr' ? 'Français' : 'English'), total)),
-      card('Bots and abuse stopped', bots.length ? bars(bots.sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n })), (x) => t(LABELS[x.k] || x.k), 0, '#8a93a8') : null, { empty: 'Nothing stopped in this period.' }),
+      card('Bots and abuse stopped', bots.length ? bars(bots.sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n })), (x) => t(LABELS[x.k] || BOTS[x.k.slice(5)] || x.k.replace(/^botn_/, '')), 0, '#8a93a8') : null, { empty: 'Nothing stopped in this period.' }),
       card('Requests to the server', [el('div', { class: 'vis-req' }, ...[[req, 'requests'], [d.counters.req_fail || 0, 'refused or invalid'], [d.counters.req_500 || 0, 'server errors']].map(([n, l]) => el('div', {}, el('strong', {}, plain(num(n))), el('span', { text: l }))))]),
       card('Accounts', [el('div', { class: 'vis-req' }, ...[[d.accounts.total, 'accounts'], [d.accounts.verified, 'confirmed'], [d.accounts.google, 'Google sign-in only'], [d.accounts.keep, 'keep files']].map(([n, l]) => el('div', {}, el('strong', {}, plain(num(n))), el('span', { text: l }))))]),
       daily(d.daily)),
@@ -174,26 +180,29 @@ export function securityView(box, api) {
   const LEVELS = { info: ['Routine', 'good'], warn: ['Worth a look', 'warnp'], alert: ['Alert', 'bad'] };
   const head = el('div', { class: 'vis-head' },
     el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Period' }, [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']].map(([d, label]) => el('button', { type: 'button', class: 'f-tab' + (d === days ? ' on' : ''), 'data-days': d, 'aria-pressed': String(d === days), text: label, onclick: (e) => { days = d; e.currentTarget.parentNode.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } }))),
-    el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show' }, [['', 'Everything'], ['warn', 'Warnings and alerts'], ['alert', 'Alerts only']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === level ? ' on' : ''), 'data-level': v, 'aria-pressed': String(v === level), text: label, onclick: (e) => { level = v; e.currentTarget.parentNode.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(); } }))));
+    el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show' }, [['', 'Everything'], ['warn', 'Warnings and alerts'], ['alert', 'Alerts only']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === level ? ' on' : ''), 'data-level': v, 'aria-pressed': String(v === level), text: label, onclick: (e) => { level = v; e.currentTarget.parentNode.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); load(true); } }))));
   const out = el('div', { class: 'vis-body' }); box.replaceChildren(head, out);
   const when = (s) => new Date(s * 1000).toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  async function load() {
+  async function load(jump = false) {
     let d; try { d = await api('admin_security', { query: `&days=${days}&level=${level}` }); } catch (e) { out.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+    const span = days === 1 ? t('last 24 hours') : `${t('last')} ${days} ${t('days')}`;
+    const shown = level === 'alert' ? t('Showing alerts only') : level === 'warn' ? t('Showing warnings and alerts') : t('Showing everything');
     const s = d.summary, tile = (cls, label, n, sub) => el('div', { class: 'kpi sec-kpi ' + cls }, el('span', { class: 'kpi-label', text: label }), el('div', { class: 'kpi-big' }, plain(num(n))), el('div', { class: 'muted kpi-sub', text: sub }));
     const y = window.scrollY;
     out.replaceChildren(el('div', { class: 'kpis' },
-        tile(s.failed24 ? 'warnp' : '', t('Failed sign-ins'), s.failed24, t('last 24 hours')), tile(s.blocked24 ? 'bad' : '', t('Blocked after too many tries'), s.blocked24, t('last 24 hours')),
-        tile(s.newdev7 ? 'warnp' : '', t('Sign-ins from a new device'), s.newdev7, t('last 7 days')), tile(s.alerts7 ? 'bad' : '', t('Alerts'), s.alerts7, `${num(s.pw7)} ${t('password changes or resets in 7 days')}`)),
-      d.top.length ? el('section', { class: 'vis-card sec-top' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Network addresses with the most warnings, last 7 days' })),
+        tile(s.failed24 ? 'warnp' : '', t('Failed sign-ins'), s.failed24, span), tile(s.blocked24 ? 'bad' : '', t('Blocked after too many tries'), s.blocked24, span),
+        tile(s.newdev7 ? 'warnp' : '', t('Sign-ins from a new device'), s.newdev7, span), tile(s.alerts7 ? 'bad' : '', t('Alerts'), s.alerts7, `${span} · ${num(s.warns)} ${t('warnings')} · ${num(s.pw7)} ${t('password changes or resets')}`)),
+      d.top.length ? el('section', { class: 'vis-card sec-top' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Network addresses with the most warnings' }), el('span', { class: 'muted', text: span })),
         d.top.map((x) => el('div', { class: 'sec-ip' }, el('code', {}, plain(x.ip || t('Unknown'))), el('span', { class: 'muted' }, plain(`${num(x.n)} ${t(x.n === 1 ? 'event' : 'events')} · ${t('last')} ${when(x.last)}`))))) : null,
-      el('section', { class: 'vis-card' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Security log' }), el('span', { class: 'muted', text: 'Kept for 90 days' })),
+      el('section', { class: 'vis-card sec-logcard' }, el('div', { class: 'vis-cardhead' }, el('h3', { text: 'Security log' }), el('span', { class: 'muted sec-shown', text: `${shown} · ${num(d.events.length)} ${t(d.events.length === 1 ? 'event' : 'events')} · ${span}` })),
         d.events.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'acct-table sec-log' }, el('thead', {}, el('tr', {}, ['When', 'Level', 'What happened', 'Account', 'Device', 'Place', 'Network address'].map((x) => el('th', { text: x })))),
           el('tbody', {}, d.events.map((e) => el('tr', { class: 'lv-' + e.level }, el('td', {}, plain(when(e.at))), el('td', { class: 'sec-lv' }, el('span', { class: 'pill-s ' + LEVELS[e.level][1], text: LEVELS[e.level][0] })),
             el('td', {}, el('strong', {}, plain(t(e.kind))), e.detail ? el('span', { class: 'muted sec-detail' }, plain(' ' + e.detail)) : null), el('td', { 'data-label': t('Account') }, plain(e.email || e.who || '-')),
             el('td', { 'data-label': t('Device') }, plain(e.device || '')), el('td', { 'data-label': t('Place') }, plain(e.country ? `${flag(e.country)} ${country(e.country)}` : '')), el('td', { 'data-label': t('Network address') }, el('code', {}, plain(e.ip || ''))))))))
           : el('p', { class: 'muted vis-empty', text: 'Nothing recorded in this period.' })),
       el('p', { class: 'muted vis-foot', text: 'Failed and blocked sign-ins, sign-ins from a device or country an account has not used before, password and account changes, administrator actions, and requests that did not come from the app. Addresses typed by people without an account are partly hidden.' }));
-    window.scrollTo(0, y);
+    // A filter changes the log, which is far down on a phone: bring it into view so the change can be seen.
+    if (jump) out.querySelector('.sec-logcard')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); else window.scrollTo(0, y);
   }
   load();
   timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, 60000);

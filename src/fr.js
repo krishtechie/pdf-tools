@@ -616,6 +616,13 @@ const exact = {
   "Please use your regular email address. Temporary and automated mailboxes cannot be used for an account.": "Utilisez votre adresse courriel habituelle. Les boîtes temporaires ou automatisées ne peuvent pas servir pour un compte.",
   "Sign-up refused: throwaway or automated email": "Inscription refusée : courriel jetable ou automatisé",
   "Sign-ups from throwaway and automated mailboxes are refused.": "Les inscriptions avec des boîtes jetables ou automatisées sont refusées.",
+  "Administrators can ask an account owner to confirm they are a person, and delete accounts.": "Les administrateurs peuvent demander au titulaire d'un compte de confirmer qu'il est une personne, et supprimer des comptes.",
+  "Keep your account": "Garder votre compte",
+  "Press and hold: keep my account": "Maintenez appuyé : garder mon compte",
+  "We asked to check that a person owns this account. Press and hold the button for a moment to keep it.": "Nous avons demandé de vérifier qu'une personne possède ce compte. Maintenez le bouton appuyé un instant pour le garder.",
+  "Thank you. Your account is kept and nothing will be deleted.": "Merci. Votre compte est conservé et rien ne sera supprimé.",
+  "This link is not complete. Open it again from the email.": "Ce lien est incomplet. Ouvrez-le de nouveau depuis le courriel.",
+  "This link has expired or was already used. If your account still exists, it is safe.": "Ce lien a expiré ou a déjà servi. Si votre compte existe encore, il est en sécurité.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

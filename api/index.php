@@ -247,7 +247,7 @@ switch ("$method $a") {
         $in = body();
         if ($u['pass'] === '') { if (strcasecmp(trim((string) ($in['confirm'] ?? '')), $u['email']) !== 0) fail('Type your email address exactly to confirm, so the account was not deleted.', 403, 'bad_login'); }
         elseif (!password_verify((string) ($in['password'] ?? ''), $u['pass'])) fail('Your password is not right, so the account was not deleted.', 403, 'bad_login');
-        sec_log('warn', 'Account deleted by its owner', null, $u['email']); remove_docs((int) $u['id']); q('DELETE FROM users WHERE id = ?', [$u['id']]);
+        sec_log('warn', 'Account deleted by its owner', null, $u['email']); remove_user((int) $u['id']);
         $_SESSION = []; session_destroy();
         out(['ok' => true]);
 
@@ -442,7 +442,7 @@ switch ("$method $a") {
     case 'GET admin_overview':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $week = time() - 7 * 86400; $month = gmdate('Y-m-d', time() - 30 * 86400);
-        $users = q('SELECT u.id, u.email, u.first_name, u.last_name, u.verified, u.keep_files, u.created, (u.pass = \'\') google_only, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes,
+        $users = q('SELECT u.id, u.email, u.first_name, u.last_name, u.verified, u.keep_files, u.created, u.review_until, (u.pass = \'\') google_only, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes,
             (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id AND a.kind LIKE ?) last_seen FROM users u LEFT JOIN docs d ON d.user_id = u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500', ['Signed in%'])->fetchAll();
         foreach ($users as &$r) $r['admin'] = is_admin($r);
         unset($r);
@@ -468,6 +468,35 @@ switch ("$method $a") {
         $rows = q('SELECT u.id, u.email, u.verified, u.keep_files, u.created, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id AND a.kind = ?) last_seen FROM users u LEFT JOIN docs d ON d.user_id = u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500', ['Signed in'])->fetchAll();
         foreach ($rows as &$r) $r['admin'] = is_admin($r);
         out(['ok' => true, 'users' => $rows, 'retention_days' => cfg()['retention_days'], 'total_bytes' => (int) q('SELECT COALESCE(SUM(size), 0) FROM docs')->fetchColumn(), 'server_quota' => cfg()['server_quota_bytes']]);
+
+    // Administrator: ask the owner to confirm they are a person. Unless they press Keep my account within 48 hours, the account is deleted.
+    case 'POST admin_user_review':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden'); $in = body();
+        $t = q('SELECT * FROM users WHERE id = ?', [(int) ($in['id'] ?? 0)])->fetch(); if (!$t) fail('That account no longer exists.', 404, 'not_found');
+        if (is_admin($t)) fail('Administrator accounts cannot be put up for review.', 400, 'bad_request');
+        if (!empty($in['cancel'])) { q('UPDATE users SET review_until = 0, review_token = ? WHERE id = ?', ['', $t['id']]); sec_log('info', 'Review cancelled by an administrator', (int) $t['id'], $t['email']); out(['ok' => true, 'review_until' => 0]); }
+        $tok = bin2hex(random_bytes(24)); $until = time() + 48 * 3600;
+        q('UPDATE users SET review_until = ?, review_token = ? WHERE id = ?', [$until, hash('sha256', $tok), $t['id']]);
+        $sent = notify($t['email'], 'review', base_url() . '/#/keep-account?t=' . $tok, 'en');
+        sec_log('info', 'Asked to confirm the account is a person', (int) $t['id'], $t['email'], $sent ? 'email sent' : 'email could not be sent');
+        out(['ok' => true, 'review_until' => $until, 'sent' => $sent]);
+
+    // Administrator: delete an account now, with its saved files.
+    case 'POST admin_user_delete':
+        $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden'); $in = body();
+        $t = q('SELECT * FROM users WHERE id = ?', [(int) ($in['id'] ?? 0)])->fetch(); if (!$t) fail('That account no longer exists.', 404, 'not_found');
+        if (is_admin($t) || (int) $t['id'] === (int) $u['id']) fail('Administrator accounts cannot be deleted here.', 400, 'bad_request');
+        sec_log('warn', 'Account deleted by an administrator', null, $t['email']); remove_user((int) $t['id']);
+        out(['ok' => true]);
+
+    // The owner of an account under review keeps it, from the link in the email.
+    case 'POST keep_account':
+        $in = body(); $tok = (string) ($in['t'] ?? ''); limit('keep', client_ip(), 20, 3600);
+        if (!preg_match('/^[a-f0-9]{48}$/', $tok)) fail('This link is not complete. Open it again from the email.', 400, 'bad_request');
+        $t = q('SELECT * FROM users WHERE review_token = ? AND review_until > ?', [hash('sha256', $tok), time()])->fetch();
+        if (!$t) fail('This link has expired or was already used. If your account still exists, it is safe.', 410, 'expired');
+        q('UPDATE users SET review_until = 0, review_token = ? WHERE id = ?', ['', $t['id']]); sec_log('info', 'Confirmed a person, account kept', (int) $t['id'], $t['email']);
+        out(['ok' => true]);
 
     case 'POST admin_keep':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');

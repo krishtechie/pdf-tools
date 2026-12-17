@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.8, December 17, 2026
+**Latest:** v5.9, December 17, 2026
 
 ## December 2026
+
+### v5.9 · Dec 17
+
+- Administrators can ask an account owner to confirm they are a person, and delete accounts.
 
 ### v5.8 · Dec 17
 

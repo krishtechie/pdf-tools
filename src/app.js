@@ -10,6 +10,7 @@ import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
 import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
+import { keepAccountPage } from './account.js';
 import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import { guidesPage, guidePage, guideHead } from './guides.js';
@@ -53,7 +54,7 @@ const TOOLS = [
   { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: T.unlock },
 ];
 // Pages that are not tools: accounts and the legal pages.
-const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
+const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], 'keep-account': ['Keep your account', keepAccountPage, 'shield-check'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
   account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];

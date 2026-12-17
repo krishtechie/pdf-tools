@@ -1360,3 +1360,7 @@ html[data-theme=dark] .gd-card{background:var(--card);border-color:var(--line)}h
 
 /* Long names (for example scripted browsers) wrap inside the card instead of pushing the number and bar out of it. */
 .pbar{grid-template-columns:minmax(0,1fr);min-width:0}.pbar-top{min-width:0;align-items:baseline}.pbar-name{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}.pbar-n{flex:none}
+
+/* Admin account actions and the keep-my-account page */
+.adm-actbox{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.btn.small{padding:6px 10px;font-size:13px;min-height:0}.btn.danger{color:#c81e1e;border-color:#f3c1c1}.btn.danger:hover{background:#fdecec}
+.keep-box{display:grid;gap:12px;justify-items:start}.keep-hold{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}.keep-fill{position:absolute;inset:0;width:0;background:rgba(255,255,255,.28);pointer-events:none}.keep-hold.holding .keep-fill{width:100%;transition:width 1.5s linear}.keep-hold>*:not(.keep-fill){position:relative}

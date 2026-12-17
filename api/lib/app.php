@@ -86,7 +86,7 @@ function db(): PDO
         CREATE TABLE IF NOT EXISTS security (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER, who TEXT NOT NULL DEFAULT \'\', detail TEXT NOT NULL DEFAULT \'\', ip TEXT, device TEXT, country TEXT);
         CREATE INDEX IF NOT EXISTS security_at ON security(at);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
-    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''", 'notif_seen' => 'INTEGER NOT NULL DEFAULT 0'], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''", 'done_at' => 'INTEGER'], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''", 'notif_seen' => 'INTEGER NOT NULL DEFAULT 0', 'review_until' => 'INTEGER NOT NULL DEFAULT 0', 'review_token' => "TEXT NOT NULL DEFAULT ''"], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''", 'done_at' => 'INTEGER'], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
     foreach ($add as $table => $cols) {
         $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
         foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
@@ -381,6 +381,10 @@ function take_token(mixed $t, string $kind): ?array
 
 // The wording of each account email, in English and French.
 const MAILS = [
+    'review' => [
+        'en' => ['Please confirm you want to keep your PDFMoosie account', 'Is this your account?', 'We noticed activity on this PDFMoosie account that looks automated. If you created it, press the button within 48 hours and choose Keep my account. If we do not hear from you, the account and its saved files will be deleted.', 'Keep my account', 'If you did not create this account, you do not need to do anything: it will be deleted automatically.'],
+        'fr' => ['Confirmez que vous voulez garder votre compte PDFMoosie', 'Ce compte est-il à vous ?', 'Nous avons remarqué sur ce compte PDFMoosie une activité qui semble automatisée. Si vous l\'avez créé, appuyez sur le bouton dans les 48 heures et choisissez Garder mon compte. Sans réponse, le compte et ses fichiers enregistrés seront supprimés.', 'Garder mon compte', 'Si vous n\'avez pas créé ce compte, vous n\'avez rien à faire : il sera supprimé automatiquement.'],
+    ],
     'confirm' => [
         'en' => ['Confirm your PDFMoosie account', 'Confirm your email', 'Welcome to PDFMoosie. Press the button to confirm this address and finish creating your account.', 'Confirm my email', 'The link works for 48 hours. If you did not create a PDFMoosie account, you can ignore this email and nothing will happen.'],
         'fr' => ['Confirmez votre compte PDFMoosie', 'Confirmez votre courriel', 'Bienvenue sur PDFMoosie. Appuyez sur le bouton pour confirmer cette adresse et terminer la création de votre compte.', 'Confirmer mon courriel', "Le lien est valide pendant 48 heures. Si vous n'avez pas créé de compte PDFMoosie, vous pouvez ignorer ce courriel et rien ne se passera."],
@@ -539,8 +543,16 @@ function public_user(array $u): array
 }
 
 // Deletes saved documents that have passed their keep-until date.
+// Deletes an account with everything it holds. Used by the owner, by an administrator, and when a review runs out.
+function remove_user(int $userId): void
+{
+    remove_docs($userId); q('DELETE FROM kv WHERE user_id = ?', [$userId]); q('DELETE FROM tokens WHERE user_id = ?', [$userId]); q('DELETE FROM users WHERE id = ?', [$userId]);
+}
+
 function purge_expired(): void
 {
+    // Accounts an administrator asked to confirm, where nobody confirmed in time.
+    foreach (q('SELECT id, email FROM users WHERE review_until > 0 AND review_until < ?', [time()])->fetchAll() as $u) { sec_log('warn', 'Account deleted: not confirmed in time', null, $u['email']); remove_user((int) $u['id']); }
     $rows = q('SELECT id, file FROM docs WHERE expires IS NOT NULL AND expires < ?', [time()])->fetchAll();
     foreach ($rows as $d) { @unlink(data_dir() . '/docs/' . $d['file']); q('DELETE FROM docs WHERE id = ?', [$d['id']]); }
 }

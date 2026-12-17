@@ -162,6 +162,21 @@ export function resetPage(root, params) {
   const pass = input('password', 'new-password', 'At least 10 characters');
   shell(root, 'Choose a new password', 'You will be signed out on your other devices.', form([field('New password', boxed('lock', pass))], 'Save new password', async () => { await api('reset', { method: 'POST', body: { token: params.get('token') || '', password: pass.value } }); auth.user = null; announce(); setTimeout(() => { location.hash = '#/login'; }, 1200); return 'Password changed. Taking you to sign in…'; }));
 }
+// From the "Is this your account?" email. A short press-and-hold keeps simple bots, which just open links, from answering for the owner.
+export function keepAccountPage(root, params) {
+  const tok = params.get('t') || ''; let timer = null, done = false;
+  const msg = el('p', { class: 'form-note', role: 'status' });
+  const hold = el('button', { type: 'button', class: 'btn primary keep-hold', text: 'Press and hold: keep my account' });
+  const fill = el('i', { class: 'keep-fill', 'aria-hidden': 'true' }); hold.prepend(fill);
+  const stop = () => { clearTimeout(timer); hold.classList.remove('holding'); };
+  const start = (e) => { if (done) return; e.preventDefault(); hold.classList.add('holding'); timer = setTimeout(async () => { done = true; hold.disabled = true; stop();
+    try { await api('keep_account', { method: 'POST', body: { t: tok } }); msg.className = 'form-note ok'; msg.textContent = 'Thank you. Your account is kept and nothing will be deleted.'; hold.remove(); }
+    catch (err) { done = false; hold.disabled = false; msg.className = 'form-note bad'; msg.textContent = err.message; } }, 1500); };
+  hold.addEventListener('pointerdown', start); ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => hold.addEventListener(n, stop));
+  hold.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) start(e); }); hold.addEventListener('keyup', stop);
+  shell(root, 'Keep your account', 'We asked to check that a person owns this account. Press and hold the button for a moment to keep it.', el('div', { class: 'keep-box' }, hold, msg));
+}
+
 export function verifyPage(root, params) {
   const box = shell(root, 'Confirming your email', null, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'One moment…' })));
   const done = (title, text, label) => box.replaceChildren(el('h1', { text: title }), el('p', { class: 'muted auth-lead', text }), el('p', {}, el('a', { class: 'btn primary big', href: '#/login', text: label })));
@@ -287,6 +302,16 @@ export async function accountPage(root) {
 export async function adminPage(root) {
   const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading accounts…' }))); root.append(body);
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
+  // Ask the owner to confirm (the account is deleted if nobody answers in 48 hours), cancel that, or delete the account now.
+  const hoursLeft = (u) => Math.max(1, Math.round((u.review_until - Date.now() / 1000) / 3600));
+  const acts = (u) => { const box = el('div', { class: 'adm-actbox' }); const draw = () => box.replaceChildren(
+      u.review_until > Date.now() / 1000 ? el('span', { class: 'pill soft warnp', text: `Waiting · deletes in ${hoursLeft(u)} h` }) : null,
+      u.review_until > Date.now() / 1000 ? btn('Cancel', { class: 'ghost small', onclick: async () => { try { await api('admin_user_review', { method: 'POST', body: { id: u.id, cancel: 1 } }); u.review_until = 0; draw(); toast(`Review cancelled for ${u.email}.`, 'info'); } catch (e) { toast(e); } } })
+        : btn('Ask to confirm', { class: 'ghost small', onclick: async () => { const ok = await modal('Ask this person to confirm?', el('p', { class: 'muted', text: `We'll email ${u.email} and ask them to press Keep my account within 48 hours. If nobody does, the account and its saved files are deleted automatically.` }), [{ label: 'Cancel' }, { label: 'Send the email', primary: true, value: () => true }]); if (!ok) return;
+          try { const r = await api('admin_user_review', { method: 'POST', body: { id: u.id } }); u.review_until = r.review_until; draw(); toast(r.sent ? `Email sent to ${u.email}. Deletes in 48 hours unless they confirm.` : `Review started, but the email could not be sent to ${u.email}.`, r.sent ? 'ok' : 'info'); } catch (e) { toast(e); } } }),
+      btn('Delete', { class: 'ghost small danger', onclick: async () => { const ok = await modal('Delete this account now?', el('p', { class: 'muted', text: `${u.email} and its ${u.docs} saved file${u.docs === 1 ? '' : 's'} will be deleted. This cannot be undone.` }), [{ label: 'Cancel' }, { label: 'Delete account', primary: true, value: () => true }]); if (!ok) return;
+        try { await api('admin_user_delete', { method: 'POST', body: { id: u.id } }); j.users = j.users.filter((x) => x !== u); box.closest('tr')?.remove(); toast(`${u.email} was deleted.`, 'ok'); } catch (e) { toast(e); } } }));
+    draw(); return box; };
   let j; const load = async () => { j = await api('admin_overview'); };
   try { await load(); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
   let tab = 'visitors', q = '';
@@ -297,10 +322,10 @@ export async function adminPage(root) {
   const views = {
     visitors: () => { const box = el('div', { class: 'vis' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading visitor numbers…' }))); freshStats().then((m) => m.visitorsView(box, api, (id) => { tab = id; q = find.value = ''; draw(); window.scrollTo({ top: 0 }); })).catch((e) => box.replaceChildren(el('p', { class: 'notice', text: e.message }))); return box; },
     accounts: () => { const list = j.users.filter((u) => !q || (u.email + ' ' + u.first_name + ' ' + u.last_name).toLowerCase().includes(q));
-      return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files'], list.map((u) => {
+      return table(['Person', 'Joined', 'Last sign-in', 'Saved files', 'Keep files', 'Actions'], list.map((u) => {
         const t = el('input', { type: 'checkbox', checked: !!u.keep_files || u.admin, disabled: u.admin, 'aria-label': 'Keep files for ' + u.email, onchange: async () => { try { await api('admin_keep', { method: 'POST', body: { id: u.id, keep: t.checked } }); u.keep_files = t.checked ? 1 : 0; toast(t.checked ? `${u.email} can now keep files.` : `${u.email} is back to the ${j.retention_days}-day limit.`, 'info'); } catch (e) { t.checked = !t.checked; toast(e); } } });
         return el('tr', {}, el('td', {}, el('div', { class: 'adm-who' }, avatar(u, 32), el('div', {}, el('strong', {}, plain(displayName(u) || u.email)), displayName(u) ? el('span', { class: 'muted' }, plain(u.email)) : null)), u.admin ? el('span', { class: 'pill', text: 'Admin' }) : !u.verified ? el('span', { class: 'pill soft', text: 'Unconfirmed' }) : null, u.google_only ? el('span', { class: 'pill soft', text: 'Google' }) : null),
-          el('td', { text: day(u.created) }), el('td', { text: u.last_seen ? when(u.last_seen) : 'Never' }), el('td', {}, plain(`${u.docs} (${fmtSize(u.bytes)})`)), el('td', {}, t)); }), 'No accounts match.'); },
+          el('td', { text: day(u.created) }), el('td', { text: u.last_seen ? when(u.last_seen) : 'Never' }), el('td', {}, plain(`${u.docs} (${fmtSize(u.bytes)})`)), el('td', {}, t), el('td', { class: 'adm-acts' }, u.admin ? null : acts(u))); }), 'No accounts match.'); },
     requests: () => { const list = j.notes.filter((n) => n.kind !== 'error' && (!q || ((n.email || '') + ' ' + (n.contact || '') + ' ' + n.message).toLowerCase().includes(q)));
       return table(['When', 'From', 'Kind', 'Message', 'Status', ''], list.map((n) => { const u = j.users.find((x) => x.id === n.user_id);
         return el('tr', { class: n.status === 'done' ? 'adm-done' : '' }, el('td', { text: when(n.created) }), el('td', {}, plain(n.email || n.contact || (n.user_id ? 'Deleted account' : 'Visitor, no email'))), el('td', {}, el('span', { class: 'pill' + (n.kind === 'keep' ? '' : ' soft'), text: n.kind === 'keep' ? 'Keep files longer' : 'Feedback' })), el('td', { class: 'adm-msg' }, plain(n.message || (n.kind === 'keep' ? 'No note added.' : ''))),

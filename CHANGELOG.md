@@ -2,11 +2,11 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.5, December 17, 2026
+**Latest:** v5.6, December 17, 2026
 
 ## December 2026
 
-### v5.5 · Dec 17
+### v5.6 · Dec 17
 
 - Administrator pages: security filters and periods visibly change what is shown, and bots are listed by name.
 

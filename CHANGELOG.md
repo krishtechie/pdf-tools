@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.6, December 17, 2026
+**Latest:** v5.7, December 17, 2026
 
 ## December 2026
+
+### v5.7 · Dec 17
+
+- Long names in the administrator charts wrap inside their card on phones.
 
 ### v5.6 · Dec 17
 

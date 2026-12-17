@@ -1357,3 +1357,6 @@ html[data-theme=dark] .gd-card{background:var(--card);border-color:var(--line)}h
 @media (max-width:900px){.gd-cols{grid-template-columns:1fr;gap:0}.gd-toc{position:static;border:1px solid #e3e6ee;border-radius:14px;padding:14px 16px;margin-bottom:10px}.gd-article{max-width:none}}
 @media (max-width:600px){.gd-main{padding:18px 16px 40px}.gd-intro{font-size:17px}.gd-article h2{font-size:21px}.gd-nav{gap:14px}.gd-nav a{font-size:14px}.gd-bar .brand img{height:34px;width:auto}.gd-hero{border-radius:12px;margin-bottom:22px}}
 
+
+/* Long names (for example scripted browsers) wrap inside the card instead of pushing the number and bar out of it. */
+.pbar{grid-template-columns:minmax(0,1fr);min-width:0}.pbar-top{min-width:0;align-items:baseline}.pbar-name{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}.pbar-n{flex:none}

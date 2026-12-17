@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '5.7', date: '2026-12-17', announce: false, items: ['Long names in the administrator charts wrap inside their card on phones.'] },
   { v: '5.6', date: '2026-12-17', announce: false, items: ['Administrator pages: security filters and periods visibly change what is shown, and bots are listed by name.'] },
   { v: '5.4', date: '2026-12-16', announce: false, items: ['The security log keeps alerts for real threats; single bot visits are logged as information.'] },
   { v: '5.3', date: '2026-12-16', announce: false, items: ['Guide pages look right on large screens and in dark mode, and only major releases appear in What\'s new.'] },

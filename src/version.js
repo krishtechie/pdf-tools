@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '6.0', date: '2026-12-17', announce: false, items: ['Administrators see when an account owner confirmed, and the account actions line up neatly.'] },
   { v: '5.9', date: '2026-12-17', announce: false, items: ['Administrators can ask an account owner to confirm they are a person, and delete accounts.'] },
   { v: '5.8', date: '2026-12-17', announce: false, items: ['Sign-ups from throwaway and automated mailboxes are refused.'] },
   { v: '5.7', date: '2026-12-17', announce: false, items: ['Long names in the administrator charts wrap inside their card on phones.'] },

@@ -442,7 +442,7 @@ switch ("$method $a") {
     case 'GET admin_overview':
         $u = need_user(); if (!is_admin($u)) fail('Administrators only.', 403, 'forbidden');
         $week = time() - 7 * 86400; $month = gmdate('Y-m-d', time() - 30 * 86400);
-        $users = q('SELECT u.id, u.email, u.first_name, u.last_name, u.verified, u.keep_files, u.created, u.review_until, (u.pass = \'\') google_only, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes,
+        $users = q('SELECT u.id, u.email, u.first_name, u.last_name, u.verified, u.keep_files, u.created, u.review_until, u.review_kept, (u.pass = \'\') google_only, COUNT(d.id) docs, COALESCE(SUM(d.size), 0) bytes,
             (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id AND a.kind LIKE ?) last_seen FROM users u LEFT JOIN docs d ON d.user_id = u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500', ['Signed in%'])->fetchAll();
         foreach ($users as &$r) $r['admin'] = is_admin($r);
         unset($r);
@@ -495,7 +495,7 @@ switch ("$method $a") {
         if (!preg_match('/^[a-f0-9]{48}$/', $tok)) fail('This link is not complete. Open it again from the email.', 400, 'bad_request');
         $t = q('SELECT * FROM users WHERE review_token = ? AND review_until > ?', [hash('sha256', $tok), time()])->fetch();
         if (!$t) fail('This link has expired or was already used. If your account still exists, it is safe.', 410, 'expired');
-        q('UPDATE users SET review_until = 0, review_token = ? WHERE id = ?', ['', $t['id']]); sec_log('info', 'Confirmed a person, account kept', (int) $t['id'], $t['email']);
+        q('UPDATE users SET review_until = 0, review_token = ?, review_kept = ? WHERE id = ?', ['', time(), $t['id']]); sec_log('info', 'Confirmed a person, account kept', (int) $t['id'], $t['email']);
         out(['ok' => true]);
 
     case 'POST admin_keep':

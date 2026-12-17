@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.9, December 17, 2026
+**Latest:** v6.0, December 17, 2026
 
 ## December 2026
+
+### v6.0 · Dec 17
+
+- Administrators see when an account owner confirmed, and the account actions line up neatly.
 
 ### v5.9 · Dec 17
 

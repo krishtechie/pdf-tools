@@ -304,13 +304,14 @@ export async function adminPage(root) {
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
   // Ask the owner to confirm (the account is deleted if nobody answers in 48 hours), cancel that, or delete the account now.
   const hoursLeft = (u) => Math.max(1, Math.round((u.review_until - Date.now() / 1000) / 3600));
-  const acts = (u) => { const box = el('div', { class: 'adm-actbox' }); const draw = () => box.replaceChildren(
-      u.review_until > Date.now() / 1000 ? el('span', { class: 'pill soft warnp', text: `Waiting · deletes in ${hoursLeft(u)} h` }) : null,
+  const acts = (u) => { const box = el('div', { class: 'adm-actbox' }); const row = el('div', { class: 'adm-btns' }); const draw = () => { const waiting = u.review_until > Date.now() / 1000;
+    box.replaceChildren(waiting ? el('span', { class: 'pill soft warnp adm-state', text: `Waiting · deletes in ${hoursLeft(u)} h` }) : u.review_kept ? el('span', { class: 'pill soft okp adm-state', title: 'The owner pressed Keep my account', text: `Confirmed · ${new Date(u.review_kept * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` }) : null, row);
+    row.replaceChildren(
       u.review_until > Date.now() / 1000 ? btn('Cancel', { class: 'ghost small', onclick: async () => { try { await api('admin_user_review', { method: 'POST', body: { id: u.id, cancel: 1 } }); u.review_until = 0; draw(); toast(`Review cancelled for ${u.email}.`, 'info'); } catch (e) { toast(e); } } })
         : btn('Ask to confirm', { class: 'ghost small', onclick: async () => { const ok = await modal('Ask this person to confirm?', el('p', { class: 'muted', text: `We'll email ${u.email} and ask them to press Keep my account within 48 hours. If nobody does, the account and its saved files are deleted automatically.` }), [{ label: 'Cancel' }, { label: 'Send the email', primary: true, value: () => true }]); if (!ok) return;
           try { const r = await api('admin_user_review', { method: 'POST', body: { id: u.id } }); u.review_until = r.review_until; draw(); toast(r.sent ? `Email sent to ${u.email}. Deletes in 48 hours unless they confirm.` : `Review started, but the email could not be sent to ${u.email}.`, r.sent ? 'ok' : 'info'); } catch (e) { toast(e); } } }),
       btn('Delete', { class: 'ghost small danger', onclick: async () => { const ok = await modal('Delete this account now?', el('p', { class: 'muted', text: `${u.email} and its ${u.docs} saved file${u.docs === 1 ? '' : 's'} will be deleted. This cannot be undone.` }), [{ label: 'Cancel' }, { label: 'Delete account', primary: true, value: () => true }]); if (!ok) return;
-        try { await api('admin_user_delete', { method: 'POST', body: { id: u.id } }); j.users = j.users.filter((x) => x !== u); box.closest('tr')?.remove(); toast(`${u.email} was deleted.`, 'ok'); } catch (e) { toast(e); } } }));
+        try { await api('admin_user_delete', { method: 'POST', body: { id: u.id } }); j.users = j.users.filter((x) => x !== u); box.closest('tr')?.remove(); toast(`${u.email} was deleted.`, 'ok'); } catch (e) { toast(e); } } })); };
     draw(); return box; };
   let j; const load = async () => { j = await api('admin_overview'); };
   try { await load(); } catch (e) { body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }

@@ -273,6 +273,22 @@ function bot_name(string $ua): string
     return 'other';
 }
 
+// Throwaway and automated mailboxes (temporary inboxes, and inboxes made for AI agents and bots). Accounts made with them are
+// almost always bots or abuse, so sign-up asks for a regular address. More domains can be added in config.local.php
+// as 'blocked_email_domains' => ['example.com']. Privacy relays that forward to a real inbox (such as SimpleLogin) are allowed.
+const THROWAWAY_DOMAINS = ['agentmail.to', 'mailinator.com', '10minutemail.com', '10minutemail.net', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org', 'guerrillamailblock.com', 'sharklasers.com', 'grr.la', 'pokemail.net', 'spam4.me',
+    'yopmail.com', 'yopmail.net', 'yopmail.fr', 'temp-mail.org', 'temp-mail.io', 'tempmail.com', 'tempmail.net', 'tempmail.dev', 'tempmailo.com', 'tempail.com', 'tempr.email', 'tmpmail.org', 'tmpmail.net', 'throwawaymail.com', 'getnada.com', 'nada.email',
+    'dispostable.com', 'maildrop.cc', 'mailnesia.com', 'trashmail.com', 'trashmail.de', 'trashmail.net', 'fakeinbox.com', 'mohmal.com', 'emailondeck.com', 'mintemail.com', 'mailcatch.com', 'spamgourmet.com', 'burnermail.io', '1secmail.com', '1secmail.org',
+    '1secmail.net', 'moakt.com', 'inboxkitten.com', 'mail.tm', 'mail.gw', 'emailfake.com', 'discard.email', 'mytemp.email', 'harakirimail.com', 'mailpoof.com', 'spambox.us', 'getairmail.com', 'dropmail.me', 'emltmp.com', 'linshiyouxiang.net', 'mailsac.com', 'inboxbear.com'];
+
+function throwaway_email(string $email): bool
+{
+    $domain = strtolower(substr(strrchr($email, '@') ?: '', 1)); if ($domain === '') return false;
+    $list = array_merge(THROWAWAY_DOMAINS, array_map('strtolower', (array) (cfg()['blocked_email_domains'] ?? [])));
+    foreach ($list as $d) if ($domain === $d || str_ends_with($domain, '.' . $d)) return true;
+    return false;
+}
+
 function is_bot_ua(string $ua): bool
 {
     return $ua === '' || (bool) preg_match('~bot\b|bot/|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|curl|wget|python|scrapy|httpclient|okhttp|java/|go-http|phantom|selenium|puppeteer|playwright|facebookexternalhit|embedly|monitor|uptime~i', $ua);

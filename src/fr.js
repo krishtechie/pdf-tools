@@ -613,6 +613,9 @@ const exact = {
   "Network addresses with the most warnings": "Adresses réseau avec le plus d'avertissements",
   "Administrator pages: security filters and periods visibly change what is shown, and bots are listed by name.": "Pages d'administration : les filtres et périodes de sécurité changent visiblement l'affichage, et les robots sont nommés.",
   "Long names in the administrator charts wrap inside their card on phones.": "Les noms longs des graphiques d'administration passent à la ligne dans leur carte sur téléphone.",
+  "Please use your regular email address. Temporary and automated mailboxes cannot be used for an account.": "Utilisez votre adresse courriel habituelle. Les boîtes temporaires ou automatisées ne peuvent pas servir pour un compte.",
+  "Sign-up refused: throwaway or automated email": "Inscription refusée : courriel jetable ou automatisé",
+  "Sign-ups from throwaway and automated mailboxes are refused.": "Les inscriptions avec des boîtes jetables ou automatisées sont refusées.",
   "Private by design.": "Privé par conception.", "Files stay on your device unless you save them.": "Les fichiers restent sur votre appareil, sauf si vous les enregistrez.",
 };
 

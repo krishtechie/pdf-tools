@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v5.7, December 17, 2026
+**Latest:** v5.8, December 17, 2026
 
 ## December 2026
+
+### v5.8 · Dec 17
+
+- Sign-ups from throwaway and automated mailboxes are refused.
 
 ### v5.7 · Dec 17
 

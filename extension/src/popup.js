@@ -21,14 +21,17 @@ const draw = () => {
 };
 $('q').addEventListener('input', draw); $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('.tool')?.click(); }); draw(); $('q').focus();
 
-// Is the tab the person is looking at a PDF? Only its address is looked at, never its content.
-chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-  const url = tab && tab.url || ''; let path = ''; try { path = new URL(url).pathname; } catch { return; }
-  if (!/\.pdf$/i.test(path)) return; const proto = new URL(url).protocol;
-  let name = ''; try { name = decodeURIComponent(path.split('/').pop()); } catch { name = path.split('/').pop(); }
-  if (proto === 'file:') { // a PDF on this computer: an extension may not read it, so the person picks it on the site instead
+// Is the tab the person is looking at a PDF? An address ending in .pdf says so. Other addresses (an email attachment, a download link) are asked
+// for their file type only, which the tab already allows because the person opened this panel on it; the content is not read here.
+const fileName = (res, path) => { const cd = res && res.headers.get('content-disposition'); const f = cd && /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd); let n = ''; try { n = decodeURIComponent(f ? f[1] : path.split('/').pop()); } catch { n = ''; } return n.trim() || m('tabIsPdf'); };
+const isPdf = async (url) => { const stop = new AbortController(); const t = setTimeout(() => stop.abort(), 6000);
+  try { const res = await fetch(url, { credentials: 'include', cache: 'force-cache', signal: stop.signal }); const pdf = res.ok && /application\/(x-)?pdf/i.test(res.headers.get('content-type') || ''); stop.abort(); return pdf ? res : null; } catch { return null; } finally { clearTimeout(t); } };
+chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
+  const url = tab && tab.url || ''; let path = ''; try { path = new URL(url).pathname; } catch { return; } const proto = new URL(url).protocol;
+  if (proto === 'file:' && /\.pdf$/i.test(path)) { // a PDF on this computer: an extension may not read it, so the person picks it on the site instead
     $('tab-h').textContent = m('localH'); $('tab-name').textContent = m('localP'); $('tab-name').classList.add('wrap'); $('open').replaceChildren(svg('upload', 16), document.createTextNode(m('openSite'))); $('open').onclick = () => go('read-pdf'); $('tab').hidden = false; return; }
   if (!/^https?:$/.test(proto)) return;
+  let name; if (/\.pdf$/i.test(path)) name = fileName(null, path); else { const res = await isPdf(url); if (!res) return; name = fileName(res, ''); }
   $('tab-name').textContent = name; $('tab').hidden = false;
   $('open').onclick = async () => { $('open').disabled = true; await chrome.runtime.sendMessage({ type: 'open', url }); window.close(); };
 }).catch(() => {});

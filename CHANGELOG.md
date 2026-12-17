@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.0, December 17, 2026
+**Latest:** v6.1, December 17, 2026
 
 ## December 2026
+
+### v6.1 · Dec 17
+
+- Edit in the reader opens the same file in the editor again.
 
 ### v6.0 · Dec 17
 

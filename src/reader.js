@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, download, printPdf, canShare, shareFile, saveToAccount } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -13,7 +13,7 @@ export function reader(root) {
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF to read', onFiles: async ([file]) => {
     body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
-    try { st.f = await readPdf(file); rememberPdf(file);
+    try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null;
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
       lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
   } }));
@@ -50,7 +50,7 @@ export function reader(root) {
       btn('', { class: 'icon ghost rd-more', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
       btn('', { class: 'icon ghost rd-more save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: (e) => { st.saveRec = st.saveRec || { name: st.f.name, blob: new Blob([st.f.bytes], { type: 'application/pdf' }) }; saveToAccount(st.saveRec, 'read', e.currentTarget); } }),
       btn('', { class: 'icon ghost rd-more', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
-      btn('Edit', { class: 'primary rd-more', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { location.hash = '#/edit'; } }),
+      btn('Edit', { class: 'primary rd-more', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { const f = new File([st.f.bytes], st.f.name, { type: 'application/pdf' }); if (st.savedId) f.savedId = st.savedId; setPending(f); location.hash = '#/edit'; } }),
       ui.tools);
     ui.bar = bar; bar.addEventListener('pointerdown', () => { st.barHold = Date.now() + 900; }); bar.addEventListener('focusin', () => { st.barHold = Date.now() + 900; bar.classList.remove('away'); });
     try { if (localStorage.getItem('pdftools.read.tools')) { bar.classList.add('open'); ui.tools.setAttribute('aria-expanded', 'true'); } } catch { /* private mode */ }

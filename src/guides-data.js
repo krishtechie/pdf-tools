@@ -4,6 +4,22 @@
 
 export const GUIDES = [
   {
+    key: 'govform', slug: 'fill-in-a-government-pdf-form', cat: 'Forms', date: '2026-12-18', tool: 'forms',
+    title: 'How to fill in a CRA or government PDF form',
+    desc: 'Fill in a CRA or other government PDF form on your computer for free, without uploading your details, and know when you still need Adobe Reader.',
+    intro: 'Government forms ask for your social insurance number, your address and your income, so you want to be careful where you open them. Many of these forms also refuse to work in the browser, and show only a page that says "Please wait". Here is how to fill one in on your own computer, check it, and send it in.',
+    sections: [
+      { h: 'Download the form first', p: ['Open the form page on the government site and download the PDF to your computer. Do not fill it in inside the browser tab: the browser\'s own viewer often cannot handle these forms, and your answers may not be saved.', 'If the form page says the form must be printed, or offers only a paper version, print it and fill it in by hand.'] },
+      { h: 'Open it in Fill and sign', steps: ['Go to pdfmoosie.com and open Fill and sign.', 'Choose the form you downloaded. It opens on your own device, so your details are not uploaded.', 'If your browser showed "Please wait" for this form, PDFMoosie shows the real pages and boxes instead.'] },
+      { h: 'Fill in the boxes', p: ['Click a box and type. Tick boxes, choices and lists work the way the form was designed.', 'Some boxes are split into small squares, like a social insurance number or a postal code. Type the number without spaces, then check in the saved copy that each digit sits in its own square.'], tip: 'Press Tab to move to the next box. It is faster than clicking and keeps you from skipping one.' },
+      { h: 'Check the parts that work out by themselves', p: ['Some forms add up totals, fill in dates or update a barcode for you when they are opened in Adobe Reader. PDFMoosie fills in what you type, but it may not run those automatic steps.'], list: ['Add up any totals yourself and type them in.', 'If the form has a large barcode box that is meant to update as you type, fill that form in Adobe Reader instead, so the barcode matches your answers.', 'If the form says it must be opened in Adobe Reader to be accepted, follow that instruction.'] },
+      { h: 'Sign it, if the form allows', p: ['Some forms accept a signature added on the computer, and some must be signed by hand on paper. Read the signature section or the form\'s instructions before you sign.', 'If a typed or drawn signature is allowed, choose Sign, make your signature and place it on the line. Add the date with the Date tool.'] },
+      { h: 'Save and send it', p: ['Press Save PDF, then Download. Your answers become part of the file.', 'Open the saved copy and read every page once more before you send it. Then upload it where the form says, for example through your online account, or print it and mail it.', 'If the upload page says the file is too big, use Compress PDF first.'] },
+    ],
+    faq: [['Is it safe to fill in a form with my SIN on a website?', 'With PDFMoosie the form is opened and filled on your own device, and it is not uploaded to us. Still, only download government forms from the official government site, and keep the filled copy somewhere private.'], ['Why does the form only show "Please wait" in my browser?', 'Some government forms are built as Adobe dynamic forms. Browsers cannot show them, so they show that message instead. Fill and sign in PDFMoosie can show and fill most of them.'], ['Will the government accept a form filled in this way?', 'Your answers are saved into the PDF itself, so they show in any PDF reader. If the form or its instructions say it must be completed in Adobe Reader, or printed and signed by hand, follow those instructions.']],
+    related: ['fill-and-sign-a-lease-pdf', 'compress-a-pdf-under-1-mb'],
+  },
+  {
     key: 'lease', slug: 'fill-and-sign-a-lease-pdf', cat: 'Forms', date: '2026-12-16', tool: 'forms',
     title: 'How to fill and sign a lease PDF on your phone',
     desc: 'Fill in and sign a rental lease or any PDF form on your phone or computer, for free, without printing it and without uploading it anywhere.',

@@ -1,0 +1,6 @@
+# Tell GitHub which files are generated or third-party, so the language bar shows the code we write.
+# The search pages in p/ are built by tools/seo-pages.mjs; vendor/ holds libraries from other projects.
+p/** linguist-generated
+vendor/** linguist-vendored
+extension/dist/** linguist-generated
+*.min.js linguist-vendored

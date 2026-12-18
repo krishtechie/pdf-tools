@@ -8,7 +8,7 @@ export const SLUGS = {
   read: 'read-pdf', compare: 'compare-pdf', merge: 'merge-pdf', split: 'split-pdf', organize: 'organize-pdf', rotate: 'rotate-pdf', crop: 'crop-pdf',
   'delete-pages': 'delete-pdf-pages', 'extract-pages': 'extract-pdf-pages', 'insert-pages': 'insert-pdf-pages',
   edit: 'edit-pdf', sign: 'sign-pdf', forms: 'fill-pdf-form', watermark: 'add-watermark-to-pdf', numbers: 'add-page-numbers-to-pdf',
-  'header-footer': 'add-header-and-footer-to-pdf', redact: 'redact-pdf', compress: 'compress-pdf', ocr: 'ocr-pdf', flatten: 'flatten-pdf',
+  'header-footer': 'add-header-and-footer-to-pdf', redact: 'redact-pdf', compress: 'compress-pdf', 'compress-image': 'compress-image', 'compress-office': 'compress-word-powerpoint-excel', ocr: 'ocr-pdf', flatten: 'flatten-pdf',
   'jpg-to-pdf': 'jpg-to-pdf', scan: 'scan-to-pdf', 'word-to-pdf': 'word-to-pdf', 'excel-to-pdf': 'excel-to-pdf', 'text-to-pdf': 'text-to-pdf', 'pdf-to-jpg': 'pdf-to-jpg', 'pdf-to-text': 'pdf-to-text',
   'pdf-to-ppt': 'pdf-to-powerpoint', protect: 'protect-pdf', metadata: 'remove-pdf-metadata', unlock: 'unlock-pdf',
   about: 'about', privacy: 'privacy', terms: 'terms', guides: 'guides',

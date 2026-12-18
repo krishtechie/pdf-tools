@@ -422,6 +422,11 @@ export function imagesToPdf(root, { scan } = {}) {
 
 // TIFF files (often from scanners and fax) are not opened by most browsers, so they are decoded here, every page of a multi-page TIFF included.
 // HEIC photos (the iPhone camera format). Safari opens them itself; other browsers need the decoder, which is only loaded when a HEIC file arrives.
+// Open any picture the site accepts: what the browser opens itself, then TIFF and HEIC with their decoders.
+export async function decodeImage(file) {
+  if (isTiff(file)) return (await tiffFrames(file))[0];
+  try { return await createImageBitmap(file); } catch (e) { if (!isHeic(file)) throw e; return (await heicFrames(file))[0]; }
+}
 const isHeic = (file) => /image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
 async function heicFrames(file) {
   await loadScript(vendorUrl('libheif-bundle.js'));

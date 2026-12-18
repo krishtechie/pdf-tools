@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.2, December 18, 2026
+**Latest:** v6.3, December 18, 2026
 
 ## December 2026
+
+### v6.3 · Dec 18
+
+- **New tool:** Compress image makes JPG, PNG, WebP and HEIC pictures smaller.
+- **New tool:** Compress Office files makes Word, PowerPoint and Excel files smaller by lightening the pictures inside.
 
 ### v6.2 · Dec 18
 

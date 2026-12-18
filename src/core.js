@@ -515,6 +515,7 @@ export function fileTool(root, cfg) {
       const loaded = [];
       for (const f of list) {
         if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
+        else if (kind === 'office') { if (!/\.(docx|pptx|xlsx|docm|pptm|xlsm)$/i.test(f.name)) throw new UserError(`"${f.name}" is not a Word, PowerPoint or Excel file.`); loaded.push({ file: f, name: f.name, size: f.size }); }
         else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
       }
@@ -528,6 +529,7 @@ export function fileTool(root, cfg) {
   function fileRow(f, i) {
     const thumb = el('div', { class: 'thumb' });
     if (kind === 'pdf') renderPage(f.pdf, 1, { width: 96 }).then((r) => thumb.append(r.canvas)).catch(() => {});
+    else if (kind === 'office') thumb.append(icon(/\.xls/i.test(f.name) ? 'sheet' : /\.ppt/i.test(f.name) ? 'presentation' : 'file-type', 28));
     else { const img = el('img', { alt: '' }); img.src = URL.createObjectURL(f.file); img.onload = () => URL.revokeObjectURL(img.src); img.onerror = () => { URL.revokeObjectURL(img.src); img.replaceWith(icon('image', 28)); }; thumb.append(img); }
     return el('div', { class: 'file-row', 'data-i': i },
       cfg.multiple ? el('div', { class: 'grip', title: 'Drag to reorder' }, icon('grip-vertical', 18)) : null,

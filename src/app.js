@@ -4,6 +4,7 @@ import * as T from './tools.js';
 import * as PT from './pagetools.js';
 import { comparePdf } from './compare.js';
 import { wordToPdf } from './word.js';
+import { compressImage, compressOffice } from './shrink.js';
 import { excelToPdf } from './excel.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
 import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
@@ -39,6 +40,8 @@ const TOOLS = [
   { id: 'header-footer', group: 'Edit', name: 'Header and footer', icon: 'panel-top', blurb: 'Add text, dates and page counts to the top or bottom of pages.', mount: T.headerFooter },
   { id: 'redact', group: 'Edit', name: 'Redact PDF', icon: 'eye-off', blurb: 'Black out sensitive content so it is gone for good.', mount: (r) => editor(r, { mode: 'redact' }) },
   { id: 'compress', group: 'Optimize', name: 'Compress PDF', icon: 'minimize-2', blurb: 'Make PDFs smaller for email and uploads.', mount: T.compress },
+  { id: 'compress-image', group: 'Optimize', name: 'Compress image', icon: 'image-down', blurb: 'Make JPG, PNG and WebP pictures smaller.', mount: compressImage },
+  { id: 'compress-office', group: 'Optimize', name: 'Compress Office files', icon: 'file-down', blurb: 'Make Word, PowerPoint and Excel files smaller.', mount: compressOffice },
   { id: 'ocr', group: 'Optimize', name: 'OCR PDF', icon: 'scan-text', blurb: 'Turn scans into searchable, selectable text.', mount: T.ocr },
   { id: 'flatten', group: 'Optimize', name: 'Flatten PDF', icon: 'layers', blurb: 'Lock form answers, or turn pages into uneditable images.', mount: T.flatten },
   { id: 'jpg-to-pdf', group: 'Convert', name: 'Image to PDF', icon: 'image-plus', blurb: 'Turn JPG, PNG and other images into a PDF.', mount: (r) => T.imagesToPdf(r) },
@@ -59,7 +62,7 @@ const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your acc
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
-setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
+setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare', 'compress-image', 'compress-office'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
 const NAVKEY = 'pdftools.navopen';
@@ -89,7 +92,7 @@ const canAddExtension = () => { const ua = navigator.userAgent; const brands = (
 const extLink = (text, cls) => el('a', { class: cls, href: EXT_URL, target: '_blank', rel: 'noopener', 'data-ext': '1', text });
 // The "Open with" picker: every tool that can take the file.
 function chooseTool(name, isPdf) {
-  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf');
+  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare', 'compress-image', 'compress-office'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf' || y.id === 'compress-image');
   return modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(name)),
     GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
     [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));

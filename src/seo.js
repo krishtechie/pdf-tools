@@ -171,6 +171,24 @@ export const PAGES = {
     faq: [['How can I make a PDF smaller?', 'Open it in Compress PDF, choose a level and download. Stronger levels shrink images more.'],
       ['Will compression lower the quality?', 'Images may lose a little detail at stronger levels. Text and vector drawings stay sharp.']],
   },
+  'compress-image': {
+    kw: 'compress an image', title: t('Compress image online free: JPG, PNG, WebP'), h1: 'Compress image',
+    desc: 'Make JPG, PNG, WebP and HEIC pictures smaller for email, forms and websites. Free, private and done on your device, with no upload.',
+    intro: 'Compress image makes photos and pictures smaller so they fit upload limits and send faster. Choose a quality level, shrink the size if you like, and download. Several pictures at once are saved together in a zip file.',
+    steps: ['Choose one or more images.', 'Pick a quality level and, if you like, a smaller size.', 'Press Compress and download the smaller pictures.'],
+    why: ['Works with JPG, PNG, WebP, HEIC and TIFF.', 'Removes location and camera details from the saved copy.', 'Your pictures are compressed on your own device, never uploaded.'],
+    faq: [['How do I make a photo smaller to upload?', 'Open it in Compress image, keep Recommended, and choose Medium (1920 pixels) as the largest side. Most phone photos become a fraction of their size and still look sharp.'],
+      ['Will my PNG keep its see-through background?', 'Yes. Pictures with see-through parts are kept as PNG or WebP, so the background does not turn white.']],
+  },
+  'compress-word-powerpoint-excel': {
+    kw: 'compress a Word or PowerPoint file', title: t('Compress Word, PowerPoint and Excel files free'), h1: 'Compress Office files',
+    desc: 'Make Word, PowerPoint and Excel files smaller by lightening the pictures inside. Text and layout stay the same. Free and private, with no upload.',
+    intro: 'Large Word documents and PowerPoint presentations are usually large because of the pictures inside them. Compress Office files makes those pictures lighter and packs the file tighter, so it fits email limits. Your text, tables and layout are not changed.',
+    steps: ['Choose a .docx, .pptx or .xlsx file.', 'Pick a quality level and the largest picture size.', 'Press Compress and download the smaller file.'],
+    why: ['The file stays a Word, PowerPoint or Excel file you can keep editing.', 'Only the pictures are changed.', 'Your file is compressed on your own device, never uploaded.'],
+    faq: [['How do I reduce the size of a PowerPoint for email?', 'Open the .pptx in Compress Office files, keep Recommended and download. Presentations full of photos often shrink to a small part of their size.'],
+      ['Can I compress an old .doc or .ppt file?', 'Not directly. Open it in Word or PowerPoint, save it as .docx or .pptx, then compress that copy.']],
+  },
   'ocr-pdf': {
     kw: 'make a scanned PDF searchable', title: t('OCR PDF online free: searchable scans'), h1: 'OCR PDF',
     desc: 'Turn scanned PDFs into searchable, selectable text with OCR in English, French or Spanish. Free and private: recognition runs on your device.',
@@ -374,6 +392,7 @@ export function commonFaq(p) {
 
 // Tools to suggest next, by page.
 export const RELATED = {
+  'compress-image': ['jpg-to-pdf', 'compress-pdf', 'compress-word-powerpoint-excel', 'heic-to-pdf'], 'compress-word-powerpoint-excel': ['compress-pdf', 'word-to-pdf', 'compress-image', 'pdf-to-powerpoint'],
   'merge-pdf': ['split-pdf', 'organize-pdf', 'compress-pdf', 'delete-pdf-pages'], 'split-pdf': ['merge-pdf', 'extract-pdf-pages', 'delete-pdf-pages', 'organize-pdf'],
   'organize-pdf': ['merge-pdf', 'rotate-pdf', 'delete-pdf-pages', 'insert-pdf-pages'], 'rotate-pdf': ['organize-pdf', 'crop-pdf', 'merge-pdf', 'compress-pdf'],
   'crop-pdf': ['rotate-pdf', 'redact-pdf', 'organize-pdf', 'compress-pdf'], 'delete-pdf-pages': ['extract-pdf-pages', 'organize-pdf', 'split-pdf', 'insert-pdf-pages'],
@@ -381,7 +400,7 @@ export const RELATED = {
   'edit-pdf': ['sign-pdf', 'fill-pdf-form', 'redact-pdf', 'add-watermark-to-pdf'], 'sign-pdf': ['fill-pdf-form', 'edit-pdf', 'flatten-pdf', 'protect-pdf'],
   'fill-pdf-form': ['sign-pdf', 'flatten-pdf', 'edit-pdf', 'protect-pdf'], 'add-watermark-to-pdf': ['add-page-numbers-to-pdf', 'add-header-and-footer-to-pdf', 'protect-pdf', 'edit-pdf'],
   'add-page-numbers-to-pdf': ['add-header-and-footer-to-pdf', 'add-watermark-to-pdf', 'merge-pdf', 'organize-pdf'], 'add-header-and-footer-to-pdf': ['add-page-numbers-to-pdf', 'add-watermark-to-pdf', 'edit-pdf', 'merge-pdf'],
-  'redact-pdf': ['remove-pdf-metadata', 'protect-pdf', 'flatten-pdf', 'edit-pdf'], 'compress-pdf': ['merge-pdf', 'split-pdf', 'pdf-to-jpg', 'protect-pdf'],
+  'redact-pdf': ['remove-pdf-metadata', 'protect-pdf', 'flatten-pdf', 'edit-pdf'], 'compress-pdf': ['compress-image', 'compress-word-powerpoint-excel', 'merge-pdf', 'split-pdf'],
   'ocr-pdf': ['pdf-to-text', 'scan-to-pdf', 'compress-pdf', 'edit-pdf'], 'flatten-pdf': ['fill-pdf-form', 'sign-pdf', 'protect-pdf', 'compress-pdf'],
   'jpg-to-pdf': ['scan-to-pdf', 'merge-pdf', 'compress-pdf', 'pdf-to-jpg'], 'scan-to-pdf': ['ocr-pdf', 'jpg-to-pdf', 'compress-pdf', 'merge-pdf'],
   'text-to-pdf': ['jpg-to-pdf', 'merge-pdf', 'add-page-numbers-to-pdf', 'pdf-to-text'], 'pdf-to-jpg': ['pdf-to-png', 'jpg-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'],

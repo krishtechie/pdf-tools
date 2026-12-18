@@ -40,7 +40,7 @@ Most online PDF sites upload your document to their servers to work on it. That 
 | Read | Read PDF, Compare PDFs |
 | Organize | Merge PDF, Split PDF, Organize pages, Rotate PDF, Crop PDF, Delete pages, Extract pages, Insert pages |
 | Edit | Edit PDF, Sign PDF, Fill and sign, Watermark, Page numbers, Header and footer, Redact PDF |
-| Optimize | Compress PDF, OCR PDF, Flatten PDF |
+| Optimize | Compress PDF, Compress image, Compress Office files (Word, PowerPoint, Excel), OCR PDF, Flatten PDF |
 | Convert | Image to PDF, Scan to PDF, Word to PDF, Excel to PDF, Text to PDF, PDF to image, PDF to text, PDF to PowerPoint |
 | Security | Protect PDF, Remove metadata, Unlock PDF |
 

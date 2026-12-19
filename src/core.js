@@ -566,7 +566,7 @@ export function fileTool(root, cfg) {
     try {
       const out = await cfg.run(st.files, prog.set);
       const results = Array.isArray(out) ? out : out.results;
-      body.replaceChildren(resultsView(results, { note: out.note, onReset: reset, zipName: out.zipName }));
+      const view = resultsView(results, { note: out.note, onReset: reset, zipName: out.zipName }); body.replaceChildren(view); out.decorate?.(view, results); // a tool can add its own parts, such as a before and after view
     } catch (e) {
       body.replaceChildren(panel);
       toast(e);

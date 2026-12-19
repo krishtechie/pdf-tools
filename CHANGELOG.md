@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.3, December 18, 2026
+**Latest:** v6.4, December 19, 2026
 
 ## December 2026
+
+### v6.4 · Dec 19
+
+- Compress image now shows a before and after slider, each picture's saving, a lossless option, fewer colours for PNG, and lets you fine-tune each picture.
 
 ### v6.3 · Dec 18
 

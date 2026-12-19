@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Compress image now shows a before and after slider, each picture's saving, a lossless option, fewer colours for PNG, and lets you fine-tune each picture.": "Compresser une image affiche maintenant un curseur avant et après, le gain de chaque image, une option sans perte, moins de couleurs pour les PNG, et permet d'ajuster chaque image.",
+  "Lossless: no visible change": "Sans perte : aucun changement visible", "Lossless works on JPG and PNG. You can fine-tune each picture after.": "Le mode sans perte fonctionne avec JPG et PNG. Vous pourrez ajuster chaque image ensuite.", "Compare the original and the compressed picture": "Comparer l'original et l'image compressée", "Compressed": "Compressée", "Lossless": "Sans perte", "Drag to change this picture only. All the way to the right is lossless.": "Faites glisser pour modifier cette image seulement. Tout à droite, c'est sans perte.", "Drag to change this picture only.": "Faites glisser pour modifier cette image seulement.",
   "New tool: Compress image makes JPG, PNG, WebP and HEIC pictures smaller.": "Nouvel outil : Compresser une image réduit la taille des images JPG, PNG, WebP et HEIC.", "New tool: Compress Office files makes Word, PowerPoint and Excel files smaller by lightening the pictures inside.": "Nouvel outil : Compresser des fichiers Office réduit la taille des fichiers Word, PowerPoint et Excel en allégeant leurs images.",
   "Compress image": "Compresser une image", "Make JPG, PNG and WebP pictures smaller.": "Réduisez la taille des images JPG, PNG et WebP.", "Compress Office files": "Compresser des fichiers Office", "Make Word, PowerPoint and Excel files smaller.": "Réduisez la taille des fichiers Word, PowerPoint et Excel.", "Select Word, PowerPoint or Excel files": "Sélectionner des fichiers Word, PowerPoint ou Excel", "Strong: smallest file": "Forte : fichier le plus petit", "Keep the same size": "Garder la même taille", "Large (2560 pixels)": "Grande (2560 pixels)", "Medium (1920 pixels)": "Moyenne (1920 pixels)", "Small (1280 pixels)": "Petite (1280 pixels)", "Same as the original": "Comme l'original", "WebP (smallest)": "WebP (le plus petit)", "Largest side": "Plus grand côté", "Smaller pictures make much smaller files.": "Des images plus petites donnent des fichiers beaucoup plus petits.", "Location and camera details are removed from the saved copy.": "Les données de lieu et d'appareil photo sont retirées de la copie enregistrée.", "Pictures inside the file are made lighter. Text, tables and layout are not changed.": "Les images du fichier sont allégées. Le texte, les tableaux et la mise en page ne changent pas.", "Largest picture side": "Plus grand côté des images",
   // ----- landing page -----
@@ -630,6 +632,13 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^Original (.+)$/, (a) => `Original ${a}`],
+  [/^Compressed (\d.+)$/, (a) => `Compressée ${a}`],
+  [/^Colours for (.+)$/, (a) => `Couleurs pour ${a}`],
+  [/^Quality for (.+)$/, (a) => `Qualité pour ${a}`],
+  [/^(\d+) colours$/, (a) => `${a} couleurs`],
+  [/^(.+) → (.+) · (lossless|original kept|(\d+) colours|(\d+)% quality)$/, (a, b, c, n, q) => `${a} → ${b} · ${c === 'lossless' ? 'sans perte' : c === 'original kept' ? 'original conservé' : n ? n + ' couleurs' : q + ' % de qualité'}`],
+  [/^(.+)\. Tap another picture below to compare it\.$/, (a) => `${a}. Touchez une autre image ci-dessous pour la comparer.`],
   [/^(\d+)% smaller: (.+) down to (.+)\.$/, (a, b, c) => `${a} % plus petit : de ${b} à ${c}.`],
   [/^(This image is|These images are|This file is|These files are) already well optimized, so it could not be made smaller at this level\.$/, (a) => `${{ 'This image is': 'Cette image est déjà bien optimisée', 'These images are': 'Ces images sont déjà bien optimisées', 'This file is': 'Ce fichier est déjà bien optimisé', 'These files are': 'Ces fichiers sont déjà bien optimisés' }[a]}, impossible de réduire davantage à ce niveau.`],
   [/^"(.+)" is not a Word, PowerPoint or Excel file\.$/, (a) => `« ${a} » n'est pas un fichier Word, PowerPoint ou Excel.`],

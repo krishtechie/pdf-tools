@@ -462,6 +462,19 @@ export function progressView(label = 'Working…') {
   return { node, set(frac, msg) { if (frac != null) bar.firstChild.style.width = Math.round(Math.min(1, Math.max(0, frac)) * 100) + '%'; if (msg) text.textContent = msg; } };
 }
 
+// Compress tools: show each file's size before and after with its saving, and a summary bar under the heading.
+export function savingRows(view, results, { bar = true } = {}) {
+  const rows = [...view.querySelectorAll('.result-row')]; let a = 0, b = 0;
+  results.forEach((r, i) => { const row = rows[i]; if (!row || !r.src) return; a += r.src.size; b += r.blob.size; const p = Math.round((1 - r.blob.size / r.src.size) * 100);
+    row.querySelector('.result-meta .muted').textContent = `${fmtSize(r.src.size)} → ${fmtSize(r.blob.size)}`;
+    if (!row.querySelector('.save-badge')) row.querySelector('.result-meta').after(el('span', { class: 'save-badge' + (p > 0 ? '' : ' none'), text: p > 0 ? `−${p}%` : '0%' })); });
+  if (!bar || !a) return;
+  const p = Math.max(0, Math.round((1 - b / a) * 100)), w = Math.max(3, Math.min(100, Math.round((b / a) * 100)));
+  view.querySelector('.done-head').after(el('div', { class: 'save-sum' },
+    el('div', { class: 'save-col' }, el('span', { class: 'muted', text: 'Before' }), el('b', { text: fmtSize(a) })),
+    el('div', { class: 'save-mid' }, el('div', { class: 'save-track' }, (() => { const f = el('div', { class: 'save-fill' }); f.style.width = w + '%'; return f; })()), el('span', { class: 'save-pct', text: p > 0 ? `${p}% smaller` : 'Already well optimized' })),
+    el('div', { class: 'save-col' }, el('span', { class: 'muted', text: 'After' }), el('b', { text: fmtSize(b) }))));
+}
 export function resultsView(results, { note, onReset, zipName }) {
   const list = el('div', { class: 'results' });
   const toolId = routeOf().id;

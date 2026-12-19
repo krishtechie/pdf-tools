@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows } from './core.js';
 
 import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
@@ -293,10 +293,10 @@ export function compress(root) {
         }
         if (blob.size >= f.size) blob = new Blob([f.bytes], { type: 'application/pdf' });
         before += f.size; after += blob.size;
-        results.push({ name: baseName(f.name) + '-compressed.pdf', blob });
+        results.push({ name: baseName(f.name) + '-compressed.pdf', blob, src: f });
       }
       const saved = Math.round((1 - after / before) * 100);
-      return { results, zipName: 'compressed.zip', note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimized, so it could not be made smaller at this level.' };
+      return { results, zipName: 'compressed.zip', decorate: (view) => savingRows(view, results), note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimized, so it could not be made smaller at this level.' };
     },
   });
 }

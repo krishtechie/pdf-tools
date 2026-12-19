@@ -1389,3 +1389,9 @@ html[data-theme=dark] .gd-card{background:var(--card);border-color:var(--line)}h
 html[data-theme=dark] .cmp-tune{background:#1b2333}
 html[data-theme=dark] .save-badge{background:#16351f;color:#8ee0a8}
 html[data-theme=dark] .cmp-stage,html[data-theme=dark] .thumb-img{background:repeating-conic-gradient(#2a2f3a 0 25%,#1f232c 0 50%) 0 0/20px 20px}
+.save-sum{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px}
+.save-col{display:flex;flex-direction:column;gap:2px;min-width:70px}.save-col:last-child{text-align:right}.save-col b{font-size:18px}
+.save-mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.save-track{width:100%;height:10px;border-radius:6px;background:#102B60;overflow:hidden}html[data-theme=dark] .save-track{background:#3a4a6e}
+.save-fill{height:100%;background:#E52427;border-radius:6px}
+.save-pct{font-size:14px;font-weight:700;color:#17663a}html[data-theme=dark] .save-pct{color:#8ee0a8}

@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.4, December 19, 2026
+**Latest:** v6.5, December 19, 2026
 
 ## December 2026
+
+### v6.5 · Dec 19
+
+- Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got.
 
 ### v6.4 · Dec 19
 

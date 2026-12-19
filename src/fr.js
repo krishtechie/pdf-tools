@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got.": "Compresser un PDF et Compresser des fichiers Office affichent maintenant la taille de chaque fichier avant et après, et le gain obtenu.",
+  "Before": "Avant", "After": "Après", "Already well optimized": "Déjà bien optimisé",
   "Compress image now shows a before and after slider, each picture's saving, a lossless option, fewer colours for PNG, and lets you fine-tune each picture.": "Compresser une image affiche maintenant un curseur avant et après, le gain de chaque image, une option sans perte, moins de couleurs pour les PNG, et permet d'ajuster chaque image.",
   "Lossless: no visible change": "Sans perte : aucun changement visible", "Lossless works on JPG and PNG. You can fine-tune each picture after.": "Le mode sans perte fonctionne avec JPG et PNG. Vous pourrez ajuster chaque image ensuite.", "Compare the original and the compressed picture": "Comparer l'original et l'image compressée", "Compressed": "Compressée", "Lossless": "Sans perte", "Drag to change this picture only. All the way to the right is lossless.": "Faites glisser pour modifier cette image seulement. Tout à droite, c'est sans perte.", "Drag to change this picture only.": "Faites glisser pour modifier cette image seulement.",
   "New tool: Compress image makes JPG, PNG, WebP and HEIC pictures smaller.": "Nouvel outil : Compresser une image réduit la taille des images JPG, PNG, WebP et HEIC.", "New tool: Compress Office files makes Word, PowerPoint and Excel files smaller by lightening the pictures inside.": "Nouvel outil : Compresser des fichiers Office réduit la taille des fichiers Word, PowerPoint et Excel en allégeant leurs images.",
@@ -632,6 +634,7 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^(\d+)% smaller$/, (a) => `${a} % plus petit`],
   [/^Original (.+)$/, (a) => `Original ${a}`],
   [/^Compressed (\d.+)$/, (a) => `Compressée ${a}`],
   [/^Colours for (.+)$/, (a) => `Couleurs pour ${a}`],

@@ -1,6 +1,6 @@
 // Compress image and Compress Word, PowerPoint or Excel. Everything happens on the person's device.
 // Images are redrawn at a smaller size or quality; Office files are zip folders, so the pictures inside them are made lighter and the rest is packed tighter.
-import { UserError, el, field, select, fileTool, canvasBlob, fmtSize, baseName, loadScript, vendorUrl, icon, toast } from './core.js';
+import { UserError, el, field, select, fileTool, canvasBlob, fmtSize, baseName, loadScript, vendorUrl, icon, toast, savingRows } from './core.js';
 import { decodeImage } from './tools.js';
 
 const grid = (...kids) => el('div', { class: 'opt-grid' }, kids);
@@ -221,14 +221,7 @@ export function compressOffice(root) {
         const ext = f.name.match(OFFICE)[1].toLowerCase();
         results.push({ name: baseName(f.name) + '-compressed.' + ext, blob, src: f });
       }
-      return { results, zipName: 'compressed-documents.zip', note: savedNote(before, after, files.length > 1 ? 'These files are' : 'This file is'), decorate: (view) => sizeRows(view, results) };
+      return { results, zipName: 'compressed-documents.zip', note: savedNote(before, after, files.length > 1 ? 'These files are' : 'This file is'), decorate: (view) => savingRows(view, results) };
     },
   });
-}
-
-// Office results: each file's size before and after, and the saving.
-function sizeRows(view, results) {
-  [...view.querySelectorAll('.result-row')].forEach((row, i) => { const r = results[i]; if (!r) return; const p = Math.round((1 - r.blob.size / r.src.size) * 100);
-    row.querySelector('.result-meta .muted').textContent = `${fmtSize(r.src.size)} → ${fmtSize(r.blob.size)}`;
-    row.querySelector('.result-meta').after(el('span', { class: 'save-badge' + (p > 0 ? '' : ' none'), text: p > 0 ? `−${p}%` : '0%' })); });
 }

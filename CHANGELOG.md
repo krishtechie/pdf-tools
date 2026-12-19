@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.5, December 19, 2026
+**Latest:** v6.6, December 19, 2026
 
 ## December 2026
+
+### v6.6 · Dec 19
+
+- Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size.
 
 ### v6.5 · Dec 19
 

@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows, openPdfjs } from './core.js';
 
 import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
@@ -229,39 +229,80 @@ export function pageNumbers(root) {
 
 /* ---------- Compress ---------- */
 const LEVELS = { low: { q: 0.82, max: 2600 }, medium: { q: 0.66, max: 1700 }, high: { q: 0.45, max: 1150 } };
+// Undo a PNG-style predictor (PDF /Predictor 10-15): each row starts with a byte that says how it was stored.
+function unpredict(data, cols, bpp) {
+  const row = cols * bpp, n = Math.floor(data.length / (row + 1)), out = new Uint8Array(n * row);
+  for (let y = 0; y < n; y++) {
+    const t = data[y * (row + 1)], src = y * (row + 1) + 1, o = y * row, up = o - row;
+    for (let x = 0; x < row; x++) {
+      const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[up + x] : 0, c = y && x >= bpp ? out[up + x - bpp] : 0; let v = data[src + x];
+      if (t === 1) v += a; else if (t === 2) v += b; else if (t === 3) v += (a + b) >> 1;
+      else if (t === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[o + x] = v & 255;
+    }
+  }
+  return out;
+}
+
 async function recompressImages(doc, { q, max }, prog) {
-  const { PDFRawStream, PDFName, PDFArray, PDFNumber, decodePDFRawStream } = PDFLib;
+  const { PDFRawStream, PDFName, PDFArray, PDFNumber, PDFDict, decodePDFRawStream } = PDFLib;
   const N = (s) => PDFName.of(s); const ctx = doc.context;
-  const imgs = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && o.dict.get(N('Subtype')) === N('Image'));
+  const all = ctx.enumerateIndirectObjects();
+  const imgs = all.filter(([, o]) => o instanceof PDFRawStream && o.dict.get(N('Subtype')) === N('Image'));
   let done = 0;
   for (const [ref, o] of imgs) {
     prog(done++ / imgs.length, `Optimising image ${done} of ${imgs.length}`);
     try {
       const d = o.dict; const W = d.lookup(N('Width'))?.asNumber?.(), H = d.lookup(N('Height'))?.asNumber?.();
       if (!W || !H || W * H < 10000) continue;
-      if (d.has(N('ImageMask')) || d.has(N('Decode')) || d.has(N('Mask'))) continue;
-      let filter = d.lookup(N('Filter')); if (filter instanceof PDFArray) { if (filter.size() !== 1) continue; filter = filter.lookup(0); }
+      if (d.has(N('ImageMask')) || d.has(N('Mask'))) continue;
+      // Filters: one, or a chain whose last step is the picture's own packing (text layers like ASCII85 come first).
+      let fl = d.lookup(N('Filter')); fl = fl instanceof PDFArray ? fl.asArray().map((x) => ctx.lookup(x)) : fl ? [fl] : [];
+      let parms = d.lookup(N('DecodeParms')); parms = parms instanceof PDFArray ? ctx.lookup(parms.get(parms.size() - 1)) : parms;
+      const last = fl[fl.length - 1], textLayers = fl.slice(0, -1);
+      if (textLayers.some((x) => x !== N('ASCII85Decode') && x !== N('ASCIIHexDecode'))) continue;
       let cs = d.lookup(N('ColorSpace')), comps = 0;
-      if (cs === N('DeviceRGB')) comps = 3; else if (cs === N('DeviceGray')) comps = 1;
+      if (cs === N('DeviceRGB')) comps = 3; else if (cs === N('DeviceGray')) comps = 1; else if (cs === N('DeviceCMYK')) comps = 4;
       else if (cs instanceof PDFArray && cs.lookup(0) === N('ICCBased')) comps = cs.lookup(1)?.dict?.lookup(N('N'))?.asNumber?.() || 0;
-      if (comps !== 1 && comps !== 3) continue;
+      if (![1, 3, 4].includes(comps)) continue;
+      const dec = d.lookup(N('Decode')); const decVals = dec instanceof PDFArray ? dec.asArray().map((x) => ctx.lookup(x)?.asNumber?.()) : null;
+      const inverted = decVals && decVals.length === comps * 2 && decVals.every((v, i) => v === (i % 2 ? 0 : 1)), plain = !decVals || decVals.every((v, i) => v === (i % 2 ? 1 : 0));
+      if (!plain && !(inverted && comps === 4 && last === N('DCTDecode'))) continue;
+      // The stored bytes, with any text layer removed.
+      let bytes = o.contents;
+      if (textLayers.length) { const d2 = d.clone(); d2.set(N('Filter'), textLayers.length === 1 ? textLayers[0] : ctx.obj(textLayers)); d2.delete(N('DecodeParms')); bytes = decodePDFRawStream(PDFRawStream.of(d2, o.contents)).decode(); }
       const scale = Math.min(1, max / Math.max(W, H)); const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale));
       const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-      if (filter === N('DCTDecode')) {
-        const bmp = await createImageBitmap(new Blob([o.contents], { type: 'image/jpeg' }));
-        g.drawImage(bmp, 0, 0, w, h); bmp.close?.();
-      } else if (filter === N('FlateDecode') && !d.has(N('DecodeParms')) && d.lookup(N('BitsPerComponent'))?.asNumber?.() === 8) {
-        const raw = decodePDFRawStream(o).decode(); if (raw.length < W * H * comps) continue;
+      if (last === N('DCTDecode')) {
+        if (comps === 4) { // print colours: let the PDF reader turn them into screen colours, the way PDF viewers show them
+          const mini = await PDFLib.PDFDocument.create(); const pg = mini.addPage([w, h]); const mc = mini.context;
+          const md = mc.obj({ Type: 'XObject', Subtype: 'Image', Width: W, Height: H, BitsPerComponent: 8, ColorSpace: 'DeviceCMYK', Filter: 'DCTDecode', ...(inverted ? { Decode: [1, 0, 1, 0, 1, 0, 1, 0] } : {}) });
+          const nm = pg.node.newXObject('Im', mc.register(PDFRawStream.of(md, bytes)));
+          pg.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(w, 0, 0, h, 0, 0), PDFLib.drawObject(nm), PDFLib.popGraphicsState());
+          const pj = await openPdfjs(await mini.save()); const r = await renderPage(pj, 1, { scale: 1, maxPixels: 4e7 }); g.drawImage(r.canvas, 0, 0, w, h); pj.destroy?.();
+        } else { const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })); g.drawImage(bmp, 0, 0, w, h); bmp.close?.(); }
+      } else if (last === N('FlateDecode') && d.lookup(N('BitsPerComponent'))?.asNumber?.() === 8 && comps !== 4) {
+        const d2 = d.clone(); d2.set(N('Filter'), N('FlateDecode')); d2.delete(N('DecodeParms'));
+        let raw = decodePDFRawStream(PDFRawStream.of(d2, bytes)).decode();
+        const pred = parms instanceof PDFDict ? parms.lookup(N('Predictor'))?.asNumber?.() || 1 : 1;
+        if (pred >= 10) { const cols = parms.lookup(N('Columns'))?.asNumber?.() || W, colors = parms.lookup(N('Colors'))?.asNumber?.() || comps, bpc = parms.lookup(N('BitsPerComponent'))?.asNumber?.() || 8; if (cols !== W || colors !== comps || bpc !== 8) continue; raw = unpredict(raw, W, comps); }
+        else if (pred !== 1) continue;
+        if (raw.length < W * H * comps) continue;
         const id = new ImageData(W, H); const px = id.data;
         for (let i = 0, j = 0; i < W * H; i++, j += 4) { if (comps === 3) { px[j] = raw[i * 3]; px[j + 1] = raw[i * 3 + 1]; px[j + 2] = raw[i * 3 + 2]; } else px[j] = px[j + 1] = px[j + 2] = raw[i]; px[j + 3] = 255; }
         const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(id, 0, 0); g.drawImage(t, 0, 0, w, h);
       } else continue;
-      const bytes = await blobBytes(await canvasBlob(c, 'image/jpeg', q));
-      if (bytes.length >= o.contents.length * 0.92) continue;
+      const out = await blobBytes(await canvasBlob(c, 'image/jpeg', q));
+      if (out.length >= o.contents.length * 0.92) continue;
       d.set(N('Filter'), N('DCTDecode')); d.set(N('ColorSpace'), N('DeviceRGB')); d.set(N('BitsPerComponent'), PDFNumber.of(8));
-      d.set(N('Width'), PDFNumber.of(w)); d.set(N('Height'), PDFNumber.of(h)); d.delete(N('DecodeParms')); d.delete(N('Length'));
-      ctx.assign(ref, PDFRawStream.of(d, bytes));
+      d.set(N('Width'), PDFNumber.of(w)); d.set(N('Height'), PDFNumber.of(h)); d.delete(N('DecodeParms')); d.delete(N('Decode')); d.delete(N('Length'));
+      ctx.assign(ref, PDFRawStream.of(d, out));
     } catch { /* leave this image untouched */ }
+  }
+  // Page text and drawings stored without any packing: pack them.
+  for (const [ref, o] of all) {
+    if (!(o instanceof PDFRawStream) || o.dict.has(N('Filter')) || o.dict.get(N('Subtype')) === N('Image') || o.contents.length < 1024) continue;
+    try { const d = o.dict.clone(); d.delete(N('Length')); const z = window.pako ? window.pako.deflate(o.contents) : null; if (z && z.length < o.contents.length * 0.9) { d.set(N('Filter'), N('FlateDecode')); ctx.assign(ref, PDFRawStream.of(d, z)); } } catch { /* leave it */ }
   }
 }
 export function compress(root) {
@@ -288,7 +329,7 @@ export function compress(root) {
           blob = await saveDoc(out);
         } else {
           const doc = await libLoad(f);
-          await recompressImages(doc, LEVELS[level.value], sub);
+          await loadScript(vendorUrl('pako.min.js')); await recompressImages(doc, LEVELS[level.value], sub);
           blob = await saveDoc(doc);
         }
         if (blob.size >= f.size) blob = new Blob([f.bytes], { type: 'application/pdf' });

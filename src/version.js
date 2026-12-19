@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '6.6', date: '2026-12-19', announce: true, items: ["Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size."] },
   { v: '6.5', date: '2026-12-19', announce: false, items: ["Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got."] },
   { v: '6.4', date: '2026-12-19', announce: true, items: ["Compress image now shows a before and after slider, each picture's saving, a lossless option, fewer colours for PNG, and lets you fine-tune each picture."] },
   { v: '6.3', date: '2026-12-18', announce: true, items: ['New tool: Compress image makes JPG, PNG, WebP and HEIC pictures smaller.', 'New tool: Compress Office files makes Word, PowerPoint and Excel files smaller by lightening the pictures inside.'] },

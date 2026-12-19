@@ -1,5 +1,6 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size.": "Compresser un PDF réduit maintenant aussi les brochures d'impression, les captures d'écran, les factures et les bulletins qui gardaient auparavant la même taille.",
   "Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got.": "Compresser un PDF et Compresser des fichiers Office affichent maintenant la taille de chaque fichier avant et après, et le gain obtenu.",
   "Before": "Avant", "After": "Après", "Already well optimized": "Déjà bien optimisé",
   "Compress image now shows a before and after slider, each picture's saving, a lossless option, fewer colours for PNG, and lets you fine-tune each picture.": "Compresser une image affiche maintenant un curseur avant et après, le gain de chaque image, une option sans perte, moins de couleurs pour les PNG, et permet d'ajuster chaque image.",

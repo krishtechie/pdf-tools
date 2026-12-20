@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.6, December 19, 2026
+**Latest:** v6.7, December 20, 2026
 
 ## December 2026
+
+### v6.7 · Dec 20
+
+- Update messages and the notification bell are now only for people who are signed in.
 
 ### v6.6 · Dec 19
 

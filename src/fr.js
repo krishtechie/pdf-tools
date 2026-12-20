@@ -1,5 +1,6 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Update messages and the notification bell are now only for people who are signed in.": "Les messages de mise à jour et la cloche de notifications sont maintenant réservés aux personnes connectées.",
   "Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size.": "Compresser un PDF réduit maintenant aussi les brochures d'impression, les captures d'écran, les factures et les bulletins qui gardaient auparavant la même taille.",
   "Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got.": "Compresser un PDF et Compresser des fichiers Office affichent maintenant la taille de chaque fichier avant et après, et le gain obtenu.",
   "Before": "Avant", "After": "Après", "Already well optimized": "Déjà bien optimisé",

@@ -80,9 +80,12 @@ export async function checkForUpdate(e) {
 }
 export const versionInfo = () => ({ version: VERSION, released: RELEASED });
 
-// After an update: one short message, only when a release in between was announced.
-function afterUpdate() {
+// After an update: one short message, only when a release in between was announced, and only for signed-in people.
+// Only for signed-in people: a visitor who just uses a tool does not need update news.
+async function afterUpdate() {
   const last = store.get(LAST); store.set(LAST, VERSION); if (!last || last === VERSION) return;
+  for (let i = 0; !auth.ready && i < 50; i++) await new Promise((r) => setTimeout(r, 100)); // the account check starts a moment after the page
+  try { await auth.ready; } catch { /* not signed in */ } if (!auth.user) return;
   const num = (v) => v.split('.').map(Number).reduce((a, b) => a * 100 + b, 0);
   if (!RELEASES.some((r) => r.announce && num(r.v) > num(last) && num(r.v) <= num(VERSION))) return;
   let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }

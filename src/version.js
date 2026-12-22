@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '6.8', date: '2026-12-22', announce: false, items: ["Visitor numbers in the administrator dashboard now count only real people."] },
   { v: '6.7', date: '2026-12-20', announce: false, items: ["Update messages and the notification bell are now only for people who are signed in."] },
   { v: '6.6', date: '2026-12-19', announce: false, items: ["Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size."] },
   { v: '6.5', date: '2026-12-19', announce: false, items: ["Compress PDF and Compress Office files now show each file's size before and after, and how much smaller it got."] },

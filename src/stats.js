@@ -3,11 +3,16 @@
 const sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 const queue = []; let first = true, cur = null, shownAt = document.visibilityState === 'visible' ? Date.now() : 0, beatFrom = shownAt;
 const visible = () => document.visibilityState === 'visible';
+const owner = () => { try { return localStorage.getItem('pdfmoosie.owner') === '1'; } catch { return false; } };
+// A visit counts as a person once something a person does happens: a tap, a click, a key, scrolling or moving the mouse.
+// Crawlers that only load pages never do these, so they stay out of the visitor numbers.
+const person = (e) => { if (!e.isTrusted) return; ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((k) => removeEventListener(k, person, true)); queue.push({ t: 'human' }); setTimeout(flush, 300); };
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((k) => addEventListener(k, person, { capture: true, passive: true }));
 // Seconds the current page has been on screen since we last counted, then start counting again.
 const takeTime = () => { if (!cur || !cur.tool || !shownAt) return; const s = Math.round((Date.now() - shownAt) / 1000); if (s > 0) queue.push({ t: 'time', tool: cur.tool, s }); shownAt = visible() ? Date.now() : 0; };
 function flush(closing) {
   if (!queue.length || !navigator.onLine) return;
-  const body = { sid, ev: queue.splice(0, 60), w: Math.round(window.innerWidth), app: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, lang: document.documentElement.lang || 'en', wd: navigator.webdriver === true };
+  const body = { sid, me: owner(), ev: queue.splice(0, 60), w: Math.round(window.innerWidth), app: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, lang: document.documentElement.lang || 'en', wd: navigator.webdriver === true };
   if (first) { body.ref = document.referrer || ''; const q = new URLSearchParams(location.search); body.src = q.get('utm_source') || q.get('ref') || ''; first = false; }
   // As the page closes or hides, the browser's beacon is used: it is the one kind of request that is reliably delivered then.
   // It is labelled as JSON: the hosting company's firewall turns away a plain-text one.

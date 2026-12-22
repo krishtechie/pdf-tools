@@ -2,7 +2,7 @@
 import { NAMES, btn, el, icon, lang, t } from './core.js';
 
 const LABELS = {
-  bot_ua: 'Other bots (no name given)', bot_driver: 'Scripted browsers (Selenium, Puppeteer or similar)', blk_contact_trap: 'Contact form: hidden field filled in', blk_contact_nopass: 'Contact form: sent without opening the form',
+  nohuman: 'Never tapped, clicked or scrolled (likely bots, left out of visitors)', bot_ua: 'Other bots (no name given)', bot_driver: 'Scripted browsers (Selenium, Puppeteer or similar)', blk_contact_trap: 'Contact form: hidden field filled in', blk_contact_nopass: 'Contact form: sent without opening the form',
   blk_contact_fast: 'Contact form: sent too fast', blk_contact_stale: 'Contact form: form left open too long', blk_contact_links: 'Contact form: too many links',
   blk_limit_login: 'Sign-in: too many tries for one account', blk_limit_login_ip: 'Sign-in: too many tries from one network', blk_limit_signup: 'Sign-up: too many tries', blk_limit_forgot: 'Password reset: too many tries',
   blk_limit_forgot_ip: 'Password reset: too many tries from one network', blk_limit_resend: 'Confirmation email: too many resends', blk_limit_google: 'Google sign-in: too many tries', blk_limit_feedback: 'Feedback: too many messages',
@@ -113,7 +113,7 @@ export function visitorsView(box, api, go = () => {}) {
 
   const draw = () => {
     const d = data, live = d.live.length, bots = (() => { const c = d.counters, named = Object.entries(c).filter(([k]) => k.startsWith('botn_')), namedSum = named.reduce((a, [, n]) => a + n, 0);
-      const rest = Math.max(0, (c.bot_ua || 0) - namedSum); return [...named, ...(rest ? [['bot_ua', rest]] : []), ...Object.entries(c).filter(([k]) => k === 'bot_driver' || k.startsWith('blk_'))]; })(), botTotal = bots.reduce((a, [, n]) => a + n, 0), total = d.sessions;
+      const rest = Math.max(0, (c.bot_ua || 0) - namedSum); return [...named, ...(rest ? [['bot_ua', rest]] : []), ...Object.entries(c).filter(([k]) => k === 'bot_driver' || k.startsWith('blk_')), ...(d.nohuman ? [['nohuman', d.nohuman]] : [])]; })(), botTotal = bots.reduce((a, [, n]) => a + n, 0), total = d.sessions;
     livePill.replaceChildren(el('i'), plain(live === 1 ? t('1 live now') : `${live} ${t('live now')}`)); livePill.classList.toggle('none', !live);
     const cur = d.series.slice(-days), prev = d.series.slice(-2 * days, -days), sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
     const avg = (rows) => { const v = sum(rows, 'visits'); return v ? sum(rows, 'secs') / v : 0; };

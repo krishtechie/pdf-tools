@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.7, December 20, 2026
+**Latest:** v6.8, December 22, 2026
 
 ## December 2026
+
+### v6.8 · Dec 22
+
+- Visitor numbers in the administrator dashboard now count only real people.
 
 ### v6.7 · Dec 20
 

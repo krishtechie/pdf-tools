@@ -314,7 +314,8 @@ switch ("$method $a") {
         limit('hit', client_ip(), 900, 3600);
         $now = time(); $day = stats_day($now); $ev = array_slice(is_array($in['ev'] ?? null) ? $in['ev'] : [], 0, 60);
         $page = static fn ($p) => preg_match('/^[a-z0-9-]{1,30}$/', (string) $p) ? (string) $p : 'home';
-        $v = q('SELECT sid, user_id, region, city FROM visits WHERE sid = ?', [$sid])->fetch(); $cu = current_user();
+        $v = q('SELECT sid, user_id, region, city FROM visits WHERE sid = ?', [$sid])->fetch(); $cu = current_user(); $owner = !empty($in['me']); // the site owner's own device
+        if ($v && $owner) q('UPDATE visits SET admin = 1 WHERE sid = ?', [$sid]);
         // A visit that began before Cloudflare sent the province and city picks them up on its next report.
         if ($v && $v['region'] === '' && $v['city'] === '') { [, $r, $ci] = visitor_place(); if ($r !== '' || $ci !== '') q('UPDATE visits SET region = ?, city = ? WHERE sid = ?', [$r, $ci, $sid]); }
         // A visit that signs in part-way is linked then, so the owner's own visits can be left out of the numbers.
@@ -336,13 +337,14 @@ switch ("$method $a") {
                 if ($tag !== '') $ref = 'link:' . substr($tag, 0, 40); else { foreach ($inapp as $k => $re) if (preg_match($re, $ua)) { $ref = 'inapp:' . $k; break; } if ($ref === '' && !empty($in['app'])) $ref = 'app:installed'; } }
             $first = null; foreach ($ev as $e) if (($e['t'] ?? '') === 'page') { $first = $page($e['p'] ?? ''); break; }
             [$browser, $os] = ua_family($ua);
-            q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin, browser, os) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$sid, $day, $vid, $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $cu && is_admin($cu) ? 1 : 0, $browser, $os]);
+            q('INSERT OR IGNORE INTO visits (sid, day, vid, started, last, page, entry, ref, country, region, city, device, app, lang, user_id, admin, browser, os, human) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
+                [$sid, $day, $vid, $now, $now, $first ?? 'home', $first ?? 'home', substr($ref, 0, 80), $country, $region, $city, $device, empty($in['app']) ? 0 : 1, ($in['lang'] ?? '') === 'fr' ? 'fr' : 'en', $cu ? $cu['id'] : null, $owner || ($cu && is_admin($cu)) ? 1 : 0, $browser, $os]);
         }
         $secs = 0; $n = 0;
         foreach ($ev as $e) {
             $t = (string) ($e['t'] ?? ''); $tool = $page($e['tool'] ?? ''); $n++;
             if ($t === 'page') q('UPDATE visits SET page = ? WHERE sid = ?', [$page($e['p'] ?? ''), $sid]);
+            elseif ($t === 'human') q('UPDATE visits SET human = 1 WHERE sid = ?', [$sid]);
             elseif ($t === 'beat') $secs += max(0, min(120, (int) ($e['s'] ?? 0)));
             elseif (in_array($t, ['open', 'done', 'time'], true) && $tool !== 'home') {
                 $col = ['open' => 'opens', 'done' => 'done', 'time' => 'secs'][$t]; $add = $t === 'time' ? max(0, min(3600, (int) ($e['s'] ?? 0))) : 1;
@@ -358,7 +360,7 @@ switch ("$method $a") {
         $range = max(1, min(30, (int) ($_GET['days'] ?? 7))); $mine = !empty($_GET['mine']); $now = time();
         $days = []; for ($i = $range - 1; $i >= 0; $i--) $days[] = stats_day($now - $i * 86400);
         $chart = []; for ($i = 29; $i >= 0; $i--) $chart[] = stats_day($now - $i * 86400);
-        $in = implode(',', array_fill(0, count($days), '?')); $adm = $mine ? '' : ' AND admin = 0';
+        $in = implode(',', array_fill(0, count($days), '?')); $adm = ($mine ? '' : ' AND admin = 0') . ' AND human = 1'; // only visits where a person tapped, clicked, typed or scrolled
         $w = "day IN ($in)$adm";
         $count = fn (string $col, int $lim = 10) => q("SELECT $col k, COUNT(*) n FROM visits WHERE $w GROUP BY $col ORDER BY n DESC LIMIT $lim", $days)->fetchAll();
         $sum = q("SELECT COUNT(*) s, COALESCE(SUM(MAX(secs, last - started)), 0) t, COALESCE(SUM(hits), 0) h FROM visits WHERE $w", $days)->fetch();
@@ -370,13 +372,14 @@ switch ("$method $a") {
         out(['ok' => true, 'days' => $range, 'tz' => cfg()['stats_tz'],
             'live' => q('SELECT country, region, city, device, app, page, started, last, secs, lang, (user_id IS NOT NULL) signed FROM visits WHERE last > ?' . $adm . ' ORDER BY last DESC LIMIT 50', [$now - 300])->fetchAll(),
             'today' => (int) q('SELECT COUNT(DISTINCT vid) FROM visits WHERE day = ?' . $adm, [$today])->fetchColumn(),
+            'nohuman' => (int) q("SELECT COUNT(*) FROM visits WHERE day IN ($in) AND admin = 0 AND human = 0", $days)->fetchColumn() + (int) q("SELECT COALESCE(SUM(n), 0) FROM daystat WHERE day IN ($in) AND k = 'v_nohuman'", $days)->fetchColumn(),
             'sessions' => (int) $sum['s'], 'secs' => (int) $sum['t'], 'hits' => (int) $sum['h'],
             'visitor_days' => (int) q("SELECT COALESCE(SUM(v), 0) FROM (SELECT COUNT(DISTINCT vid) v FROM visits WHERE $w GROUP BY day)", $days)->fetchColumn(),
             'chart' => array_map(fn ($d) => ['day' => $d, 'visitors' => $perDay[$d][0] ?? 0, 'sessions' => $perDay[$d][1] ?? 0, 'requests' => $reqDay[$d] ?? 0], $chart),
             'countries' => $count('country'), 'regions' => q("SELECT region k, country c, COUNT(*) n FROM visits WHERE $w AND region != '' GROUP BY region, country ORDER BY n DESC LIMIT 10", $days)->fetchAll(),
             'cities' => q("SELECT city k, region r, country c, COUNT(*) n FROM visits WHERE $w AND city != '' GROUP BY city, region, country ORDER BY n DESC LIMIT 10", $days)->fetchAll(),
             'devices' => $count('device'), 'apps' => $count('app'), 'langs' => $count('lang'), 'refs' => $count('ref'), 'entries' => $count('entry'),
-            'tools' => q("SELECT t.tool, SUM(t.opens) opens, SUM(t.done) done, SUM(t.secs) secs FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day IN ($in)" . ($mine ? '' : ' AND v.admin = 0') . ' GROUP BY t.tool ORDER BY opens DESC, done DESC', $days)->fetchAll(),
+            'tools' => q("SELECT t.tool, SUM(t.opens) opens, SUM(t.done) done, SUM(t.secs) secs FROM toolstat t JOIN visits v ON v.sid = t.sid WHERE t.day IN ($in) AND v.human = 1" . ($mine ? '' : ' AND v.admin = 0') . ' GROUP BY t.tool ORDER BY opens DESC, done DESC', $days)->fetchAll(),
             'browsers' => $count('browser'), 'oses' => $count('os'),
             'hours' => (function () use ($w, $days) { $h = array_fill(0, 24, 0); $tz = new DateTimeZone((string) cfg()['stats_tz']); foreach (q("SELECT started FROM visits WHERE $w", $days)->fetchAll() as $r) $h[(int) (new DateTime('@' . $r['started']))->setTimezone($tz)->format('G')]++; return $h; })(),
             'lengths' => q("SELECT SUM(l < 10) a, SUM(l >= 10 AND l < 60) b, SUM(l >= 60 AND l < 300) c, SUM(l >= 300 AND l < 900) d, SUM(l >= 900) e FROM (SELECT MAX(secs, last - started) l FROM visits WHERE $w)", $days)->fetch(),

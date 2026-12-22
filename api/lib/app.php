@@ -86,7 +86,7 @@ function db(): PDO
         CREATE TABLE IF NOT EXISTS security (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER, who TEXT NOT NULL DEFAULT \'\', detail TEXT NOT NULL DEFAULT \'\', ip TEXT, device TEXT, country TEXT);
         CREATE INDEX IF NOT EXISTS security_at ON security(at);');
     // Columns added after the first release. Existing databases gain them here; nothing is removed.
-    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''", 'notif_seen' => 'INTEGER NOT NULL DEFAULT 0', 'review_until' => 'INTEGER NOT NULL DEFAULT 0', 'review_token' => "TEXT NOT NULL DEFAULT ''", 'review_kept' => 'INTEGER NOT NULL DEFAULT 0'], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''", 'done_at' => 'INTEGER'], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''"]];
+    $add = ['users' => ['first_name' => "TEXT NOT NULL DEFAULT ''", 'last_name' => "TEXT NOT NULL DEFAULT ''", 'avatar' => "TEXT NOT NULL DEFAULT ''", 'notif_seen' => 'INTEGER NOT NULL DEFAULT 0', 'review_until' => 'INTEGER NOT NULL DEFAULT 0', 'review_token' => "TEXT NOT NULL DEFAULT ''", 'review_kept' => 'INTEGER NOT NULL DEFAULT 0'], 'docs' => ['hash' => 'TEXT'], 'notes' => ['contact' => "TEXT NOT NULL DEFAULT ''", 'done_at' => 'INTEGER'], 'visits' => ['browser' => "TEXT NOT NULL DEFAULT ''", 'os' => "TEXT NOT NULL DEFAULT ''", 'human' => 'INTEGER NOT NULL DEFAULT 1']];
     foreach ($add as $table => $cols) {
         $have = array_column($pdo->query("PRAGMA table_info($table)")->fetchAll(), 'name');
         foreach ($cols as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
@@ -316,7 +316,7 @@ function roll_up_visits(): void
 {
     $cut = stats_day(time() - 30 * 86400);
     foreach (q('SELECT DISTINCT day FROM visits WHERE day < ?', [$cut])->fetchAll() as $r) {
-        $d = $r['day']; $t = q('SELECT COUNT(DISTINCT vid) v, COUNT(*) s, COALESCE(SUM(secs), 0) t FROM visits WHERE day = ? AND admin = 0', [$d])->fetch();
+        $d = $r['day']; $t = q('SELECT COUNT(DISTINCT vid) v, COUNT(*) s, COALESCE(SUM(secs), 0) t FROM visits WHERE day = ? AND admin = 0 AND human = 1', [$d])->fetch(); q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, 'v_nohuman', (int) q('SELECT COUNT(*) FROM visits WHERE day = ? AND admin = 0 AND human = 0', [$d])->fetchColumn()]);
         foreach (['visitors' => $t['v'], 'sessions' => $t['s'], 'secs' => $t['t']] as $k => $n) q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, "v_$k", (int) $n]);
         foreach (q('SELECT tool, SUM(opens) o, SUM(done) d FROM toolstat WHERE day = ? GROUP BY tool', [$d])->fetchAll() as $x) { q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, 'open_' . $x['tool'], (int) $x['o']]); q('INSERT OR REPLACE INTO daystat (day, k, n) VALUES (?, ?, ?)', [$d, 'done_' . $x['tool'], (int) $x['d']]); }
         q('DELETE FROM toolstat WHERE day = ?', [$d]); q('DELETE FROM visits WHERE day = ?', [$d]);

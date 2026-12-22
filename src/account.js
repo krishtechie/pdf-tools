@@ -11,7 +11,7 @@ export const auth = { user: null, usage: null, ready: null, google: false };
 const HINT = 'pdftools.signed';
 const ME = 'pdftools.me';
 // The last known profile is kept on this device so the app can still show who is signed in when there is no connection. It is removed on sign-out.
-const announce = () => { try { if (auth.user) { localStorage.setItem(HINT, '1'); if (!auth.offline) localStorage.setItem(ME, JSON.stringify(auth.user)); } else { localStorage.removeItem(HINT); localStorage.removeItem(ME); } } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:auth')); };
+const announce = () => { try { if (auth.user?.admin) localStorage.setItem('pdfmoosie.owner', '1'); /* this device belongs to the site owner: its visits stay out of the numbers, even signed out */ if (auth.user) { localStorage.setItem(HINT, '1'); if (!auth.offline) localStorage.setItem(ME, JSON.stringify(auth.user)); } else { localStorage.removeItem(HINT); localStorage.removeItem(ME); } } catch { /* storage unavailable */ } window.dispatchEvent(new CustomEvent('pdfmoosie:auth')); };
 const keptProfile = () => { try { if (localStorage.getItem(HINT) !== '1') return null; const u = JSON.parse(localStorage.getItem(ME) || 'null'); return u && typeof u.email === 'string' ? { first_name: '', last_name: '', avatar: '', ...u } : null; } catch { return null; } };
 // Until the server answers, go by how the last visit ended, so signed-in people do not see the public page flash by.
 export function signedIn() { if (auth.user) return true; if (auth.settled) return false; try { return localStorage.getItem(HINT) === '1'; } catch { return false; } }

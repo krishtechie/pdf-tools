@@ -19,6 +19,7 @@ import { GUIDES } from './guides-data.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { sayings } from './says.js';
+import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
 import { openPdfjs, renderPage } from './core.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 import { VERSION as APP_VERSION } from './version.js';
@@ -134,7 +135,7 @@ const openInEditor = (file) => { if (!file) return; setPending(file); location.h
 // Moosie as a 3D die-cut standee: stacked copies of the artwork give it thickness, and the leaf,
 // sparks and labels sit at different depths so everything shifts as it turns toward the pointer.
 function moosieStage() {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = !!window.PDFMoosieEase?.calm();
   const moose = el('div', { class: 'moose' });
   for (let i = 9; i >= 0; i--) { const img = el('img', { src: 'assets/brand/moosie.webp', alt: '', draggable: false, class: i ? 'edge' : '' }); img.style.transform = `translateZ(${-i * 2.4}px)`; moose.append(img); }
   const chip = (cls, ic, text) => el('div', { class: 'chip ' + cls }, icon(ic, 18), el('span', { text }));
@@ -170,15 +171,28 @@ function moosieStage() {
 
 // Settings: appearance, language and the two privacy switches. Kept on this device.
 function settingsPage(root) {
-  const T = window.PDFMoosieTheme; const theme = segmented([['auto', 'Match my device', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']], T.choice(), (v) => T.set(v), 'Appearance'); window.addEventListener('pdfmoosie:theme', () => theme.set(T.choice()));
+  const T = window.PDFMoosieTheme; const LOOKS = [['auto', 'Same as my device', 'monitor'], ['day', 'Light by day, dark by night', 'sun-moon'], ['light', 'Always light', 'sun'], ['dark', 'Always dark', 'moon']], look = el('span', { class: 'muted', 'aria-live': 'polite' });
+  const theme = segmented(LOOKS, T.choice(), (v) => T.set(v), 'Appearance'), named = () => { theme.set(T.choice()); look.textContent = t(LOOKS.find(([v]) => v === T.choice())[1]); }; named(); window.addEventListener('pdfmoosie:theme', named);
   const toggle = (key, def, label, hint, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check set-row' }, c, el('span', {}, el('strong', { text: label }), el('span', { class: 'muted', text: hint }))); };
+  // The sky on the phone's home screen: follow the clock, or always the same one.
+  const skies = el('div', { class: 'sky-picks', role: 'group', 'aria-label': 'Home screen sky' });
+  const skyName = el('span', { class: 'muted', 'aria-live': 'polite' });
+  const drawSkies = () => { skyName.textContent = t(SKIES.find(([id]) => id === skyPick())[1]); skies.replaceChildren(...SKIES.map(([id, name]) => el('button', { type: 'button', class: 'sky-pick' + (skyPick() === id ? ' on' : ''), 'data-pick': id, title: name, 'aria-pressed': String(skyPick() === id), onclick: () => { setSkyPick(id); drawSkies(); skies.querySelector(`[data-pick="${id}"]`)?.focus(); } }, el('span', { class: 'sky-dot', 'aria-hidden': 'true' }), el('span', { class: 'sky-name', text: name })))); }; drawSkies();
+  const E = window.PDFMoosieEase, easy = (key, on, label, hint) => { const c = el('input', { type: 'checkbox', checked: E.get(key) === on, 'data-ease': key, onchange: () => E.set(key, c.checked ? on : '') }); return el('label', { class: 'check set-row' }, c, el('span', {}, el('strong', { text: label }), el('span', { class: 'muted', text: hint }))); };
+  const size = segmented([['', 'Normal'], ['large', 'Large'], ['xlarge', 'Largest']], E.get('text'), (v) => E.set('text', v), 'Text size');
   root.append(el('div', { class: 'tool-body' }, el('section', { class: 'panel set-card' },
-    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), el('span', { class: 'muted', text: 'Light, dark, or whatever your device is set to.' })), theme),
+    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), look), theme),
+    el('div', { class: 'set-line sky-line' }, el('div', {}, el('strong', { text: 'Home screen sky' }), skyName), skies),
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organization.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
+    el('section', { class: 'panel set-card ease-card' }, el('h2', { class: 'set-h', text: 'Accessibility' }),
+      el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Text size' }), el('span', { class: 'muted', text: 'Makes words and buttons bigger. The page editor keeps its own zoom.' })), size),
+      easy('contrast', 'more', 'Stronger contrast', 'Darker words and clearer outlines.'),
+      easy('motion', 'less', 'Less movement', 'Turns off animations and sliding panels.'),
+      easy('links', 'line', 'Underline links', 'Makes links easy to spot without relying on colour.')),
     (() => { const v = versionInfo(), when = new Date(v.released + 'T12:00:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
       return el('section', { class: 'panel set-card about-app' }, el('h2', { class: 'set-h', text: 'About this app' }),
         el('div', { class: 'set-line' }, el('span', { class: 'muted', text: 'Version' }), el('strong', { class: 'app-version' }, document.createTextNode('v' + v.version))),
@@ -332,7 +346,7 @@ const ASK = [[/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf']
   [/\b(redact|black out|hide)\b/, 'redact'], [/\b(ocr|searchable)\b/, 'ocr'], [/\bcrop\b/, 'crop'],
   [/\bword\b/, 'word-to-pdf'], [/\bexcel\b/, 'excel-to-pdf'], [/\b(powerpoint|ppt|slides)\b/, 'pdf-to-ppt'], [/\bcompare\b/, 'compare']];
 
-// A small picture of a file's first page. Files on this device always; saved files only on larger screens and up to 3 MB, to spare mobile data.
+// A small picture of a file's first page. Files on this device always; saved files up to 3 MB, or 1 MB on a phone and never with Data Saver on.
 // Pictures are kept for this visit only, never stored.
 const previews = new Map();
 let previewLine = Promise.resolve();
@@ -340,7 +354,7 @@ function preview(x, box, fileOf) {
   const key = x.kind === 'cloud' ? 'c' + x.doc.id : 'l' + x.when + x.name, put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'); };
   if (previews.has(key)) { queueMicrotask(() => put(previews.get(key))); return; }
   const picture = /\.(jpe?g|png|webp|gif)$/i.test(x.name); if (!picture && !/\.pdf$/i.test(x.name)) return;
-  if (x.size > 25e6 || (x.kind === 'cloud' && (x.size > 3e6 || matchMedia('(max-width:860px)').matches))) return;
+  if (x.size > 25e6 || (x.kind === 'cloud' && (x.size > (matchMedia('(max-width:860px)').matches ? 1e6 : 3e6) || navigator.connection?.saveData))) return;
   previewLine = previewLine.then(async () => {
     if (!box.isConnected) return; if (previews.has(key)) return put(previews.get(key));
     let src = null; try { const f = await fileOf(x), c = document.createElement('canvas');
@@ -349,6 +363,9 @@ function preview(x, box, fileOf) {
     previews.set(key, src); put(src);
   });
 }
+
+// The page someone stopped on in the reader, when this browser knows it.
+function readAt(x) { try { const k = x.name + '.' + x.size, at = +localStorage.getItem('pdftools.read.' + k) || 0, of = +localStorage.getItem('pdftools.readof.' + k) || 0; return at > 0 && of > 1 && at <= of ? { at, of } : null; } catch { return null; } }
 
 const SHORT = { scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
 const QUICK = { 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
@@ -380,16 +397,18 @@ function dashHome() {
         el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: async () => { try { due.expires = await setDocExpiry(due.doc.id, max); toast(max ? `Kept for ${max} more days.` : 'Kept until you delete it.', 'ok'); drawHero(); } catch (e) { toast(e); } } }, icon('clock', 18), el('span', { text: 'Keep it' })),
           el('button', { type: 'button', class: 'hc-link', text: 'Open', onclick: () => open(due) }))); return;
     }
-    const tl = TOOLS.find((y) => y.id === last.tool), fresh = Date.now() - last.when < 86400000;
+    const rd = readAt(last), tl = rd ? { name: `Page ${rd.at} of ${rd.of}` } : TOOLS.find((y) => y.id === last.tool), fresh = Date.now() - last.when < 86400000;
     hero.className = 'hc';
     hero.replaceChildren(thumb(last), el('span', { class: 'hc-pill', text: fresh ? 'Pick up where you left off' : 'Last file' }), el('h2', { class: 'hc-title' }, document.createTextNode(last.name)),
       el('p', { class: 'hc-meta' }, [tl ? tl.name : null, fmtSize(last.size), ago(last.when)].filter(Boolean).flatMap((v, n) => [n ? document.createTextNode(' · ') : null, el('span', { text: v })]).filter(Boolean)),
+      rd ? el('div', { class: 'hc-bar', 'aria-hidden': 'true' }, el('i', { style: { width: Math.max(4, Math.round(rd.at / rd.of * 100)) + '%' } })) : null,
       el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => open(last) }, icon(isPdf(last) ? 'book-open' : 'arrow-up-right', 18), el('span', { text: 'Open' })),
         isPdf(last) ? el('button', { type: 'button', class: 'hc-link', text: 'Sign', onclick: () => openIn(last, 'forms') }) : null,
         isPdf(last) ? el('button', { type: 'button', class: 'hc-link', text: 'Shrink', onclick: () => openIn(last, 'compress') }) : null,
         el('button', { type: 'button', class: 'hc-link', text: 'More', onclick: async () => { const go = await chooseTool(last.name, isPdf(last)); if (go) openIn(last, go); } })));
   };
   const drawRecent = () => {
+    if (!st.ready) { recent.replaceChildren(); return; }
     const rest = st.items.slice(1, 6), n = st.items.length ? rest.length : 2;
     recent.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: st.items.length ? 'Recent' : 'Or try' }), st.items.length ? el('a', { href: '#/files', class: 'hm-all' }, document.createTextNode(`${t('All files')} (${st.items.length})`)) : null),
       el('div', { class: 'hm-cards' }, st.items.length ? rest.map((x) => { const pv = el('span', { class: 'hm-pv', 'aria-hidden': 'true' }, el('span', { class: 'hm-sheet' }, lines())); preview(x, pv.firstChild, fileOf);
@@ -400,7 +419,7 @@ function dashHome() {
   };
   const drawQuick = () => {
     const seen = []; for (const x of st.items) if (x.tool && !seen.includes(x.tool) && TOOLS.some((y) => y.id === x.tool)) seen.push(x.tool);
-    const ids = [...seen.slice(0, 4), 'edit', 'forms', 'compress', 'merge', 'scan', 'jpg-to-pdf', 'split', 'protect'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
+    const ids = [...seen.slice(0, 4), 'edit', 'forms', 'compress', ...(matchMedia('(max-width:860px)').matches ? ['scan', 'merge'] : ['merge', 'scan']), 'jpg-to-pdf', 'split', 'protect'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
     quick.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: 'Quick tools' }), el('a', { href: '#/tools', class: 'hm-all' }, document.createTextNode(`${t('All tools')} (${TOOLS.length})`))),
       el('div', { class: 'hm-tools' }, ids.map((id) => { const x = TOOLS.find((y) => y.id === id); return el('a', { class: 'hm-tool', href: '#/' + id, 'data-tool': id, 'data-group': x.group }, el('span', { class: 'hm-tic' }, icon(x.icon, 24)), el('span', { class: 'hm-tx' }, el('span', { class: 'hm-tn', text: SHORT[id] || x.name }), el('span', { class: 'hm-tb', text: QUICK[id] || x.blurb }))); })));
   };
@@ -437,8 +456,8 @@ function dashHome() {
   try { at = +localStorage.getItem('pdfmoosie.line') || 0; localStorage.setItem('pdfmoosie.line', String(at + 1)); } catch { /* storage unavailable: the first line */ }
   const setSays = (files) => { const says = sayings({ used: usedN, total: TOOLS.length, files }), o = files ? says[at % says.length] : says[0]; line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); };
   const page = el('div', { class: 'dash hm' }, pick,
-    el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
-    el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' }))),
+    el('div', { class: 'hm-top' }, skyScene(), el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
+    el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' })))),
     hero, quick, recent);
   setSays(1);
   let over = 0; const drops = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -569,7 +588,7 @@ function home() {
 // Icons draw themselves in the first time they scroll into view.
 function watchIcons(root) {
   const list = root.querySelectorAll('.aic');
-  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!('IntersectionObserver' in window) || window.PDFMoosieEase?.calm()) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('pre'); e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.4 });
   list.forEach((n) => { n.classList.add('pre'); io.observe(n); });
 }
@@ -599,6 +618,14 @@ let homeKind = '';
 let homeWho = '';
 const whoKey = () => auth.user ? [auth.user.email, auth.user.first_name, (auth.user.avatar || '').length, auth.offline ? 'off' : 'on'].join('|') : '';
 window.addEventListener('pdfmoosie:auth', () => { if (homeKind && (homeKind !== (signedIn() ? 'dash' : 'land') || (homeKind === 'dash' && homeWho !== whoKey()))) route(); });
+// Which sky the phone's signed-in home shows. Changes by itself when the app is opened again at another time of day.
+const topColour = document.querySelector('meta[name=theme-color]');
+function setSky(on) {
+  if (on) document.body.dataset.sky = skyNow(); else delete document.body.dataset.sky;
+  if (topColour) topColour.content = on && matchMedia('(max-width:860px)').matches ? getComputedStyle(document.body).getPropertyValue('--sky1').trim() || '#0A1226' : window.PDFMoosieTheme?.isDark() ? '#090c12' : '#0A1226';
+}
+window.addEventListener('pdfmoosie:theme', () => setSky(homeKind === 'dash'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && homeKind === 'dash' && document.body.dataset.sky !== skyNow() && !document.querySelector('.hm-ask-in')?.value) route(); });
 function route() {
   closeMenu(); document.body.classList.remove('sitemenu-open', 'umenu-open');
   if (!licensed()) {
@@ -622,7 +649,7 @@ function route() {
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   homeWho = whoKey();
-  syncTabbar(id);
+  syncTabbar(id); setSky(dash);
   if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashHome()); return; }
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
   const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
@@ -640,6 +667,43 @@ function route() {
   main.append(host);
   try { tool.mount(host); } catch (e) { console.error(e); }
   if (seo && lang() === 'en') main.append(seoSection(r.slug, seo));
+  openTool = host; openTool.isPage = !!tool.page; dressTool();
+}
+
+// A tool page is drawn before the server has said who is signed in, so its signed-in layout can also be put on a moment later.
+let openTool = null;
+function dressTool() {
+  const host = openTool; if (!host?.isConnected || !signedIn() || host.classList.contains('pick-page')) return;
+  const back = host.querySelector('.back span'); if (back) back.textContent = t('Home');
+  if (host.isPage) return;
+  host.classList.add('pick-page');
+  const help = main.querySelector(':scope > .seo-help'); if (help) { foldHelp(help); host.append(help); }
+  addRecentPicker(host);
+}
+window.addEventListener('pdfmoosie:auth', () => { syncTabbar(routeOf().id); dressTool(); });
+
+// Signed in: the help folds into one line, with related tools beside it. Visitors see it in full.
+function foldHelp(help) {
+  const rel = help.querySelector('.seo-related'); help.classList.add('folded');
+  const more = el('details', { class: 'help-more' }, el('summary', { text: 'How it works and questions' }), el('div', { class: 'help-in' }, [...help.children].filter((x) => x !== rel)));
+  help.replaceChildren(...[rel, more].filter(Boolean));
+}
+
+// Signed in: recent files this tool can open, beside the place to choose a file. One tap opens the file here.
+async function addRecentPicker(host) {
+  const input = host.querySelector('.dropzone input[type=file]:not([capture])'); if (!input) return;
+  const types = input.accept.toLowerCase().split(',').map((x) => x.trim()), fits = (x) => types.some((a) => a[0] === '.' ? x.name.toLowerCase().endsWith(a) : a === 'image/*' && /\.(jpe?g|png|webp|gif)$/i.test(x.name));
+  const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
+  const seen = new Set(), list = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, doc: d }))]
+    .sort((a, b) => b.when - a.when).filter((x) => fits(x) && !seen.has(x.name + x.size) && seen.add(x.name + x.size)).slice(0, 4);
+  if (!list.length || !host.isConnected) return;
+  const fileOf = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
+  const box = el('section', { class: 'pick-recent', 'aria-label': 'Recent files' }, el('div', { class: 'hm-head' }, el('h2', { text: 'Or pick a recent file' }), el('a', { href: '#/files', class: 'hm-all', text: 'All files' })),
+    list.map((x) => { const pic = el('span', { class: 'pr-page', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i', { class: 'short' })]), rd = readAt(x);
+      const b = el('button', { type: 'button', class: 'pr-row', title: x.name, onclick: async () => { b.disabled = true; try { const f = await fileOf(x); if (!host.isConnected) return; setPending(f); route(); } catch (e) { b.disabled = false; toast(e); } } }, pic,
+        el('span', { class: 'pr-tx' }, el('span', { class: 'pr-name' }, document.createTextNode(x.name)), el('span', { class: 'pr-when' }, rd ? el('span', { text: `Page ${rd.at} of ${rd.of}` }) : null, rd ? document.createTextNode(' · ') : null, el('span', { text: ago(x.when) }))));
+      queueMicrotask(() => preview(x, pic, fileOf)); return b; }));
+  host.querySelector('.tool-body').after(box); host.classList.add('has-recent');
 }
 
 // The page title, description and address that a shared link or a browser tab shows. The plain HTML pages carry the same for search engines.
@@ -681,7 +745,7 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 // The logo and Home link always do something: on the home page they scroll back to the top.
 document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || !['#/', '/'].includes(a.getAttribute('href'))) return;
-  if (routeOf().id === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  if (routeOf().id === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.PDFMoosieEase?.calm() ? 'auto' : 'smooth' }); }
 });
 // The foot of the side menu stays small: trail progress, and for signed-out visitors the legal links.
 const sideFoot = document.querySelector('.side-foot');

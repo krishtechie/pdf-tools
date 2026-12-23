@@ -112,7 +112,7 @@ export function reader(root) {
   }
   function setCur(n) {
     st.cur = n; if (document.activeElement !== ui.page) ui.page.value = n; // never overwrite a page number while it is being typed
-    try { localStorage.setItem(posKey(), n); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(posKey(), n); localStorage.setItem(posKey().replace('.read.', '.readof.'), total()); } catch { /* storage unavailable */ }
     for (const p of st.pages) p.thumb.classList.toggle('on', p.n === n);
     const t = st.pages[n - 1].thumb; if (st.panel && panel.offsetParent) { const pr = panel.getBoundingClientRect(), tr = t.getBoundingClientRect(); if (tr.top < pr.top + 40 || tr.bottom > pr.bottom) panel.scrollTop += tr.top - pr.top - pr.height / 2; }
   }

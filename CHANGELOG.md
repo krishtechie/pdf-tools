@@ -2,9 +2,17 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.1, December 22, 2026
+**Latest:** v7.2, December 23, 2026
 
 ## December 2026
+
+### v7.2 · Dec 23
+
+- On phones, the sky on your home screen follows the time of day: cream in the morning, a lake in the afternoon, dusk in the evening and northern lights at night.
+- Tool pages are simpler when you are signed in: pick a recent file in one tap, with the help folded away.
+- On guide pages, the contents list on the left no longer slides under the top bar.
+- The contact form opens as a panel at the side, or from the bottom on phones.
+- **New** in Settings: pick your home screen sky, follow day and night, and make text bigger, contrast stronger, movement less or links underlined.
 
 ### v7.1 · Dec 22
 

@@ -53,6 +53,7 @@ export function visitorsView(box, api, go = () => {}) {
   const pick = (opts, value, onchange, label) => { const s = el('select', { class: 'vis-select', 'aria-label': t(label), onchange: (e) => onchange(e.target.value) }, opts.map(([v, l]) => el('option', { value: v, text: l }))); s.value = value; return s; };
 
   // The big chart: one metric over 30 days as a smooth line with a soft fill. Hover or tap a day to see its numbers.
+  let shownDay = null; // the day whose numbers are open, kept when the live refresh draws the chart again
   function overview(series) {
     // On a phone the chart is drawn at phone size, so its labels stay readable instead of shrinking with it.
     const narrow = (out.clientWidth || innerWidth) < 560, rows = series.slice(-30), W = narrow ? 340 : 720, H = narrow ? 220 : 250, L = narrow ? 30 : 34, B = 28, T = 12, vals = rows.map((r) => metric === 'secs' ? Math.round(r.secs / Math.max(1, r.visits)) : r[metric]);
@@ -60,10 +61,10 @@ export function visitorsView(box, api, go = () => {}) {
     const x = (i) => L + (i / (rows.length - 1)) * (W - L - 8), y = (v) => T + (1 - v / top) * (H - T - B), pts = vals.map((v, i) => [x(i), y(v)]), line = smooth(pts), id = 'ov' + (++gid);
     const tip = el('div', { class: 'ov-tip', hidden: true }), dot = svg('circle', { r: 5, class: 'ov-dot', visibility: 'hidden' }), guide = svg('line', { class: 'ov-guide', y1: T, y2: H - B, visibility: 'hidden' });
     const fmt = (v) => metric === 'secs' ? dur(v) : num(v);
-    const show = (i) => { const [px, py] = pts[i], prev = i ? vals[i - 1] : null; dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('visibility', 'visible'); guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.setAttribute('visibility', 'visible');
+    const show = (i) => { shownDay = rows[i].day; const [px, py] = pts[i], prev = i ? vals[i - 1] : null; dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('visibility', 'visible'); guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.setAttribute('visibility', 'visible');
       const ch = prev ? Math.round(((vals[i] - prev) / prev) * 100) : null; tip.replaceChildren(el('span', {}, plain(new Date(rows[i].day + 'T12:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }))), el('strong', {}, plain(fmt(vals[i]))), ch != null && isFinite(ch) ? el('span', { class: 'trend ' + (ch >= 0 ? 'up' : 'down') }, plain((ch >= 0 ? '+' : '') + ch + '%')) : null);
       tip.hidden = false; tip.style.left = (px / W) * 100 + '%'; tip.style.top = (py / H) * 100 + '%'; };
-    const hide = () => { tip.hidden = true; dot.setAttribute('visibility', 'hidden'); guide.setAttribute('visibility', 'hidden'); };
+    const hide = () => { shownDay = null; tip.hidden = true; dot.setAttribute('visibility', 'hidden'); guide.setAttribute('visibility', 'hidden'); };
     const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => [svg('line', { class: 'ov-grid', x1: L, x2: W - 8, y1: y(top * f), y2: y(top * f) }), svg('text', { class: 'ov-y', x: L - 8, y: y(top * f) + 4 }, metric === 'secs' ? dur(top * f) : num(Math.round(top * f)))]);
     const ticks = rows.map((r, i) => (i % (narrow ? 10 : 5) === 0 || i === rows.length - 1) ? svg('text', { class: 'ov-x', x: x(i), y: H - 6 }, new Date(r.day + 'T12:00').toLocaleDateString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' })) : null);
     const hits = rows.map((r, i) => svg('rect', { x: x(i) - (W - L) / rows.length / 2, y: T, width: (W - L) / rows.length, height: H - T - B, fill: 'transparent', onmouseenter: null }));
@@ -71,7 +72,8 @@ export function visitorsView(box, api, go = () => {}) {
     const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ov-svg', role: 'img', 'aria-label': `${t(metricLabel())}: ` + rows.map((r, i) => `${r.day} ${fmt(vals[i])}`).join(', ') },
       svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': '#E52427', 'stop-opacity': '.20' }), svg('stop', { offset: '1', 'stop-color': '#E52427', 'stop-opacity': '0' }))),
       grid, ticks, svg('path', { d: `${line} L${x(rows.length - 1)},${H - B} L${L},${H - B} Z`, fill: `url(#${id})` }), svg('path', { d: line, class: 'ov-line' }), guide, dot, hits);
-    chart.addEventListener('mouseleave', hide);
+    chart.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); }); // a finger lifting is not a mouse leaving
+    const again = rows.findIndex((r) => r.day === shownDay); if (again >= 0) show(again);
     return el('div', { class: 'ov-wrap' }, chart, tip);
   }
   const metricLabel = () => ({ visitors: 'Visitors', visits: 'Visits', finished: 'Tool results', secs: 'Average time' })[metric];

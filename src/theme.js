@@ -1,14 +1,28 @@
 // Light and dark appearance. Loaded before the page paints so there is no flash.
-// Stored choice: 'light', 'dark', or nothing to follow the device setting.
+// Stored choice: 'light', 'dark', 'day' (light by day, dark by night), or nothing to follow the device setting.
+// Accessibility choices (text size, contrast, movement, links) are put on the page here too, so they are there from the first moment.
 (function () {
   var KEY = 'pdftools.theme', mq = window.matchMedia('(prefers-color-scheme: dark)');
-  function choice() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'auto'; } catch (e) { return 'auto'; } }
+  function choice() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' || v === 'day' ? v : 'auto'; } catch (e) { return 'auto'; } }
+  function night() { var h = new Date().getHours(); return h < 7 || h >= 19; }
   function apply() {
-    var c = choice(), dark = c === 'dark' || (c === 'auto' && mq.matches);
+    var c = choice(), dark = c === 'dark' || (c === 'day' ? night() : c === 'auto' && mq.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
     window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
   }
+  // Light by day, dark by night: look again when the page comes back and every few minutes.
+  function tick() { if (choice() === 'day' && (document.documentElement.dataset.theme === 'dark') !== night()) apply(); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); setInterval(tick, 300000);
+  var EASE = 'pdfmoosie.ease', calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function ease() { try { var o = JSON.parse(localStorage.getItem(EASE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function applyEase() { var o = ease(), d = document.documentElement.dataset; ['text', 'contrast', 'motion', 'links'].forEach(function (k) { if (typeof o[k] === 'string' && o[k]) d[k] = o[k]; else delete d[k]; }); }
+  window.PDFMoosieEase = {
+    get: function (k) { return ease()[k] || ''; },
+    set: function (k, v) { var o = ease(); if (v) o[k] = v; else delete o[k]; try { localStorage.setItem(EASE, JSON.stringify(o)); } catch (e) { /* storage unavailable */ } applyEase(); },
+    calm: function () { return calm.matches || ease().motion === 'less'; }
+  };
+  applyEase();
   window.PDFMoosieTheme = {
     choice: choice,
     isDark: function () { return document.documentElement.dataset.theme === 'dark'; },

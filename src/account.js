@@ -23,9 +23,22 @@ export async function api(a, { method = 'GET', body, raw, form, query = '' } = {
   } catch { const e = new UserError('You are offline. This will work again when you reconnect.'); e.kind = 'offline'; throw e; }
   if (a === 'doc' && method === 'GET' && res.ok) return res.blob();
   let j = null; try { j = await res.json(); } catch { /* not JSON */ }
-  if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || (res.status === 403 ? 'The server\'s firewall turned this request away (403). Please tell us which file and what you did.' : `The account service is not available right now (${res.status}).`)); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; announce(); } throw e; }
+  if (!res.ok || !j || j.ok === false) { const e = new UserError(j?.message || (res.status === 403 ? 'The server\'s firewall turned this request away (403). Please tell us which file and what you did.' : `The account service is not available right now (${res.status}).`)); e.kind = j?.error || 'server'; if (e.kind === 'signed_out') { auth.user = null; acctSeen = null; keepDocs(null); announce(); } throw e; }
+  if (method === 'POST') docsChanged(a, body);
   return j;
 }
+
+// The list of saved files as it was last seen, kept in this browser so pages open with it at once and refresh behind.
+// Only names, sizes and dates; never the files. It belongs to one account and is cleared on sign-out.
+const DOCS = 'pdfmoosie.docs'; let kept = null, docsTurn = 0;
+try { kept = JSON.parse(localStorage.getItem(DOCS) || 'null'); } catch { /* storage unavailable */ }
+const keepDocs = (v) => { kept = v; try { if (v) localStorage.setItem(DOCS, JSON.stringify(v)); else localStorage.removeItem(DOCS); } catch { /* storage unavailable */ } };
+export const docsNow = () => kept && auth.user && !auth.offline && kept.who === auth.user.email && Array.isArray(kept.docs) ? kept.docs : null;
+function docsChanged(a, body) {
+  if (a === 'doc_delete') { docsTurn++; if (kept) keepDocs({ ...kept, docs: kept.docs.filter((d) => d.id !== body?.id) }); } else if (['doc', 'doc_rename', 'doc_expiry'].includes(a)) { docsTurn++; keepDocs(null); setTimeout(() => { if (auth.user && !kept) savedDocs().catch(() => {}); }, 300); }
+}
+window.addEventListener('pdfmoosie:auth', () => { if (auth.settled && !auth.user) { keepDocs(null); acctSeen = null; } });
+let acctSeen = null; // My account as last loaded in this visit, so going back to it is instant
 
 export function initAccount() {
   // Asks the server who is signed in. With no connection, the person stays signed in as far as this device knows, marked offline.
@@ -184,7 +197,7 @@ export function verifyPage(root, params) {
 }
 
 // Saved documents for the dashboard's file list.
-export async function savedDocs() { const j = await api('docs'); auth.usage = j.usage; return j.docs; }
+export async function savedDocs() { const turn = docsTurn, j = await api('docs'); auth.usage = j.usage; if (turn === docsTurn && auth.user) keepDocs({ who: auth.user.email, docs: j.docs }); return j.docs; }
 export const fetchDoc = async (d) => new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime });
 export async function renameDoc(id, name) { return (await api('doc_rename', { method: 'POST', body: { id, n: b64name(name) } })).name; }
 export async function setDocExpiry(id, days) { return (await api('doc_expiry', { method: 'POST', body: { id, days } })).expires; }
@@ -263,7 +276,8 @@ function profileCard(u) {
 export async function accountPage(root) {
   const body = el('div', { class: 'tool-body' }, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Loading your account…' }))); root.append(body);
   await auth.ready; if (!auth.user) { location.hash = '#/login'; return; }
-  let j, act; try { [j, act] = await Promise.all([api('docs'), api('activity')]); } catch (e) { if (e.kind === 'signed_out') { location.hash = '#/login'; return; } body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
+  const fetchAll = async () => { const turn = docsTurn, r = await Promise.all([api('docs'), api('activity')]); acctSeen = { who: auth.user?.email, r }; if (turn === docsTurn && auth.user) keepDocs({ who: auth.user.email, docs: r[0].docs }); return r; };
+  let j, act; try { const now = docsNow(); if (now && auth.usage && acctSeen?.who === auth.user.email) { j = { docs: now, usage: auth.usage, user: auth.user }; act = acctSeen.r[1]; fetchAll().catch(() => {}); } else [j, act] = await fetchAll(); } catch (e) { if (e.kind === 'signed_out') { location.hash = '#/login'; return; } body.replaceChildren(el('p', { class: 'notice', text: e.message })); return; }
   auth.user = j.user; auth.usage = j.usage; const u = j.user;
   const docsBox = el('div', { class: 'recent' }); const usageLine = el('p', { class: 'muted' });
   const drawUsage = (use) => { usageLine.textContent = `${use.count} saved, using ${fmtSize(use.bytes)} of ${fmtSize(use.quota)}. Largest file you can save: ${fmtSize(use.max_file)}.`; };

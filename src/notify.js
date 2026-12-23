@@ -27,9 +27,9 @@ function markRead() { store.set(SEEN, String(Date.now())); store.set(READ, RELEA
 
 const ICONS = { release: 'sparkles', expiry: 'clock', request: 'message-circle', inbox: 'mail', security: 'shield-check' };
 export function bell() {
-  const wrap = el('div', { class: 'bell' }); let open = false, pop = null;
+  const wrap = el('div', { class: 'bell' }); let open = false, pop = null, scrim = null;
   const btnEl = el('button', { type: 'button', class: 'bell-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: (e) => { e.stopPropagation(); open ? shut() : show(); } }, icon('bell', 20), el('span', { class: 'bell-dot', hidden: true }));
-  const shut = () => { if (!open) return; open = false; btnEl.setAttribute('aria-expanded', 'false'); pop?.remove(); pop = null; document.body.classList.remove('bell-open'); };
+  const shut = () => { if (!open) return; open = false; btnEl.setAttribute('aria-expanded', 'false'); pop?.remove(); scrim?.remove(); pop = scrim = null; document.body.classList.remove('bell-open'); };
   function show() {
     const list = all(), fresh = new Set(list.filter(isNew)); open = true; btnEl.setAttribute('aria-expanded', 'true'); document.body.classList.add('bell-open');
     pop = el('div', { class: 'bell-pop', role: 'dialog', 'aria-label': t('Notifications') },
@@ -38,7 +38,7 @@ export function bell() {
         el('span', { class: 'bi-ic bi-' + x.kind }, icon(ICONS[x.kind] || 'info', 17)), el('span', { class: 'bi-text' }, el('span', { class: 'bi-title' }, document.createTextNode(x.title)), x.body ? el('span', { class: 'bi-body' }, document.createTextNode(x.body)) : null, el('span', { class: 'bi-when' }, document.createTextNode(when(x.at)))))))
         : el('p', { class: 'muted bell-empty', text: 'You are all caught up.' }),
       el('button', { type: 'button', class: 'linkbtn bell-foot', text: "See what's new in PDFMoosie", onclick: () => { shut(); whatsNew(); } }));
-    wrap.append(pop); markRead();
+    scrim = el('div', { class: 'bell-scrim', onclick: (e) => { e.stopPropagation(); shut(); } }); wrap.append(scrim, pop); markRead();
   }
   // Only signed-in people get a bell: notifications are about their account, files and requests.
   wrap.paint = () => { wrap.hidden = !auth.user; if (wrap.hidden) shut(); const n = unread(), dot = btnEl.querySelector('.bell-dot'); dot.hidden = !n; dot.textContent = n > 9 ? '9+' : String(n); btnEl.setAttribute('aria-label', n ? `${t('Notifications')}, ${n} ${t(n === 1 ? 'new' : 'new ones')}` : t('Notifications')); };

@@ -2,9 +2,16 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.3, December 23, 2026
+**Latest:** v7.4, December 23, 2026
 
 ## December 2026
+
+### v7.4 · Dec 23
+
+- Tools are now on shelves by what they are for, with the ones you use most first and a box to find any tool.
+- On phones, everything about you is in one place: tap Me for your account, storage, settings and sign out.
+- Notifications have a cleaner look.
+- Home, Your files and your recent files inside a tool open at once instead of waiting for the server.
 
 ### v7.3 · Dec 23
 

@@ -12,7 +12,7 @@ import { organize } from './organize.js';
 import { editor } from './editor.js';
 import { reader } from './reader.js';
 import { keepAccountPage } from './account.js';
-import { auth, signedIn, savedDocs, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
+import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import { guidesPage, guidePage, guideHead } from './guides.js';
 import { GUIDES } from './guides-data.js';
@@ -61,7 +61,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], 'keep-account': ['Keep your account', keepAccountPage, 'shield-check'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
+  account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], me: ['Me', mePage, 'user'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
@@ -321,10 +321,13 @@ function filesPage() {
     });
   };
   const load = async () => {
-    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline or signed out: device files only */ }
-    st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob, rename: async (n) => { await recentRename(r.id, n); return n; }, del: () => recentDelete(r.id) })),
+    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; const now = st.ready ? null : docsNow();
+    const paint = (docs) => { st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob, rename: async (n) => { await recentRename(r.id, n); return n; }, del: () => recentDelete(r.id) })),
       ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d, rename: (n) => renameDoc(d.id, n), del: () => deleteDoc(d.id) }))];
-    st.ready = true; draw();
+    st.ready = true; draw(); };
+    // The list from last time shows at once; the fresh one replaces it only if something changed.
+    if (now) paint(now); let docs = []; try { docs = await savedDocs(); } catch { /* offline or signed out: device files only */ }
+    if (!now || JSON.stringify(now) !== JSON.stringify(docs)) paint(docs); else drawTiles();
   };
   const search = el('input', { class: 'input f-search', type: 'search', placeholder: 'Search files', 'aria-label': 'Search files', oninput: () => { st.q = search.value; st.shown = 8; draw(); } });
   const sort = select([['new', 'Newest first'], ['name', 'Name (A to Z)'], ['size', 'Largest first']], 'new'); sort.setAttribute('aria-label', 'Sort files'); sort.addEventListener('change', () => { st.sort = sort.value; draw(); });
@@ -451,10 +454,12 @@ function dashHome() {
   const slash = (e) => { if (!ask.isConnected) { removeEventListener('keydown', slash); return; } if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { e.preventDefault(); ask.focus(); } };
   addEventListener('keydown', slash);
   const load = async () => {
-    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
-    st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d }))].sort((a, b) => b.when - a.when);
-    if (!auth.offline) picKeep(new Set(st.items.map(picKey)));
-    st.ready = true; if (!st.items.length && !usedN) setSays(0); drawHero(); drawRecent(); drawQuick();
+    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; const now = docsNow();
+    const paint = (docs, sure) => { st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d }))].sort((a, b) => b.when - a.when);
+    if (sure) picKeep(new Set(st.items.map(picKey)));
+    st.ready = true; if (!st.items.length && !usedN) setSays(0); drawHero(); drawRecent(); drawQuick(); };
+    if (now) paint(now); let docs = [], sure = false; try { docs = await savedDocs(); sure = true; } catch { /* offline: device files only */ }
+    if (!now || JSON.stringify(now) !== JSON.stringify(docs)) paint(docs, sure);
   };
   // Moosie's line: plain words, a different one each time the home opens. Which one comes next is remembered in this browser.
   const set = trail.used(), usedN = TOOLS.filter((x) => set.has(x.id)).length, line = el('h1', { class: 'say-line' }); let at = 0;
@@ -473,17 +478,57 @@ function dashHome() {
 }
 
 // The Tools page: every tool, with chips to narrow by kind.
-function toolsPage(root) { const [chips, grid] = toolGrid(ic); const box = el('div', { class: 'tools-page' }, chips, grid); root.append(box); trail.used().forEach((id) => box.querySelector(`.v2-link[data-tool="${id}"]`)?.classList.add('used')); queueMicrotask(() => watchIcons(box)); }
+const SHELF = { Read: 'Read and compare', Organize: 'Pages: merge, split, reorder', Edit: 'Write, sign and mark up', Optimize: 'Smaller and searchable', Convert: 'To and from PDF', Security: 'Lock and private' };
+const USES = 'pdfmoosie.uses';
+const uses = () => { try { const o = JSON.parse(localStorage.getItem(USES) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+// Everyday words people type that are not in a tool's name.
+const ALSO = { 'jpg-to-pdf': 'photo picture jpg jpeg png heic', scan: 'photo picture paper camera', 'compress-image': 'photo picture', 'pdf-to-jpg': 'photo picture jpg png', compress: 'reduce shrink email', protect: 'encrypt lock', metadata: 'author private details', redact: 'hide black out', edit: 'change text', forms: 'fill form tick', 'word-to-pdf': 'docx', 'excel-to-pdf': 'xlsx spreadsheet', 'pdf-to-ppt': 'slides', ocr: 'searchable copy text', organize: 'reorder move' };
+const brief = (x) => lang() === 'fr' || x.group === 'Convert' ? x.name : x.name.replace(/ PDFs?$/, '');
+// Tools on shelves by what they are for, the ones used most first, and a box that understands plain words such as "smaller".
+function toolsPage(root) {
+  const count = uses(), mine = TOOLS.filter((x) => count[x.id] > 0).sort((a, b) => count[b.id] - count[a.id]).slice(0, 4), first = mine.length ? [...mine, ...['edit', 'forms', 'compress', 'merge'].map((id) => TOOLS.find((x) => x.id === id))].filter((x, n, a) => a.indexOf(x) === n).slice(0, 4) : ['edit', 'forms', 'compress', 'merge'].map((id) => TOOLS.find((x) => x.id === id));
+  const card = (x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group, 'aria-label': t(x.name) },
+    el('span', { class: 'tc-head' }, el('span', { class: 'tc-ic' }, icon(x.icon, 22)), el('span', { class: 'card-name' }, el('span', { class: 'cn-full', text: x.name }), el('span', { class: 'cn-short', 'aria-hidden': 'true', text: brief(x) })), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12))), el('span', { class: 'card-blurb', text: x.blurb }));
+  const shelf = (title, list, cls = '') => el('section', { class: 'shelf ' + cls }, el('h2', { text: title }), el('div', { class: 'tool-grid' }, list.map(card)));
+  const find = el('input', { class: 'hm-ask-in', type: 'search', autocomplete: 'off', placeholder: t('Find a tool, like "smaller" or "sign"'), 'aria-label': 'Find a tool' }), none = el('p', { class: 'muted shelf-none', hidden: true, text: 'No tool matches. Try words like sign, shrink, merge or scan.' });
+  const box = el('div', { class: 'tools-page' }, el('div', { class: 'hm-ask tools-find' }, icon('search', 18), find), shelf(mine.length ? 'You use these most' : 'Good to start with', first, 'most'), GROUPS.map((g) => shelf(SHELF[g], TOOLS.filter((x) => x.group === g))), none);
+  const hits = () => { const q = find.value.trim().toLowerCase(), said = (ASK.find(([re]) => re.test(q)) || [])[1], words = q.split(/\s+/).filter((w) => w.length > 1 && w !== 'pdf'); let n = 0;
+    box.querySelectorAll('.shelf').forEach((sh) => { const top = sh.classList.contains('most'); let some = false; sh.querySelectorAll('.tool-card').forEach((c) => { const x = TOOLS.find((y) => y.id === c.dataset.tool), on = !q || (!top && (x.id === said || (words.length > 0 && words.every((w) => t(x.name).toLowerCase().includes(w) || t(x.blurb).toLowerCase().includes(w) || (ALSO[x.id] || '').includes(w))))); c.hidden = !on; if (on) { some = true; n++; } }); sh.hidden = !some; }); none.hidden = n > 0; };
+  find.addEventListener('input', hits); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const c = box.querySelector('.shelf:not([hidden]) .tool-card:not([hidden])'); if (c && find.value.trim()) c.click(); } });
+  root.append(box); const set = trail.used(); box.querySelectorAll('.tool-card').forEach((c) => c.classList.toggle('used', set.has(c.dataset.tool)));
+}
+
+// Me: one place for everything about the person. On phones it replaces the menu behind the picture.
+async function mePage(root) {
+  const body = el('div', { class: 'tool-body me-page' }); root.append(body);
+  const draw = () => {
+    const u = auth.user; if (!u || !body.isConnected) return; const use = auth.usage, name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+    const inner = (ic2, title, sub, cls) => [el('span', { class: 'me-ic' + (cls || '') }, icon(ic2, 20)), el('span', { class: 'me-tx' }, el('span', { class: 'me-t', text: title }), sub ? el('span', { class: 'me-s' }, typeof sub === 'string' ? el('span', { text: sub }) : sub) : null)];
+    const link = (href, ic2, title, sub) => el('a', { class: 'me-row', href }, inner(ic2, title, sub), icon('chevron-right', 18)), act = (ic2, title, sub, fn, cls = '') => el('button', { type: 'button', class: 'me-row ' + cls, onclick: fn }, inner(ic2, title, sub), cls ? null : icon('chevron-right', 18));
+    body.replaceChildren(...[
+      el('a', { class: 'me-card me-who', href: '#/account' }, avatar(u, 60), el('span', { class: 'me-tx' }, el('span', { class: 'me-name' }, document.createTextNode(name || u.email)), name ? el('span', { class: 'me-s' }, document.createTextNode(u.email)) : null), el('span', { class: 'me-edit', text: 'Edit' })),
+      auth.offline ? el('p', { class: 'notice me-off', text: 'You are offline. Account features return when you reconnect.' }) : null,
+      el('div', { class: 'me-card' }, link('#/account', 'user', 'Account', 'Name, picture, password'), link('#/files', 'folder', 'Storage', use ? document.createTextNode(`${fmtSize(use.bytes)} ${t('of')} ${fmtSize(use.quota)}`) : 'Files saved in your account'), link('#/settings', 'settings', 'Settings', 'Look, sky, language, accessibility'), u.admin ? link('#/admin', 'users', 'Administrator', 'Visitors and accounts') : null),
+      el('div', { class: 'me-card' }, act('sparkles', "What's new", document.createTextNode(`Version ${versionInfo().version}`), whatsNew), act('mail', 'Send feedback', null, sendFeedback)),
+      el('div', { class: 'me-card' }, act('log-out', 'Sign out', null, signOut, 'out')),
+      el('div', { class: 'me-legal' }, [['about', 'About'], ['privacy', 'Privacy'], ['terms', 'Terms']].map(([h, x]) => el('a', { href: '#/' + h, text: x })))].filter(Boolean));
+  };
+  draw(); await auth.ready; if (!auth.user) { location.hash = '#/login'; return; } draw();
+  const again = () => { if (body.isConnected) draw(); else window.removeEventListener('pdfmoosie:auth', again); }; window.addEventListener('pdfmoosie:auth', again);
+}
 
 // Phones, signed in: a tab bar at the bottom, like an app. The middle button opens a file from anywhere.
 const tabPick = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*,.heic,.docx,.xlsx', multiple: true, hidden: true, onchange: () => { const f = [...tabPick.files]; tabPick.value = ''; incoming(f, true); } });
 const tabbar = el('nav', { class: 'tabbar', 'aria-label': 'Main' }, tabPick,
-  [['', 'house', 'Home'], ['files', 'folder', 'Files'], [null], ['tools', 'layout-grid', 'Tools'], ['account', 'user', 'Me']].map(([id, ic2, label]) => id === null
+  [['', 'house', 'Home'], ['files', 'folder', 'Files'], [null], ['tools', 'layout-grid', 'Tools'], ['me', 'user', 'Me']].map(([id, ic2, label]) => id === null
     ? el('button', { type: 'button', class: 'tab-add', 'aria-label': 'Open a file', onclick: () => tabPick.click() }, icon('plus', 26))
     : el('a', { class: 'tab', href: '#/' + id, 'data-id': id }, icon(ic2, 21), el('span', { text: label }))));
 document.body.append(tabbar);
-const TAB_PAGES = ['', 'files', 'tools', 'account', 'settings'];
-function syncTabbar(id) { const on = signedIn() && TAB_PAGES.includes(id || ''); document.body.classList.toggle('has-tabbar', on); document.body.classList.toggle('is-signed', signedIn()); tabbar.querySelectorAll('.tab').forEach((a) => a.classList.toggle('on', a.dataset.id === (id || ''))); }
+const TAB_PAGES = ['', 'files', 'tools', 'me', 'account', 'settings'], UNDER_ME = ['account', 'settings'];
+function syncTabbar(id) { const on = signedIn() && TAB_PAGES.includes(id || ''); document.body.classList.toggle('has-tabbar', on); document.body.classList.toggle('is-signed', signedIn()); tabbar.querySelectorAll('.tab').forEach((a) => a.classList.toggle('on', a.dataset.id === (UNDER_ME.includes(id) ? 'me' : id || ''))); drawMeTab(); }
+// The Me tab shows the person's own picture or initials.
+let meTab = '';
+function drawMeTab() { const u = auth.user, key = u ? [u.first_name, u.last_name, (u.avatar || '').length, u.email].join('|') : ''; if (key === meTab) return; meTab = key; const a = tabbar.querySelector('[data-id=me]'); a.replaceChildren(u ? avatar(u, 24) : icon('user', 21), el('span', { text: 'Me' })); }
 
 // The site footer, shared by the home page and the guides.
 function siteFoot() {
@@ -655,6 +700,7 @@ function route() {
   window.scrollTo(0, 0);
   homeWho = whoKey();
   syncTabbar(id); setSky(dash);
+  delete document.body.dataset.page;
   if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashHome()); return; }
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
   const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
@@ -665,6 +711,7 @@ function route() {
       el('nav', { class: 'gd-nav', 'aria-label': 'Site' }, el('a', { href: '/', text: 'All tools' }), el('a', { href: '/guides', class: id === 'guides' ? 'on' : '', text: 'Guides' })), langButton('site-lang'), themeButton('site-theme')));
     main.append(el('div', { class: 'home v2 gd-shell' }, bar, body, siteFoot())); try { tool.mount(body); } catch (e) { console.error(e); } return;
   }
+  document.body.dataset.page = id;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && !['admin', 'files', 'tools'].includes(tool.id) ? ' narrow' : '') + (['files', 'tools'].includes(tool.id) ? ' roomy' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && seo && lang() === 'en' ? seo.h1 : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
@@ -679,7 +726,7 @@ function route() {
 let openTool = null;
 function dressTool() {
   const host = openTool; if (!host?.isConnected || !signedIn() || host.classList.contains('pick-page')) return;
-  const back = host.querySelector('.back span'); if (back) back.textContent = t('Home');
+  const back = host.querySelector('.back span'), up = UNDER_ME.includes(routeOf().id) && document.body.classList.contains('has-tabbar') && matchMedia('(max-width:720px)').matches; if (back) { back.textContent = t(up ? 'Me' : 'Home'); back.parentElement.setAttribute('href', up ? '#/me' : '#/'); }
   if (host.isPage) return;
   host.classList.add('pick-page');
   const help = main.querySelector(':scope > .seo-help'); if (help) { foldHelp(help); host.append(help); }
@@ -698,7 +745,7 @@ function foldHelp(help) {
 async function addRecentPicker(host) {
   const input = host.querySelector('.dropzone input[type=file]:not([capture])'); if (!input) return;
   const types = input.accept.toLowerCase().split(',').map((x) => x.trim()), fits = (x) => types.some((a) => a[0] === '.' ? x.name.toLowerCase().endsWith(a) : a === 'image/*' && /\.(jpe?g|png|webp|gif)$/i.test(x.name));
-  const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
+  const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = docsNow(); if (docs) { const was = JSON.stringify(docs); savedDocs().then((d) => { if (JSON.stringify(d) !== was && host.isConnected && host.querySelector('.dropzone')) { host.querySelector('.pick-recent')?.remove(); host.classList.remove('has-recent'); addRecentPicker(host); } }).catch(() => {}); } else { docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ } }
   const seen = new Set(), list = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, doc: d }))]
     .sort((a, b) => b.when - a.when).filter((x) => fits(x) && !seen.has(x.name + x.size) && seen.add(x.name + x.size)).slice(0, 4);
   if (!list.length || !host.isConnected) return;
@@ -732,7 +779,7 @@ function seoSection(slug, p) {
 // A tool counts as used once it has produced something: a download, a share, a print, or a document opened to read.
 window.addEventListener('pdfmoosie:used', () => {
   const id = routeOf().id; if (!TOOLS.some((x) => x.id === id)) return;
-  countUse(id);
+  countUse(id); try { const o = uses(); o[id] = (o[id] || 0) + 1; localStorage.setItem(USES, JSON.stringify(o)); } catch { /* storage unavailable */ }
   const count = () => [...trail.used()].filter((x) => TOOLS.some((y) => y.id === x)).length;
   const before = count(), was = trail.level(before).name; const fresh = trail.mark(id, TOOLS.length); const now = count(), lv = trail.level(now).name;
   if (!getSetting('trail', true) || now === before) return;

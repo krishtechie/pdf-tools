@@ -463,11 +463,16 @@ export function progressView(label = 'Working…') {
 }
 
 // Compress tools: show each file's size before and after with its saving, and a summary bar under the heading.
+// How many bytes the compress tools have saved in this browser, for the line on the signed-in home. Only the number is kept.
+const SAVED = 'pdfmoosie.trimmed';
+export function savedBytes() { try { return Math.max(0, +localStorage.getItem(SAVED) || 0); } catch { return 0; } }
+export function addSaved(n) { if (n > 0) try { localStorage.setItem(SAVED, String(savedBytes() + Math.round(n))); } catch { /* storage unavailable */ } }
 export function savingRows(view, results, { bar = true } = {}) {
   const rows = [...view.querySelectorAll('.result-row')]; let a = 0, b = 0;
   results.forEach((r, i) => { const row = rows[i]; if (!row || !r.src) return; a += r.src.size; b += r.blob.size; const p = Math.round((1 - r.blob.size / r.src.size) * 100);
     row.querySelector('.result-meta .muted').textContent = `${fmtSize(r.src.size)} → ${fmtSize(r.blob.size)}`;
     if (!row.querySelector('.save-badge')) row.querySelector('.result-meta').after(el('span', { class: 'save-badge' + (p > 0 ? '' : ' none'), text: p > 0 ? `−${p}%` : '0%' })); });
+  addSaved(a - b);
   if (!bar || !a) return;
   const p = Math.max(0, Math.round((1 - b / a) * 100)), w = Math.max(3, Math.min(100, Math.round((b / a) * 100)));
   view.querySelector('.done-head').after(el('div', { class: 'save-sum' },

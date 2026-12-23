@@ -1,6 +1,6 @@
 // Compress image and Compress Word, PowerPoint or Excel. Everything happens on the person's device.
 // Images are redrawn at a smaller size or quality; Office files are zip folders, so the pictures inside them are made lighter and the rest is packed tighter.
-import { UserError, el, field, select, fileTool, canvasBlob, fmtSize, baseName, loadScript, vendorUrl, icon, toast, savingRows } from './core.js';
+import { UserError, el, field, select, fileTool, canvasBlob, fmtSize, baseName, loadScript, vendorUrl, icon, toast, savingRows, addSaved } from './core.js';
 import { decodeImage } from './tools.js';
 
 const grid = (...kids) => el('div', { class: 'opt-grid' }, kids);
@@ -103,6 +103,7 @@ export function compressImage(root) {
         before += f.size; after += out.blob.size;
         results.push({ name: baseName(f.name) + '-compressed.' + out.ext, blob: out.blob, src: f, how, tag: out.tag });
       }
+      addSaved(before - after);
       return { results, zipName: 'compressed-images.zip', note: savedNote(before, after, files.length > 1 ? 'These images are' : 'This image is'), decorate: (view) => imageResults(view, results) };
     },
   });

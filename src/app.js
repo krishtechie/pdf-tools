@@ -18,6 +18,8 @@ import { guidesPage, guidePage, guideHead } from './guides.js';
 import { GUIDES } from './guides-data.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
+import { sayings } from './says.js';
+import { openPdfjs, renderPage } from './core.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 import { VERSION as APP_VERSION } from './version.js';
 
@@ -330,12 +332,30 @@ const ASK = [[/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf']
   [/\b(redact|black out|hide)\b/, 'redact'], [/\b(ocr|searchable)\b/, 'ocr'], [/\bcrop\b/, 'crop'],
   [/\bword\b/, 'word-to-pdf'], [/\bexcel\b/, 'excel-to-pdf'], [/\b(powerpoint|ppt|slides)\b/, 'pdf-to-ppt'], [/\bcompare\b/, 'compare']];
 
-const SHORT = { compress: 'Compress', merge: 'Merge', edit: 'Edit' };
-const QUICK = { forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
+// A small picture of a file's first page. Files on this device always; saved files only on larger screens and up to 3 MB, to spare mobile data.
+// Pictures are kept for this visit only, never stored.
+const previews = new Map();
+let previewLine = Promise.resolve();
+function preview(x, box, fileOf) {
+  const key = x.kind === 'cloud' ? 'c' + x.doc.id : 'l' + x.when + x.name, put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'); };
+  if (previews.has(key)) { queueMicrotask(() => put(previews.get(key))); return; }
+  const picture = /\.(jpe?g|png|webp|gif)$/i.test(x.name); if (!picture && !/\.pdf$/i.test(x.name)) return;
+  if (x.size > 25e6 || (x.kind === 'cloud' && (x.size > 3e6 || matchMedia('(max-width:860px)').matches))) return;
+  previewLine = previewLine.then(async () => {
+    if (!box.isConnected) return; if (previews.has(key)) return put(previews.get(key));
+    let src = null; try { const f = await fileOf(x), c = document.createElement('canvas');
+      if (picture) { const b = await createImageBitmap(f), k = Math.min(1, 360 / b.width); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); src = c.toDataURL('image/webp', 0.8); }
+      else { const pdf = await openPdfjs(new Uint8Array(await f.arrayBuffer())); try { src = (await renderPage(pdf, 1, { width: 360 })).canvas.toDataURL('image/webp', 0.8); } finally { pdf.destroy?.(); } } } catch { /* locked, damaged or offline: the drawn page stays */ }
+    previews.set(key, src); put(src);
+  });
+}
+
+const SHORT = { scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
+const QUICK = { 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
 
 // Signed-in home: a greeting, "Type what you want", one card for what matters most right now, a few recent files and quick tools.
 function dashHome() {
-  const u = auth.user || {}, h = new Date().getHours(), hello = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const u = auth.user || {};
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*,.heic,.docx,.xlsx', multiple: true, hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; incoming(f, true); } });
   const st = { items: [] };
   const isPdf = (x) => /\.pdf$/i.test(x.name);
@@ -345,23 +365,24 @@ function dashHome() {
   const days = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
   const fileIcon = (x) => { const tl = TOOLS.find((y) => y.id === x.tool); return icon(tl ? tl.icon : isPdf(x) ? 'file-text' : 'file', 18); };
   const hero = el('section', { class: 'hc', 'aria-live': 'polite' }), recent = el('div', { class: 'hm-recent' }), quick = el('div', { class: 'hm-quick' });
-  const thumb = (empty) => el('div', { class: 'hc-page' + (empty ? ' empty' : ''), 'aria-hidden': 'true' }, empty ? icon('file-plus', 26) : [el('i'), el('i'), el('i'), el('i', { class: 'short' })]);
+  const lines = () => [el('i'), el('i'), el('i'), el('i', { class: 'short' })];
+  const thumb = (x) => { const b = el('div', { class: 'hc-page' + (x ? '' : ' empty'), 'aria-hidden': 'true' }, x ? lines() : icon('file-plus', 26)); if (x) preview(x, b, fileOf); return b; };
   const drawHero = () => {
     const items = st.items, due = items.filter((x) => x.kind === 'cloud' && x.expires && days(x) <= 3).sort((a, b) => a.expires - b.expires)[0], last = items[0];
     if (!st.ready) { hero.className = 'hc'; hero.replaceChildren(el('p', { class: 'hc-meta', text: 'Loading your files…' })); return; }
     if (!items.length) {
-      hero.className = 'hc start'; hero.replaceChildren(thumb(true), el('span', { class: 'hc-pill', text: 'Start here' }), el('h2', { class: 'hc-title', text: 'Open your first PDF' }), el('p', { class: 'hc-meta', text: 'It opens on your device. Nothing is uploaded.' }),
+      hero.className = 'hc start'; hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: 'Start here' }), el('h2', { class: 'hc-title', text: 'Open your first PDF' }), el('p', { class: 'hc-meta', text: 'It opens on your device. Nothing is uploaded.' }),
         el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Choose a file' })))); return;
     }
     if (due) {
       const max = u.keeps_files ? 0 : (u.retention_days || 30);
-      hero.className = 'hc due'; hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: days(due) === 1 ? 'Deleted tomorrow' : `Deleted in ${days(due)} days` }), el('h2', { class: 'hc-title' }, document.createTextNode(due.name)), el('p', { class: 'hc-meta' }, el('span', { text: 'Saved in your account' }), document.createTextNode(' · ' + fmtSize(due.size))),
+      hero.className = 'hc due'; hero.replaceChildren(thumb(due), el('span', { class: 'hc-pill', text: days(due) === 1 ? 'Deleted tomorrow' : `Deleted in ${days(due)} days` }), el('h2', { class: 'hc-title' }, document.createTextNode(due.name)), el('p', { class: 'hc-meta' }, el('span', { text: 'Saved in your account' }), document.createTextNode(' · ' + fmtSize(due.size))),
         el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: async () => { try { due.expires = await setDocExpiry(due.doc.id, max); toast(max ? `Kept for ${max} more days.` : 'Kept until you delete it.', 'ok'); drawHero(); } catch (e) { toast(e); } } }, icon('clock', 18), el('span', { text: 'Keep it' })),
           el('button', { type: 'button', class: 'hc-link', text: 'Open', onclick: () => open(due) }))); return;
     }
     const tl = TOOLS.find((y) => y.id === last.tool), fresh = Date.now() - last.when < 86400000;
-    hero.className = 'hc ' + (fresh ? 'now' : 'last');
-    hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: fresh ? 'Pick up where you left off' : 'Last file' }), el('h2', { class: 'hc-title' }, document.createTextNode(last.name)),
+    hero.className = 'hc';
+    hero.replaceChildren(thumb(last), el('span', { class: 'hc-pill', text: fresh ? 'Pick up where you left off' : 'Last file' }), el('h2', { class: 'hc-title' }, document.createTextNode(last.name)),
       el('p', { class: 'hc-meta' }, [tl ? tl.name : null, fmtSize(last.size), ago(last.when)].filter(Boolean).flatMap((v, n) => [n ? document.createTextNode(' · ') : null, el('span', { text: v })]).filter(Boolean)),
       el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => open(last) }, icon(isPdf(last) ? 'book-open' : 'arrow-up-right', 18), el('span', { text: 'Open' })),
         isPdf(last) ? el('button', { type: 'button', class: 'hc-link', text: 'Sign', onclick: () => openIn(last, 'forms') }) : null,
@@ -369,15 +390,17 @@ function dashHome() {
         el('button', { type: 'button', class: 'hc-link', text: 'More', onclick: async () => { const go = await chooseTool(last.name, isPdf(last)); if (go) openIn(last, go); } })));
   };
   const drawRecent = () => {
-    const rest = st.items.slice(1, 5);
+    const rest = st.items.slice(1, 6), n = st.items.length ? rest.length : 2;
     recent.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: st.items.length ? 'Recent' : 'Or try' }), st.items.length ? el('a', { href: '#/files', class: 'hm-all' }, document.createTextNode(`${t('All files')} (${st.items.length})`)) : null),
-      el('div', { class: 'hm-cards' }, st.items.length ? rest.length ? rest.map((x) => el('button', { type: 'button', class: 'hm-card', onclick: () => open(x) }, el('span', { class: 'hm-ic' }, fileIcon(x)), el('span', { class: 'hm-name' }, document.createTextNode(x.name)), el('span', { class: 'hm-when', text: ago(x.when) })))
-        : [el('p', { class: 'muted hm-none', text: 'Your other files show up here.' })]
-        : [['scan', 'camera', 'Scan paper', 'With your camera'], ['jpg-to-pdf', 'image', 'Photo to PDF', 'From your pictures']].map(([id, ic2, a, b]) => el('a', { class: 'hm-card', href: '#/' + id }, el('span', { class: 'hm-ic' }, icon(ic2, 18)), el('span', { class: 'hm-name', text: a }), el('span', { class: 'hm-when', text: b })))));
+      el('div', { class: 'hm-cards' }, st.items.length ? rest.map((x) => { const pv = el('span', { class: 'hm-pv', 'aria-hidden': 'true' }, el('span', { class: 'hm-sheet' }, lines())); preview(x, pv.firstChild, fileOf);
+        return el('button', { type: 'button', class: 'hm-card', title: x.name, onclick: () => open(x) }, pv, el('span', { class: 'hm-ic' }, fileIcon(x)), el('span', { class: 'hm-name' }, document.createTextNode(x.name)), el('span', { class: 'hm-when', text: ago(x.when) })); })
+        : [['scan', 'camera', 'Scan paper', 'With your camera'], ['jpg-to-pdf', 'image', 'Photo to PDF', 'From your pictures']].map(([id, ic2, a, b]) => el('a', { class: 'hm-card try', href: '#/' + id }, el('span', { class: 'hm-pv big', 'aria-hidden': 'true' }, icon(ic2, 34)), el('span', { class: 'hm-ic' }, icon(ic2, 18)), el('span', { class: 'hm-name', text: a }), el('span', { class: 'hm-when', text: b }))),
+        el('button', { type: 'button', class: 'hm-drop' + (n >= 3 ? ' f4' : '') + (n >= 5 ? ' f6' : ''), onclick: () => pick.click() }, icon('file-plus', 28), el('span', { class: 'hm-dt', text: 'Drop a file here' }), el('span', { class: 'hm-when', text: 'or click to choose one' }))));
+    recent.style.setProperty('--n4', String(Math.min(n, 3) + 1)); recent.style.setProperty('--n6', String(Math.min(n, 5) + 1));
   };
   const drawQuick = () => {
     const seen = []; for (const x of st.items) if (x.tool && !seen.includes(x.tool) && TOOLS.some((y) => y.id === x.tool)) seen.push(x.tool);
-    const ids = [...seen, 'forms', 'compress', 'merge', 'edit'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4);
+    const ids = [...seen.slice(0, 4), 'edit', 'forms', 'compress', 'merge', 'scan', 'jpg-to-pdf', 'split', 'protect'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
     quick.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: 'Quick tools' }), el('a', { href: '#/tools', class: 'hm-all' }, document.createTextNode(`${t('All tools')} (${TOOLS.length})`))),
       el('div', { class: 'hm-tools' }, ids.map((id) => { const x = TOOLS.find((y) => y.id === id); return el('a', { class: 'hm-tool', href: '#/' + id, 'data-tool': id, 'data-group': x.group }, el('span', { class: 'hm-tic' }, icon(x.icon, 24)), el('span', { class: 'hm-tx' }, el('span', { class: 'hm-tn', text: SHORT[id] || x.name }), el('span', { class: 'hm-tb', text: QUICK[id] || x.blurb }))); })));
   };
@@ -407,14 +430,20 @@ function dashHome() {
   const load = async () => {
     const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
     st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d }))].sort((a, b) => b.when - a.when);
-    st.ready = true; drawHero(); drawRecent(); drawQuick();
+    st.ready = true; if (!st.items.length && !usedN) setSays(0); drawHero(); drawRecent(); drawQuick();
   };
+  // Moosie's line: plain words, a different one each time the home opens. Which one comes next is remembered in this browser.
+  const set = trail.used(), usedN = TOOLS.filter((x) => set.has(x.id)).length, line = el('h1', { class: 'say-line' }); let at = 0;
+  try { at = +localStorage.getItem('pdfmoosie.line') || 0; localStorage.setItem('pdfmoosie.line', String(at + 1)); } catch { /* storage unavailable: the first line */ }
+  const setSays = (files) => { const says = sayings({ used: usedN, total: TOOLS.length, files }), o = files ? says[at % says.length] : says[0]; line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); };
   const page = el('div', { class: 'dash hm' }, pick,
-    el('div', { class: 'hm-main' },
-      el('div', { class: 'hm-hello' }, el('div', {}, el('p', { class: 'muted' }, el('span', { text: hello }), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), el('h1', {}, document.createTextNode(u.first_name || t('Welcome back')))), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' }))),
-      el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug),
-      hero),
-    el('div', { class: 'hm-side' }, recent, quick));
+    el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(`${t('Moosie to')} ${u.first_name || t('you')}`), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
+    el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' }))),
+    hero, quick, recent);
+  setSays(1);
+  let over = 0; const drops = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  page.addEventListener('dragenter', (e) => { if (drops(e)) { e.preventDefault(); over++; page.classList.add('dropping'); } }); page.addEventListener('dragover', (e) => { if (drops(e)) e.preventDefault(); });
+  page.addEventListener('dragleave', () => { if (over && !--over) page.classList.remove('dropping'); }); page.addEventListener('drop', (e) => { if (!drops(e)) return; e.preventDefault(); over = 0; page.classList.remove('dropping'); incoming([...e.dataTransfer.files], true); });
   drawHero(); drawRecent(); drawQuick(); load();
   return page;
 }

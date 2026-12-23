@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '7.0', date: '2026-12-22', announce: false, items: ["The signed-in home fills wide screens, shows real previews of your files, and greets you with a line from Moosie."] },
   { v: '6.9', date: '2026-12-22', announce: true, items: ["A new home when you are signed in: your latest file, recent files and quick tools on one screen, with separate Files and Tools pages and a tab bar on phones."] },
   { v: '6.8', date: '2026-12-22', announce: false, items: ["Visitor numbers in the administrator dashboard now count only real people."] },
   { v: '6.7', date: '2026-12-20', announce: false, items: ["Update messages and the notification bell are now only for people who are signed in."] },

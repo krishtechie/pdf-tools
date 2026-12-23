@@ -2,9 +2,16 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.5, December 23, 2026
+**Latest:** v7.6, December 23, 2026
 
 ## December 2026
+
+### v7.6 · Dec 23
+
+- A fresh home for your PDFs. The sky follows your day, pages open faster, tools are easier to find, and Settings has new accessibility options.
+- In Read PDF, pinch to zoom, and search also finds what you typed into form boxes.
+- On phones, tap Me for your account, storage, settings and sign out.
+- Pick your own sky, light by day and dark by night, or bigger text in Settings.
 
 ### v7.5 · Dec 23
 

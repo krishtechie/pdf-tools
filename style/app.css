@@ -1688,3 +1688,9 @@ body.is-signed .btn.primary{background:#102B60;border-color:#102B60;box-shadow:n
 @media (max-width:720px){.sec-log td.sec-who{grid-column:1/-1;overflow-wrap:anywhere}}
 .update-note .linkbtn{color:#dbe6ff;font-weight:600}.update-note .linkbtn:hover{color:#fff}
 @media (max-width:860px){.hm-hello .say-line{line-height:1.3;min-height:52px;text-wrap:balance}html[data-text] .hm-hello .say-line{min-height:0}}
+
+/* v7.6. A phone page is as tall as the screen less the top bar, so a short page has nothing to scroll */
+@media (max-width:860px){#main{min-height:calc(100vh - 57px);min-height:calc(100dvh - 57px)}body.landing #main,body.bare #main{min-height:100vh}body.is-signed:not(.landing):not(.bare){min-height:0}body[data-sky]{min-height:0}}
+.rd-field{position:absolute;pointer-events:none;border-radius:3px;background:rgba(255,214,10,.42);mix-blend-mode:multiply}.rd-field.cur{background:rgba(229,36,39,.32)}
+.rd-stage{touch-action:pan-x pan-y;overflow-anchor:none}.rd-stage.pinching :is(.textLayer,.rd-links,.rd-field){visibility:hidden}
+@media(max-width:700px){.rd-bar .rd-findrow{padding-right:4px}.rd-bar .rd-findrow .btn{border-color:transparent;min-height:36px;height:36px;width:38px}.rd-zoom{width:136px}}

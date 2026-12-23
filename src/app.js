@@ -698,7 +698,7 @@ function route() {
   const bare = !!tool && ['login', 'signup', 'forgot', 'reset', 'verify'].includes(tool.id);
   const dash = !tool && signedIn(); homeKind = tool ? '' : dash ? 'dash' : 'land';
   document.body.classList.toggle('landing', !tool && !dash); document.body.classList.toggle('bare', bare);
-  document.body.classList.remove('reading-focus');
+  document.body.classList.remove('reading-focus', 'reading-doc'); // the reader hides the top bar; leaving it always brings the bar back
   window.scrollTo(0, 0);
   homeWho = whoKey();
   syncTabbar(id); setSky(dash);
@@ -747,17 +747,18 @@ function foldHelp(help) {
 async function addRecentPicker(host) {
   const input = host.querySelector('.dropzone input[type=file]:not([capture])'); if (!input) return;
   const types = input.accept.toLowerCase().split(',').map((x) => x.trim()), fits = (x) => types.some((a) => a[0] === '.' ? x.name.toLowerCase().endsWith(a) : a === 'image/*' && /\.(jpe?g|png|webp|gif)$/i.test(x.name));
-  const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = docsNow(); if (docs) { const was = JSON.stringify(docs); savedDocs().then((d) => { if (JSON.stringify(d) !== was && host.isConnected && host.querySelector('.dropzone')) { host.querySelector('.pick-recent')?.remove(); host.classList.remove('has-recent'); addRecentPicker(host); } }).catch(() => {}); } else { docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ } }
+  const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = docsNow(); if (docs) { const was = JSON.stringify(docs); savedDocs().then((d) => { if (JSON.stringify(d) !== was && host.isConnected && host.querySelector('.dropzone')) { addRecentPicker(host); /* the old list stays until the new one is ready */ } }).catch(() => {}); } else { docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ } }
   const seen = new Set(), list = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, doc: d }))]
     .sort((a, b) => b.when - a.when).filter((x) => fits(x) && !seen.has(x.name + x.size) && seen.add(x.name + x.size)).slice(0, 4);
-  if (!list.length || !host.isConnected) return;
+  if (!host.isConnected || !host.querySelector('.dropzone')) return;
+  if (!list.length) { host.querySelector('.pick-recent')?.remove(); host.classList.remove('has-recent'); return; }
   const fileOf = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
   const box = el('section', { class: 'pick-recent', 'aria-label': 'Recent files' }, el('div', { class: 'hm-head' }, el('h2', { text: 'Or pick a recent file' }), el('a', { href: '#/files', class: 'hm-all', text: 'All files' })),
     list.map((x) => { const pic = el('span', { class: 'pr-page', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i', { class: 'short' })]), rd = readAt(x);
       const b = el('button', { type: 'button', class: 'pr-row', title: x.name, onclick: async () => { b.disabled = true; try { const f = await fileOf(x); if (!host.isConnected) return; setPending(f); route(); } catch (e) { b.disabled = false; toast(e); } } }, pic,
         el('span', { class: 'pr-tx' }, el('span', { class: 'pr-name' }, document.createTextNode(x.name)), el('span', { class: 'pr-when' }, rd ? el('span', { text: `Page ${rd.at} of ${rd.of}` }) : null, rd ? document.createTextNode(' · ') : null, el('span', { text: ago(x.when) }))));
       queueMicrotask(() => preview(x, pic, fileOf)); return b; }));
-  host.querySelector('.tool-body').after(box); host.classList.add('has-recent');
+  host.querySelector('.pick-recent')?.remove(); host.querySelector('.tool-body').after(box); host.classList.add('has-recent');
 }
 
 // The page title, description and address that a shared link or a browser tab shows. The plain HTML pages carry the same for search engines.

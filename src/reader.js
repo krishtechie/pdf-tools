@@ -62,7 +62,7 @@ export function reader(root) {
     panel = el('aside', { class: 'rd-panel', 'aria-label': 'Pages and bookmarks' }, tabs, thumbs, outlineBox);
     stage = el('div', { class: 'rd-stage' });
     const wrap = el('div', { class: 'rd' + (st.panel ? ' with-panel' : '') }, panel, stage);
-    body.replaceChildren(bar, wrap);
+    body.replaceChildren(bar, wrap); pinch();
 
     for (let n = 1; n <= total(); n++) {
       const page = await pdf.getPage(n);
@@ -84,7 +84,7 @@ export function reader(root) {
   }
 
   const alive = () => stage && stage.isConnected;
-  function cleanup() { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); document.body.classList.remove('reading-focus', 'reading-doc'); io?.disconnect(); thumbIo?.disconnect(); }
+  function cleanup() { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); if (!document.querySelector('.rd-stage')) document.body.classList.remove('reading-focus', 'reading-doc'); /* another document may already be open */ io?.disconnect(); thumbIo?.disconnect(); }
   function onKey(e) {
     if (!alive()) return cleanup();
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -137,7 +137,36 @@ export function reader(root) {
     for (const p of st.pages) if (p.near) paint(p);
     if (keepPage) goTo(here, true);
   }
-  function nudge(k) { const s = Math.max(0.25, Math.min(5, (st.scale / CSS_UNITS) * k)); st.zoom = String(s); if (![...ui.zoom.options].some((o) => o.value === st.zoom)) { let o = ui.zoom.querySelector('[data-custom]'); if (!o) { o = el('option', { 'data-custom': '1' }); ui.zoom.append(o); } o.value = st.zoom; o.textContent = Math.round(s * 100) + '%'; } ui.zoom.value = st.zoom; layout(true); }
+  // Zoom to an exact size and show it in the zoom list ("138%"), or back to fit width.
+  function setZoom(z) { st.zoom = z === 'width' ? z : String(z); if (z !== 'width' && ![...ui.zoom.options].some((o) => o.value === st.zoom)) { let o = ui.zoom.querySelector('[data-custom]'); if (!o) { o = el('option', { 'data-custom': '1' }); ui.zoom.append(o); } o.value = st.zoom; o.textContent = Math.round(z * 100) + '%'; } ui.zoom.value = st.zoom; }
+  function nudge(k) { setZoom(Math.max(0.25, Math.min(5, (st.scale / CSS_UNITS) * k))); layout(true); }
+
+  /* ----- pinch to zoom: two fingers on a phone or tablet, or a pinch on a laptop trackpad ----- */
+  const fitScale = () => Math.max(200, stage.clientWidth - 20) / vp(st.pages[0], 1).width;
+  function pinchStart(x, y) {
+    const at = st.pages.map((p) => [p, p.box.getBoundingClientRect()]).reduce((best, c) => { const gap = Math.max(c[1].top - y, y - c[1].bottom, 0); return !best || gap < best[2] ? [c[0], c[1], gap] : best; }, null);
+    return { p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale(), sizes: st.pages.map((p) => { const v = vp(p, 1); return [v.width, v.height]; }) };
+  }
+  // The drawn pages stretch with the fingers, and the spot between the fingers stays under them.
+  function pinchTo(g, scale, x, y) {
+    st.scale = Math.max(Math.min(g.fit, CSS_UNITS * 0.25), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
+    st.pages.forEach((p, i) => { p.box.style.width = Math.floor(g.sizes[i][0] * st.scale) + 'px'; p.box.style.height = Math.floor(g.sizes[i][1] * st.scale) + 'px'; p.stale = true; });
+    keepSpot(g, x, y);
+  }
+  function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
+  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); setZoom(st.scale <= g.fit * 1.04 ? 'width' : +(st.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
+  function pinch() {
+    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0;
+    const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
+    const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); };
+    const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
+    const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
+    stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
+    stage.addEventListener('touchmove', (e) => { if (!g || e.touches.length !== 2) return; e.preventDefault(); want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
+    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2) end(); });
+    stage.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari would zoom the whole site as well
+    let pad; stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); x = e.clientX; y = e.clientY; if (!g) { begin(); want = st.scale; } want *= Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 120); want = Math.max(CSS_UNITS * 0.2, Math.min(CSS_UNITS * 5, want)); raf ||= requestAnimationFrame(draw); clearTimeout(pad); pad = setTimeout(end, 180); }, { passive: false });
+  }
 
   async function paint(p) {
     if (p.busy || (!p.stale && st.rendered.has(p))) return;
@@ -187,7 +216,10 @@ export function reader(root) {
       const strs = items.map((x) => x.str); const eol = items.map((x) => x.hasEOL);
       // one string per page, remembering where each text piece starts so matches can be mapped back onto the page
       let s = ''; const starts = []; strs.forEach((t, k) => { starts.push(s.length); s += t; if (eol[k] && !/\s$/.test(t)) s += ' '; });
-      st.find.text[i] = { s: s.toLowerCase(), starts, lens: strs.map((t) => t.length) };
+      // What is typed into form boxes and added as text notes is not part of the page's own text, so it is read separately.
+      const fields = []; for (const a of await p.page.getAnnotations().catch(() => [])) { if ((a.annotationFlags & 2) || a.password) continue; const v = a.subtype === 'Widget' && ['Tx', 'Ch'].includes(a.fieldType) ? a.fieldValue : a.subtype === 'FreeText' ? a.contentsObj?.str : null, text = [].concat(v ?? []).join(' ').trim(); if (text && a.rect) fields.push({ s: text.toLowerCase(), rect: a.rect }); }
+      fields.sort((a, b) => b.rect[3] - a.rect[3] || a.rect[0] - b.rect[0]);
+      st.find.text[i] = { s: s.toLowerCase(), starts, lens: strs.map((t) => t.length), fields };
     }
     return st.find.text[i];
   }
@@ -195,7 +227,7 @@ export function reader(root) {
     q = q.trim().toLowerCase(); const f = st.find; f.q = q; f.hits = []; f.at = -1; const token = (f.token = {});
     if (q.length < 2) { ui.count.textContent = ''; st.pages.forEach(markPage); return; }
     ui.count.textContent = 'Searching…';
-    for (let i = 0; i < total(); i++) { const t = await pageText(i); if (f.token !== token) return; for (let at = t.s.indexOf(q); at >= 0; at = t.s.indexOf(q, at + q.length)) f.hits.push({ page: i, at }); }
+    for (let i = 0; i < total(); i++) { const t = await pageText(i); if (f.token !== token) return; for (let at = t.s.indexOf(q); at >= 0; at = t.s.indexOf(q, at + q.length)) f.hits.push({ page: i, at }); t.fields.forEach((x, k) => { if (x.s.includes(q)) f.hits.push({ page: i, field: k }); }); }
     if (!f.hits.length) { ui.count.textContent = 'No matches'; st.pages.forEach(markPage); return; }
     const from = f.hits.findIndex((h) => h.page >= st.cur - 1); f.at = from < 0 ? 0 : from; show();
   }
@@ -209,10 +241,12 @@ export function reader(root) {
   function markPage(p) {
     if (!p.divs) return; const f = st.find; const t = st.find.text[p.n - 1];
     p.divs.forEach((d, k) => { if (d.dataset.marked) { d.textContent = p.strs[k]; delete d.dataset.marked; } });
-    if (!f.q || !t || t.starts.length !== p.divs.length) return;
-    const cur = f.hits[f.at];
+    p.box.querySelectorAll('.rd-field').forEach((n) => n.remove()); if (!f.q || !t) return;
+    const cur = f.hits[f.at], v = vp(p, st.scale);
+    f.hits.forEach((h) => { if (h.page !== p.n - 1 || h.field === undefined) return; const [x1, y1, x2, y2] = v.convertToViewportRectangle(t.fields[h.field].rect); p.box.append(el('div', { class: 'rd-hit rd-field' + (h === cur ? ' cur' : ''), style: { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' } })); });
+    if (t.starts.length !== p.divs.length) return;
     f.hits.forEach((h) => {
-      if (h.page !== p.n - 1) return; const a = h.at, b = h.at + f.q.length;
+      if (h.page !== p.n - 1 || h.field !== undefined) return; const a = h.at, b = h.at + f.q.length;
       t.starts.forEach((s0, k) => { const s1 = s0 + t.lens[k]; if (s1 <= a || s0 >= b) return; (p.divs[k]._r ||= []).push([Math.max(a, s0) - s0, Math.min(b, s1) - s0, h === cur]); });
     });
     p.divs.forEach((d, k) => {

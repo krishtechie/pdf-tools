@@ -19,7 +19,9 @@ const all = () => [...releaseItems(), ...server.items.map((x) => ({ ...x, at: x.
 // Release notes are marked read on this device; account items (files, requests, alerts) are marked read on the account, so every device agrees.
 // A release note is read once the bell has been opened on that release or a later one. This goes by release number, not by the clock:
 // a note is stamped with the middle of its release day, so on the morning of a release "read at 9 am" used to count as older than the note, and the dot never cleared.
-const later = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); return x[0] !== y[0] ? x[0] > y[0] : (x[1] || 0) > (y[1] || 0); };
+// Release numbers have two or three parts: 7.6 is a release worth talking about, 7.6.1 a small fix after it.
+export const num = (v) => String(v).split('.').concat(0, 0).slice(0, 3).reduce((a, b) => a * 1000 + (Number(b) || 0), 0);
+const later = (a, b) => num(a) > num(b);
 const isNew = (x) => (x.local ? (store.get(READ) ? later(x.v, store.get(READ)) : x.at > (+store.get(SEEN) || 0)) : x.at > (server.seen || 0) * 1000);
 const unread = () => all().filter(isNew).length;
 async function fetchServer() { if (!auth.user || auth.offline) { server = { items: [], seen: 0 }; return; } try { server = await api('notifications'); } catch { /* keep what we had */ } }
@@ -86,7 +88,6 @@ async function afterUpdate() {
   const last = store.get(LAST); store.set(LAST, VERSION); if (!last || last === VERSION) return;
   for (let i = 0; !auth.ready && i < 50; i++) await new Promise((r) => setTimeout(r, 100)); // the account check starts a moment after the page
   try { await auth.ready; } catch { /* not signed in */ } if (!auth.user) return;
-  const num = (v) => v.split('.').map(Number).reduce((a, b) => a * 100 + b, 0);
   if (!RELEASES.some((r) => r.announce && num(r.v) > num(last) && num(r.v) <= num(VERSION))) return;
   let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
   const note = el('div', { class: 'toast info update-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', {}, document.createTextNode(`${t('PDFMoosie was updated to')} v${VERSION}`)), el('button', { type: 'button', class: 'linkbtn', text: "See what's new", onclick: () => { note.remove(); whatsNew(); } })),

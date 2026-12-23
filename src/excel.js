@@ -245,7 +245,7 @@ export async function xlsxToPdf(file, onProgress = () => {}) {
 // The Excel to PDF tool.
 export function excelToPdf(root) {
   const body = el('div', { class: 'tool-body' }); root.append(body);
-  const start = () => body.replaceChildren(dropzone({ accept: '.xlsx,.xlsm,.xls,.xlsb,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv', label: 'Select an Excel workbook', onFiles: async ([file]) => {
+  const start = () => body.replaceChildren(dropzone({ accept: '.xlsx,.xlsm,.xls,.xlsb,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv', label: 'Select an Excel file', onFiles: async ([file]) => {
     if (!file) return; if (!isXlsx(file)) { toast(new UserError(`"${file.name}" is not a spreadsheet. Excel to PDF opens .xlsx, .xls and .csv files.`)); return; }
     const prog = progressView('Turning your workbook into a PDF…'); body.replaceChildren(prog.node);
     try { const out = await xlsxToPdf(file, (f, label) => prog.set(f, label)); window.dispatchEvent(new CustomEvent('pdfmoosie:used'));

@@ -151,7 +151,7 @@ export async function layoutToPdf(holder, file, onProgress = () => {}) {
 // The Word to PDF tool.
 export function wordToPdf(root) {
   const body = el('div', { class: 'tool-body' }); root.append(body);
-  const start = () => body.replaceChildren(dropzone({ accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'Select a Word document', onFiles: async ([file]) => {
+  const start = () => body.replaceChildren(dropzone({ accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'Select a Word file', onFiles: async ([file]) => {
     if (!file) return; if (!isDocx(file)) { toast(new UserError(`"${file.name}" is not a Word .docx file.`)); return; }
     const prog = progressView('Turning your document into a PDF…'); body.replaceChildren(prog.node);
     try { const out = await docxToPdf(file, (f, label) => prog.set(f, label)); window.dispatchEvent(new CustomEvent('pdfmoosie:used'));

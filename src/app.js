@@ -18,7 +18,7 @@ import { guidesPage, guidePage, guideHead } from './guides.js';
 import { GUIDES } from './guides-data.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
-import { sayings } from './says.js';
+import { nextLine } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
 import { openPdfjs, renderPage, picGet, picPut, picKeep } from './core.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
@@ -377,6 +377,7 @@ function readAt(x) { try { const k = x.name + '.' + x.size, at = +localStorage.g
 const SHORT = { scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
 const QUICK = { 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
 
+let lastSay = null; // the line on screen: a quick redraw of the same visit keeps it
 // Signed-in home: a greeting, "Type what you want", one card for what matters most right now, a few recent files and quick tools.
 function dashHome() {
   const u = auth.user || {}, h = new Date().getHours(), hello = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening';
@@ -396,7 +397,7 @@ function dashHome() {
     if (!st.ready) { hero.className = 'hc'; hero.replaceChildren(el('p', { class: 'hc-meta', text: 'Loading your files…' })); return; }
     if (!items.length) {
       hero.className = 'hc start'; hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: 'Start here' }), el('h2', { class: 'hc-title', text: 'Open your first PDF' }), el('p', { class: 'hc-meta', text: 'It opens on your device. Nothing is uploaded.' }),
-        el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Choose a file' })))); return;
+        el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Select a file' })))); return;
     }
     if (due) {
       const max = u.keeps_files ? 0 : (u.retention_days || 30);
@@ -421,7 +422,7 @@ function dashHome() {
       el('div', { class: 'hm-cards' }, st.items.length ? rest.map((x) => { const pv = el('span', { class: 'hm-pv', 'aria-hidden': 'true' }, el('span', { class: 'hm-sheet' }, lines())); preview(x, pv.firstChild, fileOf);
         return el('button', { type: 'button', class: 'hm-card', title: x.name, onclick: () => open(x) }, pv, el('span', { class: 'hm-ic' }, fileIcon(x)), el('span', { class: 'hm-name' }, document.createTextNode(x.name)), el('span', { class: 'hm-when', text: ago(x.when) })); })
         : [['scan', 'camera', 'Scan paper', 'With your camera'], ['jpg-to-pdf', 'image', 'Photo to PDF', 'From your pictures']].map(([id, ic2, a, b]) => el('a', { class: 'hm-card try', href: '#/' + id }, el('span', { class: 'hm-pv big', 'aria-hidden': 'true' }, icon(ic2, 34)), el('span', { class: 'hm-ic' }, icon(ic2, 18)), el('span', { class: 'hm-name', text: a }), el('span', { class: 'hm-when', text: b }))),
-        el('button', { type: 'button', class: 'hm-drop' + (n >= 3 ? ' f4' : '') + (n >= 5 ? ' f6' : ''), onclick: () => pick.click() }, icon('file-plus', 28), el('span', { class: 'hm-dt', text: 'Drop a file here' }), el('span', { class: 'hm-when', text: 'or click to choose one' }))));
+        el('button', { type: 'button', class: 'hm-drop' + (n >= 3 ? ' f4' : '') + (n >= 5 ? ' f6' : ''), onclick: () => pick.click() }, icon('file-plus', 28), el('span', { class: 'hm-dt', text: 'Drop a file here' }), el('span', { class: 'hm-when', text: 'or click to select one' }))));
     recent.style.setProperty('--n4', String(Math.min(n, 3) + 1)); recent.style.setProperty('--n6', String(Math.min(n, 5) + 1));
   };
   const drawQuick = () => {
@@ -462,9 +463,10 @@ function dashHome() {
     if (!now || JSON.stringify(now) !== JSON.stringify(docs)) paint(docs, sure);
   };
   // Moosie's line: plain words, a different one each time the home opens. Which one comes next is remembered in this browser.
-  const set = trail.used(), usedN = TOOLS.filter((x) => set.has(x.id)).length, line = el('h1', { class: 'say-line' }); let at = 0;
-  try { at = +localStorage.getItem('pdfmoosie.line') || 0; localStorage.setItem('pdfmoosie.line', String(at + 1)); } catch { /* storage unavailable: the first line */ }
-  const setSays = (files) => { const says = sayings({ used: usedN, total: TOOLS.length, files }), o = files ? says[at % says.length] : says[0]; line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); };
+  const set = trail.used(), usedN = TOOLS.filter((x) => set.has(x.id)).length, line = el('h1', { class: 'say-line' });
+  // On phones the line always takes two lines of room, so nothing below it moves; a long one is set a little smaller to fit.
+  const setSays = (files) => { if (!lastSay || Date.now() - lastSay.when > 4000 || !files) lastSay = { when: Date.now(), o: nextLine({ used: usedN, total: TOOLS.length, phone: matchMedia('(max-width:860px)').matches, first: !files }) }; const o = lastSay.o;
+    line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); line.style.fontSize = ''; requestAnimationFrame(() => { if (!line.isConnected || !matchMedia('(max-width:860px)').matches) return; for (let px = 19; px >= 15; px--) { const st = getComputedStyle(line), rg = document.createRange(); rg.selectNodeContents(line); if (rg.getBoundingClientRect().height <= parseFloat(st.lineHeight) * 2.2) break; line.style.fontSize = px + 'px'; } }); };
   const page = el('div', { class: 'dash hm' }, pick,
     el('div', { class: 'hm-top' }, skyScene(), el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
     el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' })))),
@@ -602,7 +604,7 @@ function home() {
     el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'One cookie, only when you sign in, and it is not used to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
 
   const how = el('section', { class: 'v2-sec', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { text: 'Three steps, start to finish' }),
-    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Add your PDF', 'Drop it in, or choose a file from your device. Word and Excel files work too.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
+    el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Select your PDF', 'Drop it in, or choose a file from your device. Word and Excel files work too.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));
 
   const faq = el('section', { class: 'v2-sec v2-soft', id: 'faq' }, el('div', { class: 'wrap v2-split v2-faq' }, el('div', {}, el('h2', { text: 'Questions people ask first' }), el('p', { class: 'v2-sub' }, 'Something else? Write to ', el('a', { class: 'inline', href: 'mailto:' + SITE.contact }, document.createTextNode(SITE.contact)), '.')),
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
@@ -854,7 +856,8 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (window.pdfmoosieChecking) return; // Check for updates is running: it reports and restarts itself
     if (atHome()) window.pdfmoosieRestart(); else { fresh = true; readyNote(); } });
   // Away from the home page, a short note offers the restart instead of doing it, so work in progress is not lost.
-  function readyNote() { if (document.querySelector('.ready-note')) return; let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
+  // Only for signed-in people, and never over a sign-in or password form: a restart there would lose what was typed. Others get the new release the next time they open the home page.
+  function readyNote() { if (document.querySelector('.ready-note') || !auth.user || ['login', 'signup', 'forgot', 'reset', 'verify', 'keep-account'].includes(routeOf().id)) return; let host = document.getElementById('toasts'); if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
     const note = el('div', { class: 'toast info update-note ready-note' }, icon('sparkles', 20), el('span', { class: 'un-text' }, el('strong', { text: 'A new version of PDFMoosie is ready.' }), el('button', { type: 'button', class: 'linkbtn', text: 'Restart now', onclick: () => window.pdfmoosieRestart() })),
       el('button', { type: 'button', class: 'un-close', 'aria-label': t('Close'), onclick: () => note.remove() }, icon('x', 16)));
     host.append(note); }

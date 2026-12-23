@@ -29,12 +29,12 @@ export function organize(root) {
   let counter;
   const count = () => { if (counter) counter.textContent = `${st.pages.length} page${st.pages.length === 1 ? '' : 's'}`; };
   function render() {
-    if (!st.pages.length) { body.replaceChildren(dropzone({ accept: 'application/pdf,.pdf', multiple: true, onFiles: add, label: 'Select PDF files' })); return; }
+    if (!st.pages.length) { body.replaceChildren(dropzone({ accept: 'application/pdf,.pdf', multiple: true, onFiles: add, label: 'Select PDFs' })); return; }
     const grid = gridNode = el('div', { class: 'pg-grid' }, st.pages.map(card));
     window.Sortable.create(grid, { animation: 150, delay: 120, delayOnTouchOnly: true, filter: '.btn', preventOnFilter: false, onEnd: () => { st.pages = [...grid.children].map((n) => n._page); } });
     counter = el('span', { class: 'muted' });
     const bar = el('div', { class: 'toolbar' }, picker,
-      btn('Add PDF', { class: 'ghost', icon: 'plus', onclick: () => picker.click() }),
+      btn('Add PDFs', { class: 'ghost', icon: 'plus', onclick: () => picker.click() }),
       btn('Blank page', { class: 'ghost', icon: 'file-plus', title: 'Add a blank page at the end, then drag it into place', onclick: addBlank }),
       btn('Rotate all', { class: 'ghost', icon: 'rotate-cw', onclick: () => st.pages.forEach((p) => { p.rot = (p.rot + 90) % 360; spin(p); }) }),
       counter, el('div', { class: 'spacer' }),

@@ -173,7 +173,7 @@ export function watermark(root) {
         font = await doc.embedFont(StandardFonts.HelveticaBold); s = num(size, 54, 6, 300);
         if (!canEncode(font, label)) throw new UserError('The watermark text has characters this font does not support. Use an image watermark instead.');
       } else {
-        if (!imgFile) throw new UserError('Choose an image for the watermark.');
+        if (!imgFile) throw new UserError('Select an image for the watermark.');
         const b = new Uint8Array(await imgFile.arrayBuffer());
         img = /png$/i.test(imgFile.type) ? await doc.embedPng(b) : await doc.embedJpg(b);
       }
@@ -428,7 +428,7 @@ export function imagesToPdf(root, { scan } = {}) {
   let sizeSel, orient, margin;
   const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
   fileTool(root, {
-    kind: 'image', multiple: true, accept: 'image/*,.tif,.tiff,.heic,.heif', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : ({ png: 'Select PNG images', webp: 'Select WebP images', gif: 'Select GIF images', bmp: 'Select BMP images', tiff: 'Select TIFF files', heic: 'Select HEIC photos' })[routeOf().preset.from] || 'Select images',
+    kind: 'image', multiple: true, accept: 'image/*,.tif,.tiff,.heic,.heif', action: 'Create PDF', pickLabel: scan ? 'Add photos or scans' : ({ png: 'Select PNG images', webp: 'Select WebP images', gif: 'Select GIF images', bmp: 'Select BMP images', tiff: 'Select TIFF images', heic: 'Select HEIC images' })[routeOf().preset.from] || 'Select images',
     dropExtra: (add) => { const cam = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => { const f = [...cam.files]; cam.value = ''; if (f.length) add(f); } }); return el('div', { class: 'dz-extra' }, cam, btn('Use camera', { class: scan ? 'primary' : 'ghost', icon: 'camera', onclick: () => cam.click() })); },
     options() {
       sizeSel = select([['fit', 'Same size as image'], ['a4', 'A4'], ['letter', 'US Letter']], scan ? 'a4' : 'fit');

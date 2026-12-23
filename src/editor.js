@@ -642,7 +642,7 @@ function signatureDialog() {
   const result = () => {
     if (mode === 'saved') { toast(new UserError('Tap a saved signature to use it.')); return undefined; }
     if (mode === 'upload') {
-      if (!upload) { toast(new UserError('Choose an image of your signature.')); return undefined; }
+      if (!upload) { toast(new UserError('Select an image of your signature.')); return undefined; }
       if (remember.checked) { const fr = new FileReader(); fr.onload = () => keep(fr.result); fr.readAsDataURL(upload); }
       return upload;
     }

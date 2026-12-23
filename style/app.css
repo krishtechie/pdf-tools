@@ -1683,3 +1683,8 @@ body.is-signed .btn.primary{background:#102B60;border-color:#102B60;box-shadow:n
 .me-legal{display:flex;justify-content:center;gap:8px}.me-legal a{padding:10px 14px;color:var(--muted);font-size:14px;text-decoration:none}.bell-scrim{display:none}
 .bell-item .bi-body{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:720px){.bell-scrim{display:block;position:fixed;inset:0;z-index:110;background:rgba(8,18,44,.32)}.bell-pop{box-shadow:0 -10px 40px rgba(8,18,44,.2)}.me-row{min-height:54px;padding:8px 0}}
+
+/* v7.5. A long email gets the full width in the security log on phones */
+@media (max-width:720px){.sec-log td.sec-who{grid-column:1/-1;overflow-wrap:anywhere}}
+.update-note .linkbtn{color:#dbe6ff;font-weight:600}.update-note .linkbtn:hover{color:#fff}
+@media (max-width:860px){.hm-hello .say-line{line-height:1.3;min-height:52px;text-wrap:balance}html[data-text] .hm-hello .say-line{min-height:0}}

@@ -570,7 +570,7 @@ export function fileTool(root, cfg) {
 
   function render() {
     if (!st.files.length) {
-      body.replaceChildren(dropzone({ accept, multiple: cfg.multiple, onFiles: add, label: cfg.pickLabel || (cfg.multiple ? 'Select PDF files' : 'Select a PDF file'), extra: cfg.dropExtra?.(add) }));
+      body.replaceChildren(dropzone({ accept, multiple: cfg.multiple, onFiles: add, label: cfg.pickLabel || (cfg.multiple ? 'Select PDFs' : 'Select a PDF'), extra: cfg.dropExtra?.(add) }));
       return;
     }
     const list = el('div', { class: 'file-list' }, st.files.map(fileRow));

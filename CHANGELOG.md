@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.4, December 23, 2026
+**Latest:** v7.5, December 23, 2026
 
 ## December 2026
+
+### v7.5 · Dec 23
+
+- The words are the same everywhere: you select a file, in every tool.
+- The "new version" message only shows when you are signed in, and never over a sign-in or password form.
+- Moosie has more than 60 lines to say now, always on two lines, with no repeats until you have seen them all.
 
 ### v7.4 · Dec 23
 

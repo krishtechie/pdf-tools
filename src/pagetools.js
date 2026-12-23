@@ -31,7 +31,7 @@ export function deletePages(root) {
     action: 'Delete pages',
     options([f]) { pick = pagePicker(f, { verb: 'will be removed', mark: 'pp-del' }); return pick.node; },
     async run([f], prog) {
-      if (!pick.chosen.size) throw new UserError('Choose at least one page to delete.');
+      if (!pick.chosen.size) throw new UserError('Select at least one page to delete.');
       if (pick.chosen.size >= f.pages) throw new UserError('A PDF needs at least one page. Leave at least one page unmarked.');
       prog(0.2, 'Removing pages');
       const src = await libLoad(f); const keep = [...Array(f.pages).keys()].filter((i) => !pick.chosen.has(i));
@@ -47,7 +47,7 @@ export function extractPages(root) {
     action: 'Extract pages',
     options([f]) { pick = pagePicker(f, { verb: 'will be kept', mark: 'pp-keep' }); how = select([['one', 'All chosen pages in one PDF'], ['each', 'One file per page']], 'one'); return el('div', {}, grid(field('Save as', how)), pick.node); },
     async run([f], prog) {
-      if (!pick.chosen.size) throw new UserError('Choose at least one page to extract.');
+      if (!pick.chosen.size) throw new UserError('Select at least one page to extract.');
       const src = await libLoad(f); const pages = [...pick.chosen].sort((a, b) => a - b); const base = baseName(f.name);
       if (how.value === 'one') { const out = await PDFDocument.create(); (await out.copyPages(src, pages)).forEach((p) => out.addPage(p)); return [await pdfResult(out, base + '-extracted.pdf')]; }
       const results = [];
@@ -70,7 +70,7 @@ export function insertPages(root) {
       const otherPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: async () => { const file = otherPick.files[0]; otherPick.value = ''; if (!file) return;
         try { other = await readPdf(file); otherName.textContent = `${other.name} · ${other.pages} ${t(other.pages === 1 ? 'page' : 'pages')}`; } catch (e) { other = null; toast(e); } } });
       const fc = field('How many blank pages', count), fa = field('After page', after, `${t('This document has')} ${f.pages} ${t(f.pages === 1 ? 'page' : 'pages')}.`);
-      const fo = el('div', { class: 'field ins-other' }, otherPick, btn('Choose a PDF to insert', { class: 'ghost', icon: 'file-plus', onclick: () => otherPick.click() }), otherName);
+      const fo = el('div', { class: 'field ins-other' }, otherPick, btn('Select a PDF to insert', { class: 'ghost', icon: 'file-plus', onclick: () => otherPick.click() }), otherName);
       const sync = () => { fc.hidden = what.value !== 'blank'; fo.hidden = what.value !== 'pdf'; fa.hidden = where.value !== 'after'; };
       what.addEventListener('change', sync); where.addEventListener('change', sync); sync();
       return grid(field('Insert', what), fc, fo, field('Where', where), fa);
@@ -80,7 +80,7 @@ export function insertPages(root) {
       const src = await libLoad(f); const out = await PDFDocument.create();
       const mine = await out.copyPages(src, [...Array(f.pages).keys()]);
       let added;
-      if (what.value === 'pdf') { if (!other) throw new UserError('Choose the PDF to insert first.'); prog(0.3, 'Adding pages'); const o = await libLoad(other); added = await out.copyPages(o, [...Array(other.pages).keys()]); }
+      if (what.value === 'pdf') { if (!other) throw new UserError('Select the PDF to insert first.'); prog(0.3, 'Adding pages'); const o = await libLoad(other); added = await out.copyPages(o, [...Array(other.pages).keys()]); }
       else { const n = Math.min(200, Math.max(1, Math.round(+count.value || 1))); const ref = mine[Math.max(0, at - 1)] || mine[0]; const { width, height } = ref.getSize(); added = Array.from({ length: n }, () => [width, height]); }
       [...mine.slice(0, at), ...added, ...mine.slice(at)].forEach((p) => out.addPage(p));
       return [await pdfResult(out, baseName(f.name) + '-pages-inserted.pdf')];
@@ -97,7 +97,7 @@ export function textToPdf(root) {
   const font = select(Object.entries(FONTS).map(([k, [label]]) => [k, label]), 'sans');
   const size = el('input', { class: 'input', type: 'number', value: 11, min: 6, max: 36, step: 1, inputMode: 'numeric' });
   const page = select([['a4', 'A4'], ['letter', 'US Letter']], 'letter'), margin = select([['36', 'Narrow'], ['54', 'Normal'], ['72', 'Wide']], '54');
-  const panel = el('div', { class: 'panel' }, el('div', { class: 'row' }, pick, btn('Open a text file', { class: 'ghost', icon: 'file-text', onclick: () => pick.click() })), area,
+  const panel = el('div', { class: 'panel' }, el('div', { class: 'row' }, pick, btn('Select a text file', { class: 'ghost', icon: 'file-text', onclick: () => pick.click() })), area,
     el('div', { class: 'options' }, grid(field('Font', font), field('Text size', size), field('Page size', page), field('Margins', margin))),
     el('div', { class: 'row gap end' }, btn('Create PDF', { class: 'primary big run', onclick: run })));
   body.append(panel);

@@ -51,7 +51,7 @@ export function comparePdf(root) {
   const body = el('div', { class: 'tool-body' }); root.append(body); const docs = [null, null];
   const slot = (i, title, hint) => {
     const info = el('div', { class: 'cmp-info' }); const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; take(i, f); } });
-    const card = el('div', { class: 'cmp-slot', 'data-slot': i }, el('h3', { text: title }), el('p', { class: 'muted', text: hint }), info, pick, btn('Choose PDF', { class: 'ghost', icon: 'file-plus', onclick: () => pick.click() }));
+    const card = el('div', { class: 'cmp-slot', 'data-slot': i }, el('h3', { text: title }), el('p', { class: 'muted', text: hint }), info, pick, btn('Select a PDF', { class: 'ghost', icon: 'file-plus', onclick: () => pick.click() }));
     bindDrop(card, (f) => take(i, f));
     card.paint = () => { const d = docs[i]; info.replaceChildren(d ? el('div', { class: 'cmp-file' }, icon('file-text', 20), el('span', {}, el('strong', {}, document.createTextNode(d.name)), el('span', { class: 'muted' }, document.createTextNode(` · ${d.pages} ${t(d.pages === 1 ? 'page' : 'pages')}`)))) : null); card.classList.toggle('filled', !!d); };
     return card;

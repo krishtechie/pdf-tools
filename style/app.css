@@ -1558,11 +1558,11 @@ html[data-theme=dark] body[data-sky=afternoon]{--sky1:#08303d;--sky2:#0c4a59;--s
   html:not([data-theme=dark]) body[data-sky=morning] #top#top .brand .logo-s{display:none}html:not([data-theme=dark]) body[data-sky=morning] #top#top .brand .logo-l{display:block}
   .hm-top{display:grid;gap:12px;position:relative;z-index:1;padding-bottom:10px}
   .hm-top .sky{display:block;position:absolute;z-index:-1;left:-14px;right:-14px;top:-18px;bottom:-54px;overflow:hidden;background:linear-gradient(180deg,var(--sky1),var(--sky2) 48%,var(--sky3))}
-  .sky svg{position:absolute;inset:0;width:100%;height:100%}body[data-sky=night] .sky svg{-webkit-mask-image:linear-gradient(transparent 16px,#000 64px);mask-image:linear-gradient(transparent 16px,#000 64px)}.sky-far{fill:var(--far)}.sky-near{fill:var(--near)}.sky-sun{fill:var(--sun);opacity:.92}.sky-stars,.sky-lights{display:none}
-  body[data-sky=night] :is(.sky-stars,.sky-lights){display:inline}body[data-sky=night] .sky-sun{display:none}
+  .sky svg{position:absolute;inset:0;width:100%;height:100%}body[data-sky=night] .sky svg{-webkit-mask-image:linear-gradient(transparent 16px,#000 64px);mask-image:linear-gradient(transparent 16px,#000 64px)}.sky-far{fill:var(--far)}.sky-near{fill:var(--near)}.sky-sun{position:absolute;top:28px;right:30px;width:52px;height:52px;border-radius:50%;background:var(--sun);opacity:.92}.sky-stars,.sky-lights{display:none}
+  body[data-sky=night] :is(.sky-stars,.sky-lights){display:inline}body[data-sky=plain] .sky-sun{display:none}body[data-sky=night] .sky-sun{display:none}
   body[data-sky] #top .umenu-btn .avatar{background:#fff;color:#102B60}
   html:not([data-theme=dark]) body[data-sky=morning] #top .umenu-btn .avatar{background:#102B60;color:#fff}
-  .hm-hello .say-line{color:var(--say);font-size:20px;padding-right:56px}body[data-sky]:is([data-sky=night]) .say-line{padding-right:0}.hm-hello .say-who{color:var(--who);font-size:13px}
+  .hm-hello .say-line{color:var(--say);font-size:20px;padding-right:78px}body[data-sky]:is([data-sky=night]) .say-line{padding-right:0}.hm-hello .say-who{color:var(--who);font-size:13px}
   .hm-top .hm-ask{border-color:transparent;border-radius:15px;box-shadow:0 6px 18px rgba(10,26,64,.14)}
   .hm>.hm-quick{order:1;position:relative;z-index:1}.hm>.hc{order:2}.hm>.hm-recent{order:3}
   .hm-quick .hm-head{display:none}.hm-quick .hm-tools{border:0;border-radius:20px;padding:14px 4px 11px;box-shadow:0 10px 26px rgba(16,43,96,.13)}.hm-tool:nth-child(n+5){display:none}.hm-tic{width:52px;height:52px;border-radius:17px}.hm-tic svg{width:23px;height:23px}.hm-tn{font-size:12.5px;white-space:nowrap}
@@ -1642,3 +1642,17 @@ body:not(.is-signed) .sky-line{display:none!important}
 @media (max-width:720px){.set-line{padding:14px 0}.set-row{padding:14px 0}}
 @media (max-width:720px){html[data-text] .tool-filter{margin-left:0!important;margin-right:0!important}}
 @media (max-width:720px){html[data-text] .set-line:has(.seg-btn:nth-child(4)){flex-wrap:wrap}html[data-text] .sky-picks{gap:5px}html[data-text] .sky-pick{width:37px;height:37px}}
+
+/* v7.3. Pull to refresh in the installed app: no white gap, the sky's own colour behind, and a navy arrow */
+html.app-pull{overscroll-behavior-y:none}html.app-pull body{overscroll-behavior-y:none}
+@media (max-width:860px){html:has(body[data-sky=morning]){background:#fce9cf}html:has(body[data-sky=afternoon]){background:#0c4759}html:has(body[data-sky=evening]){background:#1d2a66}html:has(body[data-sky=night]){background:#0a1a40}html:has(body[data-sky=plain]){background:#102B60}
+html[data-theme=dark]:has(body[data-sky=morning]){background:#1b2142}html[data-theme=dark]:has(body[data-sky=afternoon]){background:#08303d}html[data-theme=dark]:has(body[data-sky=plain]){background:#0b1c40}
+  body[data-sky]{background:var(--bg);min-height:100vh}
+  .hc:not(:has(.hc-bar))::before{grid-row:2/4}.hc:not(:has(.hc-bar)) :is(.hc-page,.hc-acts){grid-row:2/4!important}.hm .hc:not(:has(.hc-bar)) .hc-title{margin-top:11px!important}
+  .hc:not(:has(.hc-title))::before{grid-row:1/2}
+  .profile-pic{flex-wrap:nowrap;align-items:flex-start;gap:14px}.profile-pic>div:last-child{min-width:0}.profile-pic .row{gap:8px;flex-wrap:wrap}.profile-pic .btn{padding-left:12px;padding-right:12px}}
+#ptr.ready{color:#102B60;background:#fff}#ptr:not(.ready){color:#7b86a3}html[data-theme=dark] #ptr.ready{color:#a9c3ff;background:var(--card)}
+.hc-page img,.hm-sheet img,.pr-page img{animation:pic-in .18s ease-out}@keyframes pic-in{from{opacity:0}}
+.one-line{white-space:nowrap}
+@media (max-width:860px){.tools-page .tool-filter{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
+body.is-signed .btn.primary{background:#102B60;border-color:#102B60;box-shadow:none}body.is-signed .btn.primary:hover{background:#1b3a7a;border-color:#1b3a7a}html[data-theme=dark] body.is-signed .btn.primary{background:#2a4a8c;border-color:#2a4a8c}html[data-theme=dark] body.is-signed .btn.primary:hover{background:#3558a3}

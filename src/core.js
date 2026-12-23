@@ -394,7 +394,18 @@ export async function askName(current) {
   return v && v !== current ? v : null;
 }
 export async function recentDelete(id) { try { await tx('readwrite', (s) => s.delete(id)); } catch { /* ignore */ } }
-export async function recentClear() { try { await tx('readwrite', (s) => s.clear()); } catch { /* ignore */ } }
+export async function recentClear() { try { await tx('readwrite', (s) => s.clear()); } catch { /* ignore */ } await picClear(); }
+
+// Small first-page pictures for the home screen, kept in this browser so they show at once next time.
+// They follow the same switch as recent files, and are cleared with them: on sign-out, or when the switch is turned off.
+const PIC_MAX = 40;
+const pics = (mode, fn) => new Promise((res, rej) => { const rq = indexedDB.open('pdfmoosie-pics', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('pics', { keyPath: 'key' }); rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const db = rq.result, t = db.transaction('pics', mode), out = fn(t.objectStore('pics')); t.oncomplete = () => { db.close(); res(out?.result); }; t.onerror = t.onabort = () => { db.close(); rej(t.error); }; }; });
+export async function picGet(key) { if (!getSetting('recent', true)) return null; try { return (await pics('readonly', (s) => s.get(key)))?.src ?? null; } catch { return null; } }
+export async function picPut(key, src) { if (!getSetting('recent', true)) return; try { await pics('readwrite', (s) => s.put({ key, src, when: Date.now() })); const all = await pics('readonly', (s) => s.getAll()); if (all.length > PIC_MAX) { const old = all.sort((a, b) => a.when - b.when).slice(0, all.length - PIC_MAX); await pics('readwrite', (s) => { old.forEach((x) => s.delete(x.key)); }); } } catch { /* storage unavailable */ } }
+export async function picClear() { try { await pics('readwrite', (s) => s.clear()); } catch { /* ignore */ } }
+// Forget pictures of files that are no longer there.
+export async function picKeep(keys) { try { const have = await pics('readonly', (s) => s.getAllKeys()), gone = have.filter((k) => !keys.has(k)); if (gone.length) await pics('readwrite', (s) => { gone.forEach((k) => s.delete(k)); }); } catch { /* ignore */ } }
 
 // A file handed from one screen to the next tool (used by "Open in editor" on recent files).
 let pending = null;

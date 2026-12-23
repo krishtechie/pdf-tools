@@ -17,6 +17,6 @@ export function skyScene() {
   box.innerHTML = `<svg viewBox="0 0 415 300" preserveAspectRatio="xMidYMax slice"><defs><filter id="sky-soft" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="15"/></filter></defs>
 <g class="sky-stars" fill="#fff" opacity=".65">${stars}</g>
 <g class="sky-lights" filter="url(#sky-soft)" fill="none" stroke-width="28" opacity=".5"><path d="M-20 175C90 85 170 215 290 115S420 100 450 85" stroke="#36d6a0"/><path d="M-20 205C110 140 220 230 440 135" stroke="#4f7cf0"/></g>
-<circle class="sky-sun" cx="356" cy="112" r="28"/><path class="sky-far" d="${row(13, 36, 6, 66, 37, 5, 12)}"/><path class="sky-near" d="${row(10, 50, -4, 44, 53, 4, 11)}"/></svg>`;
+<path class="sky-far" d="${row(13, 36, 6, 66, 37, 5, 12)}"/><path class="sky-near" d="${row(10, 50, -4, 44, 53, 4, 11)}"/></svg><i class="sky-sun"></i>`;
   return box;
 }

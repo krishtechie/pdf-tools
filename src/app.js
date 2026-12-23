@@ -20,7 +20,7 @@ import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { sayings } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
-import { openPdfjs, renderPage } from './core.js';
+import { openPdfjs, renderPage, picGet, picPut, picKeep } from './core.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 import { VERSION as APP_VERSION } from './version.js';
 
@@ -171,7 +171,7 @@ function moosieStage() {
 
 // Settings: appearance, language and the two privacy switches. Kept on this device.
 function settingsPage(root) {
-  const T = window.PDFMoosieTheme; const LOOKS = [['auto', 'Same as my device', 'monitor'], ['day', 'Light by day, dark by night', 'sun-moon'], ['light', 'Always light', 'sun'], ['dark', 'Always dark', 'moon']], look = el('span', { class: 'muted', 'aria-live': 'polite' });
+  const T = window.PDFMoosieTheme; const LOOKS = [['auto', 'Like my device', 'monitor'], ['day', 'Day and night', 'sun-moon'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']], look = el('span', { class: 'muted one-line', 'aria-live': 'polite' });
   const theme = segmented(LOOKS, T.choice(), (v) => T.set(v), 'Appearance'), named = () => { theme.set(T.choice()); look.textContent = t(LOOKS.find(([v]) => v === T.choice())[1]); }; named(); window.addEventListener('pdfmoosie:theme', named);
   const toggle = (key, def, label, hint, after) => { const c = el('input', { type: 'checkbox', checked: getSetting(key, def), onchange: () => { setSetting(key, c.checked); after?.(c.checked); } }); return el('label', { class: 'check set-row' }, c, el('span', {}, el('strong', { text: label }), el('span', { class: 'muted', text: hint }))); };
   // The sky on the phone's home screen: follow the clock, or always the same one.
@@ -347,20 +347,24 @@ const ASK = [[/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf']
   [/\bword\b/, 'word-to-pdf'], [/\bexcel\b/, 'excel-to-pdf'], [/\b(powerpoint|ppt|slides)\b/, 'pdf-to-ppt'], [/\bcompare\b/, 'compare']];
 
 // A small picture of a file's first page. Files on this device always; saved files up to 3 MB, or 1 MB on a phone and never with Data Saver on.
-// Pictures are kept for this visit only, never stored.
+// Each picture is made once and kept in this browser, so next time it shows at once.
 const previews = new Map();
 let previewLine = Promise.resolve();
+const picKey = (x) => x.kind === 'cloud' ? 'c' + x.doc.id + '.' + x.size : 'l' + x.when + x.name;
 function preview(x, box, fileOf) {
-  const key = x.kind === 'cloud' ? 'c' + x.doc.id : 'l' + x.when + x.name, put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'); };
+  const key = picKey(x), put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'); };
   if (previews.has(key)) { queueMicrotask(() => put(previews.get(key))); return; }
   const picture = /\.(jpe?g|png|webp|gif)$/i.test(x.name); if (!picture && !/\.pdf$/i.test(x.name)) return;
+  picGet(key).then((kept) => { if (kept !== null) { previews.set(key, kept); put(kept); return; } makePreview(x, box, fileOf, key, put, picture); });
+}
+function makePreview(x, box, fileOf, key, put, picture) {
   if (x.size > 25e6 || (x.kind === 'cloud' && (x.size > (matchMedia('(max-width:860px)').matches ? 1e6 : 3e6) || navigator.connection?.saveData))) return;
   previewLine = previewLine.then(async () => {
     if (!box.isConnected) return; if (previews.has(key)) return put(previews.get(key));
-    let src = null; try { const f = await fileOf(x), c = document.createElement('canvas');
+    let src = null, got = false; try { const f = await fileOf(x), c = document.createElement('canvas'); got = true;
       if (picture) { const b = await createImageBitmap(f), k = Math.min(1, 360 / b.width); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); src = c.toDataURL('image/webp', 0.8); }
       else { const pdf = await openPdfjs(new Uint8Array(await f.arrayBuffer())); try { src = (await renderPage(pdf, 1, { width: 360 })).canvas.toDataURL('image/webp', 0.8); } finally { pdf.destroy?.(); } } } catch { /* locked, damaged or offline: the drawn page stays */ }
-    previews.set(key, src); put(src);
+    previews.set(key, src); put(src); if (got) picPut(key, src || ''); // an empty one means: no picture can be made, do not fetch it again
   });
 }
 
@@ -449,6 +453,7 @@ function dashHome() {
   const load = async () => {
     const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
     st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d }))].sort((a, b) => b.when - a.when);
+    if (!auth.offline) picKeep(new Set(st.items.map(picKey)));
     st.ready = true; if (!st.items.length && !usedN) setSays(0); drawHero(); drawRecent(); drawQuick();
   };
   // Moosie's line: plain words, a different one each time the home opens. Which one comes next is remembered in this browser.
@@ -825,6 +830,7 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
 
 // Pull down from the top to refresh. Only in the installed app, where browsers do not provide the gesture themselves.
 if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+  document.documentElement.classList.add('app-pull');
   const tip = el('div', { id: 'ptr', 'aria-hidden': 'true' }, icon('refresh-cw', 22)); document.body.append(tip); let y0 = null, pull = 0;
   // A swipe that starts on something that scrolls sideways (tab bars, wide tables), or that moves more sideways than down, is never a pull.
   const sideways = (n) => { for (; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };

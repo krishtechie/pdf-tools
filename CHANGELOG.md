@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.2, December 23, 2026
+**Latest:** v7.3, December 23, 2026
 
 ## December 2026
+
+### v7.3 · Dec 23
+
+- Home opens faster on phones: file pictures are kept on your device and show at once.
+- Pulling down to refresh keeps the sky in view, the sun is whole again, and Settings no longer jumps when you change the look.
 
 ### v7.2 · Dec 23
 

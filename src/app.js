@@ -355,7 +355,7 @@ const QUICK = { 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split
 
 // Signed-in home: a greeting, "Type what you want", one card for what matters most right now, a few recent files and quick tools.
 function dashHome() {
-  const u = auth.user || {};
+  const u = auth.user || {}, h = new Date().getHours(), hello = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening';
   const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*,.heic,.docx,.xlsx', multiple: true, hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; incoming(f, true); } });
   const st = { items: [] };
   const isPdf = (x) => /\.pdf$/i.test(x.name);
@@ -437,7 +437,7 @@ function dashHome() {
   try { at = +localStorage.getItem('pdfmoosie.line') || 0; localStorage.setItem('pdfmoosie.line', String(at + 1)); } catch { /* storage unavailable: the first line */ }
   const setSays = (files) => { const says = sayings({ used: usedN, total: TOOLS.length, files }), o = files ? says[at % says.length] : says[0]; line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); };
   const page = el('div', { class: 'dash hm' }, pick,
-    el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(`${t('Moosie to')} ${u.first_name || t('you')}`), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
+    el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
     el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' }))),
     hero, quick, recent);
   setSays(1);

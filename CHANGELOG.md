@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.0, December 22, 2026
+**Latest:** v7.1, December 22, 2026
 
 ## December 2026
+
+### v7.1 · Dec 22
+
+- The signed-in home greets you by name again, above Moosie's line.
+- The Tools page on phones is tidier: no more ticks under the names, and icons line up.
+- The bottom bar on phones leaves room for round screen corners.
 
 ### v7.0 · Dec 22
 

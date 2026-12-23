@@ -58,7 +58,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], 'keep-account': ['Keep your account', keepAccountPage, 'shield-check'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
+  account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
@@ -72,7 +72,7 @@ function setNav(g, open, keep = true) {
   if (keep) try { localStorage.setItem(NAVKEY, JSON.stringify([...navOpen])); } catch { /* storage unavailable */ }
   const head = nav.querySelector(`.nav-group[data-group="${g}"]`); if (!head) return; head.setAttribute('aria-expanded', String(open)); head.nextElementSibling.hidden = !open;
 }
-nav.append(el('a', { class: 'nav-link nav-home', href: '#/', 'data-id': '' }, icon('layout-grid', 17), el('span', { text: 'Home' })), el('a', { class: 'nav-link', href: '#/guides', 'data-id': 'guides' }, icon('book-open', 17), el('span', { text: 'Guides' })));
+nav.append(el('a', { class: 'nav-link nav-home', href: '#/', 'data-id': '' }, icon('layout-grid', 17), el('span', { text: 'Home' })), el('a', { class: 'nav-link nav-files', href: '#/files', 'data-id': 'files' }, icon('folder', 17), el('span', { text: 'Your files' })), el('a', { class: 'nav-link', href: '#/guides', 'data-id': 'guides' }, icon('book-open', 17), el('span', { text: 'Guides' })));
 for (const g of GROUPS) {
   // Each kind of tool is a section that folds away, so the menu stays short. Open sections are remembered on this device.
   const items = el('div', { class: 'nav-items', id: 'nav-' + g.toLowerCase(), hidden: !navOpen.has(g) }, TOOLS.filter((x) => x.group === g).map((x) => el('a', { class: 'nav-link', href: '#/' + x.id, 'data-id': x.id }, icon(x.icon, 17), el('span', { text: x.name }))));
@@ -198,11 +198,9 @@ function toolGrid(aic) {
 }
 
 const ic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
-// Signed-in home: quick actions, a few numbers, every file in one list, then every tool.
-function dashboard() {
-  const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => openInEditor(pick.files[0]) });
-  const readPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: () => { if (readPick.files[0]) { setPending(readPick.files[0]); location.hash = '#/read'; } } });
-  const [chips, grid] = toolGrid(ic);
+// Your files: every file in one list, with search, sort, selection and, on phones, swipe for Share or Delete.
+function filesPage() {
+  const grid = el('div'); // the tools grid now lives on the Tools page
   const st = { q: '', sort: 'new', where: 'all', shown: 8, items: [], ready: false, sel: new Set(), menu: null };
   const tiles = el('div', { class: 'dash-tiles' }), soon = el('div', { class: 'dash-soon', hidden: true }), rows = el('div', { class: 'ftable', role: 'table', 'aria-label': 'Your files' });
   const daysLeft = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
@@ -268,7 +266,7 @@ function dashboard() {
     rows.replaceChildren(...[head, ...(list.length ? visible.map((x) => {
       const tool = TOOLS.find((y) => y.id === x.tool), d = daysLeft(x);
       const item = (label, name, fn, cls = '') => el('button', { type: 'button', class: 'umenu-item ' + cls, role: 'menuitem', onclick: async () => { st.menu = null; draw(); try { await fn(); } catch (e) { toast(e); } } }, icon(name, 18), el('span', { text: label }));
-      return el('div', { class: 'frow' + (st.sel.has(x) ? ' picked' : ''), role: 'row' },
+      const rowEl = el('div', { class: 'frow' + (st.sel.has(x) ? ' picked' : ''), role: 'row' },
         el('span', { role: 'cell' }, el('input', { type: 'checkbox', class: 'f-check', 'aria-label': 'Select ' + x.name, checked: st.sel.has(x), onchange: (e) => { if (e.target.checked) st.sel.add(x); else st.sel.delete(x); draw(); } })),
         el('div', { class: 'f-name', role: 'cell' }, el('span', { class: 'f-ic', 'data-group': tool ? tool.group : '' }, icon(tool ? tool.icon : 'file', 18)), el('div', {}, el('div', { class: 'result-name' }, document.createTextNode(x.name)), tool ? el('div', { class: 'muted', text: tool.name }) : null)),
         el('span', { role: 'cell' }, el('span', { class: 'pill-s ' + (x.kind === 'cloud' ? 'acct' : 'dev') }, icon(x.kind === 'cloud' ? 'cloud-upload' : 'monitor', 14), el('span', { text: x.kind === 'cloud' ? 'Account' : 'This device' }))),
@@ -284,9 +282,27 @@ function dashboard() {
               item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
               x.kind === 'cloud' ? item('Keep for…', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
               el('div', { class: 'umenu-sep' }),
-              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null)));
+              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null))); rowEl._item = x; return rowEl;
     }) : [el('p', { class: 'muted f-empty', text: empty })]),
       list.length > st.shown ? el('button', { type: 'button', class: 'linkbtn more', text: `Show ${Math.min(8, list.length - st.shown)} more`, onclick: () => { st.shown += 8; draw(); } }) : null].filter(Boolean));
+    swipeable();
+  };
+  // Phones: swipe a file to the left for Share and Delete, like a mail app.
+  const share = async (x) => { const f = await getFile(x); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: x.name }); } catch { /* closed */ } } else download(f, x.name); };
+  const swipeable = () => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    rows.querySelectorAll('.frow:not(.fhead)').forEach((row, n) => {
+      const x = row._item; if (!x || row.querySelector('.f-swipe')) return;
+      row.append(el('div', { class: 'f-swipe', 'aria-hidden': 'true' },
+        el('button', { type: 'button', class: 'sw-share', tabindex: '-1', onclick: (e) => { e.stopPropagation(); share(x).catch((er) => toast(er)); } }, icon('share-2', 18), el('span', { text: 'Share' })),
+        el('button', { type: 'button', class: 'sw-del', tabindex: '-1', onclick: async (e) => { e.stopPropagation();
+          if (x.kind === 'cloud' && !(await modal('Delete this file?', el('p', { class: 'muted' }, document.createTextNode(x.name + ' is deleted from your account for good.')), [{ label: 'Cancel' }, { label: 'Delete', primary: true, value: () => true }]))) { row.style.transform = ''; return; }
+          try { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); } catch (er) { toast(er); } } }, icon('trash-2', 18), el('span', { text: x.kind === 'cloud' ? 'Delete' : 'Remove' }))));
+      let sx = 0, sy = 0, dx = 0, on = false;
+      row.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; on = null; rows.querySelectorAll('.frow.swiped').forEach((r) => { if (r !== row) { r.classList.remove('swiped'); r.style.transform = ''; } }); }, { passive: true });
+      row.addEventListener('touchmove', (e) => { const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy; if (on === null) on = Math.abs(mx) > Math.abs(my) + 4; if (!on) return; dx = Math.max(-150, Math.min(0, mx + (row.classList.contains('swiped') ? -150 : 0))); row.style.transition = 'none'; row.style.transform = `translateX(${dx}px)`; }, { passive: true });
+      row.addEventListener('touchend', () => { if (!on) return; row.style.transition = ''; const open = dx < -60; row.classList.toggle('swiped', open); row.style.transform = open ? 'translateX(-150px)' : ''; });
+    });
   };
   const load = async () => {
     const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline or signed out: device files only */ }
@@ -298,15 +314,123 @@ function dashboard() {
   const sort = select([['new', 'Newest first'], ['name', 'Name (A to Z)'], ['size', 'Largest first']], 'new'); sort.setAttribute('aria-label', 'Sort files'); sort.addEventListener('change', () => { st.sort = sort.value; draw(); });
   const where = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show files kept in' }, [['all', 'All'], ['cloud', 'Account'], ['local', 'This device']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === 'all' ? ' on' : ''), 'aria-pressed': String(v === 'all'), text: label, onclick: (e) => { st.where = v; st.shown = 8; where.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); draw(); } })));
   window.addEventListener('pdfmoosie:trail', () => { if (tiles.isConnected) drawTiles(); });
-  const page = el('div', { class: 'tool wide dash' },
-    el('div', { class: 'dash-head' }, el('div', { class: 'dash-who' }, auth.user ? avatar(auth.user, 56) : null, el('div', {}, el('h1', {}, document.createTextNode(t('Welcome back') + (auth.user && auth.user.first_name ? ', ' + auth.user.first_name : ''))), el('p', { class: 'muted' }, auth.offline ? el('span', { class: 'pill-s off-pill' }, icon('info', 14), el('span', { text: 'Offline' })) : null, auth.offline ? ' ' : null, el('span', { text: auth.offline ? 'Tools and files on this device still work.' : 'Pick up where you left off, or start something new.' })))),
-      el('div', { class: 'dash-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary big', icon: 'upload', onclick: () => pick.click() }), btn('Read a PDF', { class: 'big dash-main2', icon: 'book-open', onclick: () => readPick.click() }))),
+  const page = el('div', { class: 'dash-files-page' },
     tiles, soon,
-    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, auth.offline ? el('p', { class: 'notice info f-offline', text: 'You are offline, so only files on this device are listed. Your account files will appear when you reconnect.' }) : null, rows),
-    el('section', { class: 'dash-sec v2' }, el('h2', { class: 'group-title', text: 'All tools' }), chips, grid));
+    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, auth.offline ? el('p', { class: 'notice info f-offline', text: 'You are offline, so only files on this device are listed. Your account files will appear when you reconnect.' }) : null, rows));
+  let was = !!auth.offline; const onAuth = () => { if (!page.isConnected) { window.removeEventListener('pdfmoosie:auth', onAuth); return; } if (!signedIn()) { location.hash = '#/'; return; } if (was !== !!auth.offline) { was = !!auth.offline; route(); } };
+  setTimeout(() => window.addEventListener('pdfmoosie:auth', onAuth));
   draw(); load(); queueMicrotask(() => watchIcons(page));
   return page;
 }
+
+// Words people type in "Type what you want", matched to a tool. The first match wins, so the more specific ones come first.
+const ASK = [[/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf'], [/\bpdf (to|en) (jpe?g|png|image|picture|photo)/, 'pdf-to-jpg'], [/\b(delete|remove|supprimer|retirer)\b.*\bpages?\b/, 'delete-pages'], [/\bpage numbers?\b|\bnum[eé]ros? de page/, 'numbers'], [/\bunlock|d[eé]verrouill/, 'unlock'],
+  [/\b(fill|forms?|formulaire|remplir)\b/, 'forms'], [/\bsign/, 'forms'], [/\b(smaller|shrink|compress|reduce|size|r[eé]duire|all[eé]ger)/, 'compress'], [/\b(merge|combine|join|fusionner|combiner)\b/, 'merge'], [/\b(split|diviser|s[eé]parer)\b/, 'split'], [/\b(rotat|pivoter|tourner)/, 'rotate'],
+  [/\b(edit|change|fix|modifier|corriger)\b/, 'edit'], [/\b(read|view|open|look|lire|ouvrir)\b/, 'read'], [/\b(scan|num[eé]riser)/, 'scan'], [/\b(password|protect|lock|prot[eé]ger|mot de passe)\b/, 'protect'], [/\b(watermark|stamp)\b/, 'watermark'],
+  [/\b(redact|black out|hide)\b/, 'redact'], [/\b(ocr|searchable)\b/, 'ocr'], [/\bcrop\b/, 'crop'],
+  [/\bword\b/, 'word-to-pdf'], [/\bexcel\b/, 'excel-to-pdf'], [/\b(powerpoint|ppt|slides)\b/, 'pdf-to-ppt'], [/\bcompare\b/, 'compare']];
+
+const SHORT = { compress: 'Compress', merge: 'Merge', edit: 'Edit' };
+const QUICK = { forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
+
+// Signed-in home: a greeting, "Type what you want", one card for what matters most right now, a few recent files and quick tools.
+function dashHome() {
+  const u = auth.user || {}, h = new Date().getHours(), hello = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const pick = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*,.heic,.docx,.xlsx', multiple: true, hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; incoming(f, true); } });
+  const st = { items: [] };
+  const isPdf = (x) => /\.pdf$/i.test(x.name);
+  const fileOf = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
+  const openIn = async (x, id) => { try { setPending(await fileOf(x)); location.hash = '#/' + id; } catch (e) { toast(e); } };
+  const open = async (x) => { if (isPdf(x)) return openIn(x, 'read'); const go = await chooseTool(x.name, false); if (go) openIn(x, go); };
+  const days = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
+  const fileIcon = (x) => { const tl = TOOLS.find((y) => y.id === x.tool); return icon(tl ? tl.icon : isPdf(x) ? 'file-text' : 'file', 18); };
+  const hero = el('section', { class: 'hc', 'aria-live': 'polite' }), recent = el('div', { class: 'hm-recent' }), quick = el('div', { class: 'hm-quick' });
+  const thumb = (empty) => el('div', { class: 'hc-page' + (empty ? ' empty' : ''), 'aria-hidden': 'true' }, empty ? icon('file-plus', 26) : [el('i'), el('i'), el('i'), el('i', { class: 'short' })]);
+  const drawHero = () => {
+    const items = st.items, due = items.filter((x) => x.kind === 'cloud' && x.expires && days(x) <= 3).sort((a, b) => a.expires - b.expires)[0], last = items[0];
+    if (!st.ready) { hero.className = 'hc'; hero.replaceChildren(el('p', { class: 'hc-meta', text: 'Loading your files…' })); return; }
+    if (!items.length) {
+      hero.className = 'hc start'; hero.replaceChildren(thumb(true), el('span', { class: 'hc-pill', text: 'Start here' }), el('h2', { class: 'hc-title', text: 'Open your first PDF' }), el('p', { class: 'hc-meta', text: 'It opens on your device. Nothing is uploaded.' }),
+        el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Choose a file' })))); return;
+    }
+    if (due) {
+      const max = u.keeps_files ? 0 : (u.retention_days || 30);
+      hero.className = 'hc due'; hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: days(due) === 1 ? 'Deleted tomorrow' : `Deleted in ${days(due)} days` }), el('h2', { class: 'hc-title' }, document.createTextNode(due.name)), el('p', { class: 'hc-meta' }, el('span', { text: 'Saved in your account' }), document.createTextNode(' · ' + fmtSize(due.size))),
+        el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: async () => { try { due.expires = await setDocExpiry(due.doc.id, max); toast(max ? `Kept for ${max} more days.` : 'Kept until you delete it.', 'ok'); drawHero(); } catch (e) { toast(e); } } }, icon('clock', 18), el('span', { text: 'Keep it' })),
+          el('button', { type: 'button', class: 'hc-link', text: 'Open', onclick: () => open(due) }))); return;
+    }
+    const tl = TOOLS.find((y) => y.id === last.tool), fresh = Date.now() - last.when < 86400000;
+    hero.className = 'hc ' + (fresh ? 'now' : 'last');
+    hero.replaceChildren(thumb(), el('span', { class: 'hc-pill', text: fresh ? 'Pick up where you left off' : 'Last file' }), el('h2', { class: 'hc-title' }, document.createTextNode(last.name)),
+      el('p', { class: 'hc-meta' }, [tl ? tl.name : null, fmtSize(last.size), ago(last.when)].filter(Boolean).flatMap((v, n) => [n ? document.createTextNode(' · ') : null, el('span', { text: v })]).filter(Boolean)),
+      el('div', { class: 'hc-acts' }, el('button', { type: 'button', class: 'hc-cta', onclick: () => open(last) }, icon(isPdf(last) ? 'book-open' : 'arrow-up-right', 18), el('span', { text: 'Open' })),
+        isPdf(last) ? el('button', { type: 'button', class: 'hc-link', text: 'Sign', onclick: () => openIn(last, 'forms') }) : null,
+        isPdf(last) ? el('button', { type: 'button', class: 'hc-link', text: 'Shrink', onclick: () => openIn(last, 'compress') }) : null,
+        el('button', { type: 'button', class: 'hc-link', text: 'More', onclick: async () => { const go = await chooseTool(last.name, isPdf(last)); if (go) openIn(last, go); } })));
+  };
+  const drawRecent = () => {
+    const rest = st.items.slice(1, 5);
+    recent.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: st.items.length ? 'Recent' : 'Or try' }), st.items.length ? el('a', { href: '#/files', class: 'hm-all' }, document.createTextNode(`${t('All files')} (${st.items.length})`)) : null),
+      el('div', { class: 'hm-cards' }, st.items.length ? rest.length ? rest.map((x) => el('button', { type: 'button', class: 'hm-card', onclick: () => open(x) }, el('span', { class: 'hm-ic' }, fileIcon(x)), el('span', { class: 'hm-name' }, document.createTextNode(x.name)), el('span', { class: 'hm-when', text: ago(x.when) })))
+        : [el('p', { class: 'muted hm-none', text: 'Your other files show up here.' })]
+        : [['scan', 'camera', 'Scan paper', 'With your camera'], ['jpg-to-pdf', 'image', 'Photo to PDF', 'From your pictures']].map(([id, ic2, a, b]) => el('a', { class: 'hm-card', href: '#/' + id }, el('span', { class: 'hm-ic' }, icon(ic2, 18)), el('span', { class: 'hm-name', text: a }), el('span', { class: 'hm-when', text: b })))));
+  };
+  const drawQuick = () => {
+    const seen = []; for (const x of st.items) if (x.tool && !seen.includes(x.tool) && TOOLS.some((y) => y.id === x.tool)) seen.push(x.tool);
+    const ids = [...seen, 'forms', 'compress', 'merge', 'edit'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4);
+    quick.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: 'Quick tools' }), el('a', { href: '#/tools', class: 'hm-all' }, document.createTextNode(`${t('All tools')} (${TOOLS.length})`))),
+      el('div', { class: 'hm-tools' }, ids.map((id) => { const x = TOOLS.find((y) => y.id === id); return el('a', { class: 'hm-tool', href: '#/' + id, 'data-tool': id, 'data-group': x.group }, el('span', { class: 'hm-tic' }, icon(x.icon, 24)), el('span', { class: 'hm-tx' }, el('span', { class: 'hm-tn', text: SHORT[id] || x.name }), el('span', { class: 'hm-tb', text: QUICK[id] || x.blurb }))); })));
+  };
+  // Type what you want: tools and files that match, as a short list. Enter opens the first one.
+  const ask = el('input', { class: 'hm-ask-in', type: 'search', autocomplete: 'off', placeholder: t('Type what you want, like "sign the lease"'), 'aria-label': 'Type what you want to do', 'aria-controls': 'hm-sug' });
+  const sug = el('div', { class: 'hm-sug', id: 'hm-sug', role: 'listbox', hidden: true });
+  const suggest = () => {
+    const q = ask.value.trim().toLowerCase(); if (!q) { sug.hidden = true; sug.replaceChildren(); return []; }
+    const words = q.split(/\s+/).filter((w) => w.length > 2 && !['the', 'and', 'for', 'this', 'that', 'my', 'want', 'make', 'into', 'with', 'pdf', 'file', 'files'].includes(w));
+    const tool = (ASK.find(([re]) => re.test(q)) || [])[1];
+    const byName = TOOLS.filter((x) => words.some((w) => x.name.toLowerCase().includes(w)));
+    const file = st.items.find((x) => words.some((w) => x.name.toLowerCase().includes(w)));
+    const out = [];
+    if (tool && file && (isPdf(file) || tool === 'compress')) out.push({ label: `${t(TOOLS.find((y) => y.id === tool).name)}: ${file.name}`, ic: TOOLS.find((y) => y.id === tool).icon, go: () => openIn(file, tool) });
+    if (tool) out.push({ label: t(TOOLS.find((y) => y.id === tool).name), ic: TOOLS.find((y) => y.id === tool).icon, go: () => { location.hash = '#/' + tool; } });
+    for (const x of byName) if (x.id !== tool) out.push({ label: t(x.name), ic: x.icon, go: () => { location.hash = '#/' + x.id; } });
+    for (const x of st.items.filter((y) => words.some((w) => y.name.toLowerCase().includes(w))).slice(0, 3)) out.push({ label: x.name, ic: 'file-text', file: true, go: () => open(x) });
+    const list = out.slice(0, 6);
+    sug.replaceChildren(...(list.length ? list.map((o, n) => el('button', { type: 'button', role: 'option', class: 'hm-opt' + (n ? '' : ' first'), onclick: () => o.go() }, icon(o.ic, 18), o.file ? el('span', {}, document.createTextNode(o.label)) : el('span', { text: o.label }))) : [el('p', { class: 'muted hm-noopt', text: 'No tool matches. Try words like sign, shrink, merge or scan.' })]));
+    sug.hidden = false; return list;
+  };
+  ask.addEventListener('input', suggest);
+  ask.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const l = suggest(); if (l[0]) l[0].go(); } else if (e.key === 'Escape') { ask.value = ''; suggest(); } });
+  ask.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 200));
+  const slash = (e) => { if (!ask.isConnected) { removeEventListener('keydown', slash); return; } if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { e.preventDefault(); ask.focus(); } };
+  addEventListener('keydown', slash);
+  const load = async () => {
+    const rec = getSetting('recent', true) ? await recentList().catch(() => []) : []; let docs = []; try { docs = await savedDocs(); } catch { /* offline: device files only */ }
+    st.items = [...rec.map((r) => ({ kind: 'local', name: r.name, size: r.size, when: r.when, tool: r.tool, blob: r.blob })), ...docs.map((d) => ({ kind: 'cloud', name: d.name, size: d.size, when: d.created * 1000, tool: d.tool, expires: d.expires, doc: d }))].sort((a, b) => b.when - a.when);
+    st.ready = true; drawHero(); drawRecent(); drawQuick();
+  };
+  const page = el('div', { class: 'dash hm' }, pick,
+    el('div', { class: 'hm-main' },
+      el('div', { class: 'hm-hello' }, el('div', {}, el('p', { class: 'muted' }, el('span', { text: hello }), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), el('h1', {}, document.createTextNode(u.first_name || t('Welcome back')))), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' }))),
+      el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug),
+      hero),
+    el('div', { class: 'hm-side' }, recent, quick));
+  drawHero(); drawRecent(); drawQuick(); load();
+  return page;
+}
+
+// The Tools page: every tool, with chips to narrow by kind.
+function toolsPage(root) { const [chips, grid] = toolGrid(ic); const box = el('div', { class: 'tools-page' }, chips, grid); root.append(box); trail.used().forEach((id) => box.querySelector(`.v2-link[data-tool="${id}"]`)?.classList.add('used')); queueMicrotask(() => watchIcons(box)); }
+
+// Phones, signed in: a tab bar at the bottom, like an app. The middle button opens a file from anywhere.
+const tabPick = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*,.heic,.docx,.xlsx', multiple: true, hidden: true, onchange: () => { const f = [...tabPick.files]; tabPick.value = ''; incoming(f, true); } });
+const tabbar = el('nav', { class: 'tabbar', 'aria-label': 'Main' }, tabPick,
+  [['', 'house', 'Home'], ['files', 'folder', 'Files'], [null], ['tools', 'layout-grid', 'Tools'], ['account', 'user', 'Me']].map(([id, ic2, label]) => id === null
+    ? el('button', { type: 'button', class: 'tab-add', 'aria-label': 'Open a file', onclick: () => tabPick.click() }, icon('plus', 26))
+    : el('a', { class: 'tab', href: '#/' + id, 'data-id': id }, icon(ic2, 21), el('span', { text: label }))));
+document.body.append(tabbar);
+const TAB_PAGES = ['', 'files', 'tools', 'account', 'settings'];
+function syncTabbar(id) { const on = signedIn() && TAB_PAGES.includes(id || ''); document.body.classList.toggle('has-tabbar', on); document.body.classList.toggle('is-signed', signedIn()); tabbar.querySelectorAll('.tab').forEach((a) => a.classList.toggle('on', a.dataset.id === (id || ''))); }
 
 // The site footer, shared by the home page and the guides.
 function siteFoot() {
@@ -469,7 +593,8 @@ function route() {
   document.body.classList.remove('reading-focus');
   window.scrollTo(0, 0);
   homeWho = whoKey();
-  if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashboard()); return; }
+  syncTabbar(id);
+  if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashHome()); return; }
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
   const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
   setHead(seo && lang() === 'en' ? seo.title : info && lang() === 'en' ? info.title : `${t(tool.name)} · ${SITE.name}`, seo?.desc || info?.desc, r.slug ? '/' + r.slug : null);
@@ -479,7 +604,7 @@ function route() {
       el('nav', { class: 'gd-nav', 'aria-label': 'Site' }, el('a', { href: '/', text: 'All tools' }), el('a', { href: '/guides', class: id === 'guides' ? 'on' : '', text: 'Guides' })), langButton('site-lang'), themeButton('site-theme')));
     main.append(el('div', { class: 'home v2 gd-shell' }, bar, body, siteFoot())); try { tool.mount(body); } catch (e) { console.error(e); } return;
   }
-  const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && tool.id !== 'admin' ? ' narrow' : '') },
+  const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && !['admin', 'files', 'tools'].includes(tool.id) ? ' narrow' : '') + (['files', 'tools'].includes(tool.id) ? ' roomy' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && seo && lang() === 'en' ? seo.h1 : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();

@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "A new home when you are signed in: your latest file, recent files and quick tools on one screen, with separate Files and Tools pages and a tab bar on phones.": "Un nouvel accueil une fois connecté : votre dernier fichier, vos fichiers récents et les outils rapides sur un seul écran, avec des pages Fichiers et Outils séparées et une barre d'onglets sur téléphone.",
+  "Good morning": "Bonjour", "Good afternoon": "Bon après-midi", "Good evening": "Bonsoir", "Type what you want, like \"sign the lease\"": "Écrivez ce que vous voulez, ex. « signer le bail »", "Type what you want to do": "Écrivez ce que vous voulez faire", "Start here": "Commencez ici", "Open your first PDF": "Ouvrez votre premier PDF", "It opens on your device. Nothing is uploaded.": "Il s'ouvre sur votre appareil. Rien n'est téléversé.", "Choose a file": "Choisir un fichier", "Deleted tomorrow": "Supprimé demain", "Saved in your account": "Enregistré dans votre compte", "Keep it": "Le garder", "Kept until you delete it.": "Gardé jusqu'à ce que vous le supprimiez.", "Pick up where you left off": "Reprenez où vous étiez", "Last file": "Dernier fichier", "Shrink": "Alléger", "More": "Plus", "Recent": "Récents", "Or try": "Ou essayez", "All files": "Tous les fichiers", "Quick tools": "Outils rapides", "Your other files show up here.": "Vos autres fichiers apparaîtront ici.", "Scan paper": "Numériser du papier", "With your camera": "Avec votre appareil photo", "Photo to PDF": "Photo en PDF", "From your pictures": "Depuis vos images", "Complete and sign a form": "Remplir et signer un formulaire", "Smaller for email": "Plus léger pour le courriel", "Several files into one": "Plusieurs fichiers en un", "Change text and images": "Modifier texte et images", "Merge": "Fusionner", "No tool matches. Try words like sign, shrink, merge or scan.": "Aucun outil trouvé. Essayez : signer, compresser, fusionner ou numériser.", "Files": "Fichiers", "Me": "Moi", "Open a file": "Ouvrir un fichier", "Main": "Principal", "Delete this file?": "Supprimer ce fichier ?",
   "Visitor numbers in the administrator dashboard now count only real people.": "Les chiffres de visiteurs du tableau de bord de l'administrateur ne comptent maintenant que les vraies personnes.",
   "Update messages and the notification bell are now only for people who are signed in.": "Les messages de mise à jour et la cloche de notifications sont maintenant réservés aux personnes connectées.",
   "Compress PDF now also shrinks print brochures, screenshots, invoices and newsletters that it used to leave the same size.": "Compresser un PDF réduit maintenant aussi les brochures d'impression, les captures d'écran, les factures et les bulletins qui gardaient auparavant la même taille.",
@@ -637,6 +639,8 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^Deleted in (\d+) days$/, (a) => `Supprimé dans ${a} jours`],
+  [/^Kept for (\d+) more days\.$/, (a) => `Gardé ${a} jours de plus.`],
   [/^(\d+)% smaller$/, (a) => `${a} % plus petit`],
   [/^Original (.+)$/, (a) => `Original ${a}`],
   [/^Compressed (\d.+)$/, (a) => `Compressée ${a}`],

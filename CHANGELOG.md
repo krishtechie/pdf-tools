@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v6.8, December 22, 2026
+**Latest:** v6.9, December 22, 2026
 
 ## December 2026
+
+### v6.9 · Dec 22
+
+- A new home when you are signed in: your latest file, recent files and quick tools on one screen, with separate Files and Tools pages and a tab bar on phones.
 
 ### v6.8 · Dec 22
 

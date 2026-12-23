@@ -418,7 +418,7 @@ function dashHome() {
   const drawRecent = () => {
     if (!st.ready) { recent.replaceChildren(); return; }
     const rest = st.items.slice(1, 6), n = st.items.length ? rest.length : 2;
-    recent.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: st.items.length ? 'Recent' : 'Or try' }), st.items.length ? el('a', { href: '#/files', class: 'hm-all' }, document.createTextNode(`${t('All files')} (${st.items.length})`)) : null),
+    recent.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: st.items.length ? 'Recent' : 'Or try' }), st.items.length ? el('a', { href: '#/files', class: 'hm-all', text: 'All files' }) : null),
       el('div', { class: 'hm-cards' }, st.items.length ? rest.map((x) => { const pv = el('span', { class: 'hm-pv', 'aria-hidden': 'true' }, el('span', { class: 'hm-sheet' }, lines())); preview(x, pv.firstChild, fileOf);
         return el('button', { type: 'button', class: 'hm-card', title: x.name, onclick: () => open(x) }, pv, el('span', { class: 'hm-ic' }, fileIcon(x)), el('span', { class: 'hm-name' }, document.createTextNode(x.name)), el('span', { class: 'hm-when', text: ago(x.when) })); })
         : [['scan', 'camera', 'Scan paper', 'With your camera'], ['jpg-to-pdf', 'image', 'Photo to PDF', 'From your pictures']].map(([id, ic2, a, b]) => el('a', { class: 'hm-card try', href: '#/' + id }, el('span', { class: 'hm-pv big', 'aria-hidden': 'true' }, icon(ic2, 34)), el('span', { class: 'hm-ic' }, icon(ic2, 18)), el('span', { class: 'hm-name', text: a }), el('span', { class: 'hm-when', text: b }))),

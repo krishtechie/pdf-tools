@@ -26,7 +26,7 @@ export function reader(root) {
     // toolbar
     ui.page = el('input', { class: 'input rd-pageno', type: 'number', min: 1, max: total(), value: 1, title: 'Page number', 'aria-label': 'Page number', onchange: () => { goTo(+ui.page.value); ui.page.blur(); }, onblur: () => { ui.page.value = st.cur; } });
     ui.zoom = select([['width', 'Fit width'], ['page', 'Fit page'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%'], ['2', '200%'], ['3', '300%']], 'width'); ui.zoom.title = 'Zoom'; ui.zoom.classList.add('rd-zoom');
-    ui.zoom.addEventListener('change', () => { st.zoom = ui.zoom.value; layout(true); });
+    ui.zoom.addEventListener('change', () => { rezoom(() => { st.zoom = ui.zoom.value; }); });
     ui.q = el('input', { class: 'input rd-q', type: 'search', placeholder: 'Find in document', 'aria-label': 'Find in document' });
     ui.count = el('span', { class: 'rd-count' });
     let typing; ui.q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => find(ui.q.value), 250); });
@@ -102,6 +102,7 @@ export function reader(root) {
     if (ui.bar && matchMedia('(max-width:700px)').matches) { const y = window.scrollY, d = y - (st.lastY ?? y); st.lastY = y; const busy = Date.now() < (st.barHold || 0) || ui.bar.classList.contains('open') || ui.bar.classList.contains('finding') || st.panel || (ui.bar.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName));
       if (busy || y < 80 || d < -6) ui.bar.classList.remove('away'); else if (d > 6) ui.bar.classList.add('away'); }
     else ui.bar?.classList.remove('away');
+    if (ui.bar) ui.bar.classList.toggle('stuck', ui.bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(ui.bar).top) + 1); // no strip of the page showing above the tools
     if (!alive()) return cleanup(); if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       ticking = false; if (Date.now() < st.hold) return; // mid-glide: the target page is already the current one
@@ -139,7 +140,9 @@ export function reader(root) {
   }
   // Zoom to an exact size and show it in the zoom list ("138%"), or back to fit width.
   function setZoom(z) { st.zoom = z === 'width' ? z : String(z); if (z !== 'width' && ![...ui.zoom.options].some((o) => o.value === st.zoom)) { let o = ui.zoom.querySelector('[data-custom]'); if (!o) { o = el('option', { 'data-custom': '1' }); ui.zoom.append(o); } o.value = st.zoom; o.textContent = Math.round(z * 100) + '%'; } ui.zoom.value = st.zoom; }
-  function nudge(k) { setZoom(Math.max(0.25, Math.min(5, (st.scale / CSS_UNITS) * k))); layout(true); }
+  function nudge(k) { rezoom(() => setZoom(Math.max(0.25, Math.min(5, (st.scale / CSS_UNITS) * k)))); }
+  // Zooming from the buttons, the list or the keyboard leaves the screen where it is: what is at the top stays at the top, and the sides grow evenly.
+  function rezoom(change) { const s = stage.getBoundingClientRect(), x = s.left + s.width / 2, y = Math.max(barHeight() + 8, st.pages[0].box.getBoundingClientRect().top), g = pinchStart(x, y); st.nav++; st.hold = st.barHold = Date.now() + 400; change(); layout(false); keepSpot(g, x, y); if (st.zoom === 'page' && g.fy > 0.02) goTo(g.p.n, true); }
 
   /* ----- pinch to zoom: two fingers on a phone or tablet, or a pinch on a laptop trackpad ----- */
   const fitScale = () => Math.max(200, stage.clientWidth - 20) / vp(st.pages[0], 1).width;
@@ -156,15 +159,19 @@ export function reader(root) {
   function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
   function pinchEnd(g, x, y) { stage.classList.remove('pinching'); setZoom(st.scale <= g.fit * 1.04 ? 'width' : +(st.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
   function pinch() {
-    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0;
+    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0, apple = false;
     const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
     const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); };
     const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
     const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
     stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (!g || e.touches.length !== 2) return; e.preventDefault(); want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
-    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2) end(); });
-    stage.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari would zoom the whole site as well
+    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (apple) { read(e); return; } if (!g) { d0 = read(e); begin(); } want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
+    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2 && !apple) end(); });
+    // iPhone and iPad can take the touches away in the middle of a pinch, so there the pinch follows Safari's own gesture signal.
+    const where = (e) => { if (Number.isFinite(e.clientX)) { x = e.clientX; y = e.clientY; } };
+    stage.addEventListener('gesturestart', (e) => { e.preventDefault(); clearTimeout(pad); if (!g) { where(e); begin(); } apple = true; });
+    stage.addEventListener('gesturechange', (e) => { e.preventDefault(); if (!g || !apple) return; where(e); want = g.from * e.scale; raf ||= requestAnimationFrame(draw); });
+    stage.addEventListener('gestureend', (e) => { e.preventDefault(); apple = false; end(); });
     let pad; stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); x = e.clientX; y = e.clientY; if (!g) { begin(); want = st.scale; } want *= Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 120); want = Math.max(CSS_UNITS * 0.2, Math.min(CSS_UNITS * 5, want)); raf ||= requestAnimationFrame(draw); clearTimeout(pad); pad = setTimeout(end, 180); }, { passive: false });
   }
 

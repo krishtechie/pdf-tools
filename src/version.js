@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '7.6.6', date: '2026-12-23', items: ["Edit PDF on phones: signatures under form boxes stay dark, thinner line marks, and hidden text is no longer marked."] },
   { v: '7.6.5', date: '2026-12-23', items: ["Read PDF: pinch to zoom on phones no longer jumps."] },
   { v: '7.6.4', date: '2026-12-23', items: ["Read PDF: pinch to zoom on iPhone now works the same way as in Edit PDF."] },
   { v: '7.6.3', date: '2026-12-23', items: ["Five new guides: open a PDF that only says \"Please wait\", combine papers for an IRCC upload, test if your redaction is safe, edit a scanned PDF, and remove a password you know."] },

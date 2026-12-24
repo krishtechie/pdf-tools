@@ -428,9 +428,19 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
           cur.str += (gap > 0.18 * fh && !/\s$/.test(cur.str) && !/^\s/.test(r.str) ? ' ' : '') + r.str; cur.w = r.x + r.w - cur.x; cur.eol = r.eol;
         } else { cur = r; lines.push(r); }
       }
-      showHits(p, lines, page, tc);
-      p.noText = !lines.length; if (p.noText && st.scan.on) await scanPage(p); offerScan();
+      showHits(p, lines.filter(inkUnder(p)), page, tc);
+      p.noText = !p.ov.querySelector('.hit'); if (p.noText && st.scan.on) await scanPage(p); offerScan();
     } catch { p.hitsBuilt = false; }
+  }
+  // Some files carry text nobody can see (white on white, or left over from the program that made it), and lines made only of dashes. Those are not offered for editing.
+  function inkUnder(p) {
+    let px = null, W = 0, H = 0; try { const cv = p.canvasBox.querySelector('canvas'), c = document.createElement('canvas'); W = c.width = Math.min(1000, cv.width); H = c.height = Math.round(cv.height * W / cv.width); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0, W, H); px = g.getImageData(0, 0, W, H).data; } catch { /* not drawn yet: offer every line */ }
+    return (ln) => {
+      if (!/[\p{L}\p{N}\p{S}]/u.test(ln.str)) return false; if (!px) return true;
+      const k = W / p.vw, x0 = Math.max(0, Math.floor(ln.x * k)), x1 = Math.min(W, Math.ceil((ln.x + ln.w) * k)), y0 = Math.max(0, Math.floor((ln.y - 0.85 * ln.fh) * k)), y1 = Math.min(H, Math.ceil((ln.y + 0.25 * ln.fh) * k)); if (x1 <= x0 || y1 <= y0) return true;
+      const lo = [255, 255, 255], hi = [0, 0, 0]; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * W + x) * 4; for (let c = 0; c < 3; c++) { const v = px[o + c]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; } }
+      return Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 14;
+    };
   }
   // Shows the reading offer while the page on screen is a picture.
   function offerScan() { if (st.scan) st.scan.box.hidden = !(st.scan.busy || (st.tool === 'edittext' && currentPage()?.noText)); }

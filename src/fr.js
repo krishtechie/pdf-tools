@@ -1,5 +1,6 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Edit PDF on phones: signatures under form boxes stay dark, thinner line marks, and hidden text is no longer marked.": "Modifier un PDF sur téléphone : les signatures sous les champs restent foncées, les repères de ligne sont plus fins et le texte caché n'est plus signalé.",
   "Read PDF: pinch to zoom on phones no longer jumps.": "Lire un PDF : le pincement pour zoomer sur téléphone ne saute plus.",
   "Read PDF: pinch to zoom on iPhone now works the same way as in Edit PDF.": "Lire un PDF : le pincement pour zoomer sur iPhone fonctionne maintenant comme dans Modifier un PDF.",
   "Five new guides: open a PDF that only says \"Please wait\", combine papers for an IRCC upload, test if your redaction is safe, edit a scanned PDF, and remove a password you know.": "Cinq nouveaux guides (en anglais) : ouvrir un PDF qui affiche seulement « Please wait », réunir des documents pour IRCC, vérifier un caviardage, modifier un PDF numérisé et retirer un mot de passe que vous connaissez.",

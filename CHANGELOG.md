@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.5, December 23, 2026
+**Latest:** v7.6.6, December 23, 2026
 
 ## December 2026
+
+### v7.6.6 · Dec 23
+
+- Edit PDF on phones: signatures under form boxes stay dark, thinner line marks, and hidden text is no longer marked.
 
 ### v7.6.5 · Dec 23
 

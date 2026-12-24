@@ -274,7 +274,7 @@ body.landing #main{margin-left:0;padding:0;background:#fff}
 .item.cover{pointer-events:none;outline:0}
 .ed-hits{position:absolute;inset:0;pointer-events:none}
 .hit{position:absolute;display:none;border-radius:2px}
-.ed-stage[data-tool=edittext] .hit{display:block;pointer-events:auto;cursor:text;box-shadow:inset 0 -1.5px 0 rgba(16,43,96,.35)}
+.ed-stage[data-tool=edittext] .hit{display:block;pointer-events:auto;cursor:text;border-radius:0;box-shadow:inset 0 calc(-1px * clamp(.6,var(--s,1),1.5)) 0 rgba(16,43,96,.3)}
 .ed-stage[data-tool=edittext] .hit:hover{background:rgba(229,36,39,.13);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .toast.info{background:var(--navy)}
 .item.sel{outline-color:var(--navy)}.item.sel .handle{border-color:var(--navy)}
@@ -1697,8 +1697,8 @@ body.is-signed .btn.primary{background:#102B60;border-color:#102B60;box-shadow:n
 .rd-panel{overflow-x:hidden;overflow-wrap:anywhere;scrollbar-width:thin}.rd-tabs{flex-wrap:nowrap;gap:4px}.rd-tabs .tab{flex:1 1 auto;min-width:0;padding:4px 7px;font-size:12.5px}
 body.is-signed .rd-tabs .tab.on{color:var(--navy)}html[data-theme=dark] body.is-signed .rd-tabs .tab.on{color:#cfdcff}body.is-signed .rd-thumb.on{border-color:var(--navy)}html[data-theme=dark] body.is-signed .rd-thumb.on{border-color:#a9c3ff}
 @media(min-width:861px){.rd-bar .spacer{display:none}.rd-bar{gap:4px}.rd-bar .btn.icon{width:38px;min-width:38px}.rd-bar .rd-pageno{width:50px;padding-inline:4px}.rd-bar .rd-zoom{width:108px}
-.rd-bar .rd-find{flex:1 1 176px;min-width:0;max-width:420px;margin-right:auto}.rd-bar .rd-q{flex:1 1 0;width:0;min-width:56px}.rd-bar .rd-count{min-width:0}.rd-bar .rd-count:empty{display:none}.rd-bar .rd-find .btn.icon{border-color:transparent;width:28px;min-width:28px;min-height:34px}.rd-bar .rd-q:placeholder-shown~.btn{display:none}
-.toolbar.stuck::before{content:"";position:absolute;left:-6px;right:-6px;bottom:100%;height:18px;background:var(--bg);pointer-events:none}}
+.rd-bar .rd-find{flex:1 1 176px;min-width:0;max-width:420px;margin-right:auto}.rd-bar .rd-q{flex:1 1 0;width:0;min-width:56px}.rd-bar .rd-count{min-width:0}.rd-bar .rd-count:empty{display:none}.rd-bar .rd-find .btn.icon{border-color:transparent;width:28px;min-width:28px;min-height:34px}.rd-bar .rd-q:placeholder-shown~.btn{display:none}}
+.toolbar.stuck::before{content:"";position:absolute;left:-6px;right:-6px;bottom:100%;height:18px;background:var(--bg);pointer-events:none}
 @media(min-width:861px) and (max-width:1380px){.rd-bar .rd-nav .btn{display:none}}
 .rd-stage.pinching{-webkit-user-select:none;user-select:none}
 .hbar{position:sticky;bottom:6px;z-index:9;box-sizing:border-box;height:14px;margin-top:6px;padding:3px;border-radius:999px;background:var(--card);border:0;box-shadow:0 1px 6px rgba(12,26,60,.22);cursor:pointer;touch-action:none}.hbar[hidden]{display:none}
@@ -1713,3 +1713,8 @@ body.is-signed .rd-tabs .tab.on{color:var(--navy)}html[data-theme=dark] body.is-
 html[data-theme=dark]{--ring:rgba(143,166,216,.3)}body.is-signed .input:focus{border-color:#102B60}html[data-theme=dark] body .input:focus{border-color:#8fa6d8}
 .modal-body{margin:0 -5px;padding:5px}.input.bad,.input.bad:focus,html[data-theme=dark] body .input.bad{border-color:var(--danger);--ring:rgba(229,36,39,.2)}
 .modal p.pw-wrong{display:flex;align-items:center;gap:8px;margin:10px 0 0;color:var(--danger);font-weight:600;font-size:14.5px}.pw-wrong svg{flex:none}
+/* Form boxes tint the paper like a highlighter, so a signature or stamp under an empty box stays as dark as it is in the file. */
+.ff:not(.ff-cover){mix-blend-mode:multiply;background-color:#eaf0fb}.ff:not(.ff-cover):focus{background-color:#fff}
+body.is-signed .ed-bar .tbtn.on,body.is-signed .ed-bar .tbtn.on:hover{background:#102B60;color:#fff}html[data-theme=dark] body.is-signed .ed-bar .tbtn.on,html[data-theme=dark] body.is-signed .ed-bar .tbtn.on:hover{background:#2f4f9a}
+body.is-signed .ed-stage[data-tool=edittext] .hit:hover{background:rgba(16,43,96,.1);box-shadow:inset 0 0 0 1.5px #102B60}body.is-signed .ff:focus{outline-color:#102B60}
+html[data-theme=dark] .input.color{background:#dfe6f4;border-color:#8fa0c0;padding:5px}

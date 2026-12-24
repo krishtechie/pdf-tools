@@ -147,19 +147,23 @@ export function reader(root) {
 
   /* ----- pinch to zoom: two fingers on a phone or tablet, or a pinch on a laptop trackpad ----- */
   const fitScale = () => Math.max(200, stage.clientWidth - 20) / vp(st.pages[0], 1).width;
-  function pinchStart(x, y) {
-    const at = st.pages.map((p) => [p, p.box.getBoundingClientRect()]).reduce((best, c) => { const gap = Math.max(c[1].top - y, y - c[1].bottom, 0); return !best || gap < best[2] ? [c[0], c[1], gap] : best; }, null);
-    const s = stage.getBoundingClientRect(); return { x, y, left: s.left, top: s.top, scale: st.scale, p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale(), sizes: st.pages.map((p) => { const v = vp(p, 1); return [v.width, v.height]; }) };
-  }
+  function pinchStart(x, y) { return { ...spotAt(x, y), from: st.scale, fit: fitScale(), sizes: st.pages.map((p) => { const v = vp(p, 1); return [v.width, v.height]; }) }; }
   // The same way Edit PDF does it, which is known to work on iPhones: only the finger positions are used, and the pages themselves grow and shrink.
+  // Each step starts from where the page is at that moment, never from where the pinch began, so a phone that scrolls a little by itself is not fought (that looked like jumping).
   function pinchTo(g, scale, x, y) {
-    const low = small() ? g.fit * 0.85 : CSS_UNITS * 0.25; g.scale = st.scale = Math.max(Math.min(low, g.from), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
+    const to = Math.max(small() ? Math.min(g.fit, g.from) : CSS_UNITS * 0.25, Math.min(CSS_UNITS * 5, scale)); if (to === st.scale) return;
+    st.scale = to; st.hold = st.barHold = Date.now() + 400; const spot = spotAt(x, y);
     st.pages.forEach((p, i) => { p.box.style.width = Math.floor(g.sizes[i][0] * st.scale) + 'px'; p.box.style.height = Math.floor(g.sizes[i][1] * st.scale) + 'px'; p.stale = true; });
-    keepSpot(g, x, y);
+    keepSpot(spot, x, y);
+  }
+  // The point of the document that is at x, y right now.
+  function spotAt(x, y) {
+    let best = null, gap = Infinity, box = null; for (const p of st.pages) { const r = p.box.getBoundingClientRect(), d = Math.max(r.top - y, y - r.bottom, 0); if (d < gap) { gap = d; best = p; box = r; } if (!d) break; }
+    return { p: best, fx: (x - box.left) / box.width, fy: (y - box.top) / box.height };
   }
   const small = () => stage.clientWidth < 700;
   function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
-  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); st.pinching = false; setZoom(small() && g.scale <= g.fit * 1.04 ? 'width' : +(g.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
+  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); st.pinching = false; const spot = spotAt(x, y); setZoom(small() && st.scale <= g.fit * 1.01 ? 'width' : st.scale / CSS_UNITS); layout(false); keepSpot(spot, x, y); }
   function pinch() {
     let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0;
     const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
@@ -167,7 +171,7 @@ export function reader(root) {
     const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
     const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
     stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (!g) { d0 = read(e); begin(); } want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
+    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (!g) { d0 = read(e); begin(); } want = 0; pinchTo(g, g.from * (read(e) / d0), x, y); }, { passive: false });
     for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2) end(); });
     // Zoomed in, one finger moves the page in any direction. Phones lock a drag to straight up or straight across here, so slanted drags are moved by hand, with a glide at the end.
     let drag = null, glide = 0; const move = (dx, dy) => { stage.scrollLeft -= dx; window.scrollBy({ top: -dy, behavior: 'instant' }); };

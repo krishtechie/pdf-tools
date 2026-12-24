@@ -25,7 +25,7 @@ export const PAGES = {
     why: ['Finds changed words even in long documents.', 'Also notices pages where a picture or the layout changed.', 'Contracts and other private papers are compared on your device, never uploaded.'],
     faq: [['How do I find the differences between two PDFs?', 'Choose the original and the changed file in Compare PDFs and press Compare. Removed words are marked red on the original and added words green on the new version.'],
       ['Can it compare scanned PDFs?', 'Scans are pictures, so words cannot be compared, but pages that look different are still marked. For a word-by-word comparison, run both files through OCR PDF first.'],
-      ['How are pages matched?', 'Pages are compared in order: page 1 with page 1, and so on. If a whole page was inserted, the pages after it will show as changed.']],
+      ['How are pages matched?', 'By their words. If a page was added or taken out, it is shown on its own and the pages after it still line up with the right ones.']],
   },
   'merge-pdf': {
     kw: 'merge PDF files', title: t('Merge PDF files online free, no upload'), h1: 'Merge PDF files',
@@ -106,7 +106,7 @@ export const PAGES = {
     steps: ['Select a PDF.', 'Tap text to change it, or pick a tool to add text, images, shapes or highlights.', 'Download your edited PDF.'],
     why: ['Edits existing text in the original font, not a pasted-on box.', 'Zoom and pinch on phones, tablets and computers.', 'Undo and redo while you work.'],
     faq: [['Can I edit the existing text in a PDF?', 'Yes. Tap a line of text to change it. PDFMoosie uses the font embedded in the document, so the edit matches the rest of the page.'],
-      ['Can I edit a scanned PDF?', 'A scan is a picture of text. Run it through OCR PDF first to make the text selectable, then add or cover text in Edit PDF.']],
+      ['Can I edit a scanned PDF?', 'Yes. Open it in Edit PDF and choose Read the text. The words are recognized on your device, and then you can tap a line to change it.']],
   },
   'sign-pdf': {
     kw: 'sign a PDF', title: t('Sign PDF online free: add your signature'), h1: 'Sign PDF',

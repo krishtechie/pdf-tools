@@ -553,9 +553,15 @@ function home() {
   // Product showcase: real screens of the app, switched with tabs.
   const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.'], ['organize', 'Organize', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
   const shotImg = el('img', { class: 'shot-img', src: 'assets/shots/edit.webp', alt: 'The PDFMoosie editor with a document open', width: 1600, height: 965 });
+  // The other screens are fetched quietly once the page has settled, or as soon as a pointer nears the tabs, so switching shows them at once.
+  const shots = {}; let shotNow = 'edit';
+  const getShot = (id) => shots[id] ||= (() => { const im = new Image(); im.src = `assets/shots/${id}.webp`; return im.decode().then(() => im.src).catch(() => { delete shots[id]; return `assets/shots/${id}.webp`; }); })();
+  const showShot = (id) => { shotNow = id; getShot(id).then((src) => { if (shotNow === id) shotImg.src = src; }); };
+  const warmShots = () => { for (const [id] of SHOTS) getShot(id); };
+  if (!navigator.connection?.saveData) { const soon = () => setTimeout(() => { if (shotImg.isConnected) warmShots(); }, 1200); if (document.readyState === 'complete') soon(); else window.addEventListener('load', soon, { once: true }); }
   const shotNote = el('p', { class: 'shot-note', text: SHOTS[0][2] });
-  const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour' }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
-    onclick: (e) => { tabs.querySelectorAll('.shot-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); shotImg.src = `assets/shots/${id}.webp`; shotNote.textContent = t(note); } })));
+  const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour', onpointerenter: () => warmShots() }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
+    onclick: (e) => { tabs.querySelectorAll('.shot-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); showShot(id); shotNote.textContent = t(note); } })));
 
   const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
     el('h1', { text: 'Every PDF task, in one private workspace' }),
@@ -677,6 +683,8 @@ function setSky(on) {
   if (topColour) topColour.content = on && matchMedia('(max-width:860px)').matches ? getComputedStyle(document.body).getPropertyValue('--sky1').trim() || '#0A1226' : window.PDFMoosieTheme?.isDark() ? '#090c12' : '#0A1226';
 }
 window.addEventListener('pdfmoosie:theme', () => setSky(homeKind === 'dash'));
+// No strip of the page showing between the top bar and a tool's bar once it sticks.
+window.addEventListener('scroll', () => { const b = main.querySelector('.toolbar'); if (b) b.classList.toggle('stuck', b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && homeKind === 'dash' && document.body.dataset.sky !== skyNow() && !document.querySelector('.hm-ask-in')?.value) route(); });
 function route() {
   closeMenu(); document.body.classList.remove('sitemenu-open', 'umenu-open');

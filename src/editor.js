@@ -2,7 +2,7 @@
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
 // and embedded in the saved PDF, so what you see is what you get.
@@ -94,7 +94,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     // Shown when the app that filled the form locked its answers, so they can be unlocked and changed here.
     st.lockNote = el('div', { class: 'notice ed-locknote', hidden: true }, icon('lock', 18), el('span', { text: 'Some answers in this form were locked by the app that filled it, so they cannot be changed.' }),
       btn('Unlock to edit', { class: 'ghost', icon: 'lock-open', onclick: () => { st.unlocked = true; st.lockNote.hidden = true; for (const [name, list] of st.form) for (const c of list) if (c.classList.contains('ff-locked')) { c.disabled = false; c.classList.remove('ff-locked'); st.formDirty.add(name); } } }));
-    body.replaceChildren(bar, hint, st.lockNote, stage);
+    const lang = select([['eng', 'English'], ['fra', 'French'], ['spa', 'Spanish'], ['eng+fra', 'English and French'], ['eng+spa', 'English and Spanish']], document.documentElement.lang === 'fr' ? 'fra' : 'eng'); lang.setAttribute('aria-label', t('Language of the document'));
+    const msg = el('span', { role: 'status', text: 'This page is a scan or a picture, so its text cannot be edited yet.' }), go = btn('Read the text', { class: 'primary', icon: 'scan-text', onclick: () => readScan() });
+    st.scan = { box: el('div', { class: 'notice ed-locknote ed-scan', hidden: true }, icon('scan-text', 18), msg, lang, go), lang, msg, go, on: false };
+    body.replaceChildren(bar, hint, st.lockNote, stage, st.scan.box); pinnedScrollbar(stage); dragToPan(stage, (n) => n === stage || (['select', 'edittext'].includes(st.tool) && n.matches('.ed-ov, .ed-page, .ed-page canvas')));
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
       const pg = await st.f.pdf.getPage(n); const vp = pg.getViewport({ scale: 1 });
@@ -163,7 +166,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function setTool(t) {
     st.tool = t; for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === t);
     stage.dataset.tool = t; if (t !== 'select') pick(null);
-    if (t === 'edittext') st.pages.forEach((p) => { if (p.rendered) buildHits(p); });
+    if (t === 'edittext') st.pages.forEach((p) => { if (p.rendered) buildHits(p); }); offerScan();
   }
   function currentPage() {
     const mid = window.innerHeight / 2; let best = st.pages[0], d = Infinity;
@@ -425,9 +428,43 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
           cur.str += (gap > 0.18 * fh && !/\s$/.test(cur.str) && !/^\s/.test(r.str) ? ' ' : '') + r.str; cur.w = r.x + r.w - cur.x; cur.eol = r.eol;
         } else { cur = r; lines.push(r); }
       }
+      showHits(p, lines, page, tc);
+      p.noText = !lines.length; if (p.noText && st.scan.on) await scanPage(p); offerScan();
+    } catch { p.hitsBuilt = false; }
+  }
+  // Shows the reading offer while the page on screen is a picture.
+  function offerScan() { if (st.scan) st.scan.box.hidden = !(st.scan.busy || (st.tool === 'edittext' && currentPage()?.noText)); }
+  // The reader stays loaded for the next page and is put away after a minute without use, or when the editor is left.
+  async function scanWorker() {
+    const s = st.scan; clearTimeout(s.idle); if (s.worker && s.workerLang !== s.lang.value) { s.worker.terminate(); s.worker = null; }
+    if (!s.worker) { s.worker = await ocrWorker(s.lang.value); s.workerLang = s.lang.value; }
+    s.idle = setTimeout(() => { if (s.inUse) return; s.worker?.terminate(); s.worker = null; }, 60000); return s.worker;
+  }
+  // Recognizes the words of a scanned page and makes each line tappable, like real text.
+  async function scanPage(p) {
+    if (p.scanned) return; p.scanned = true; const r = await renderPage(st.f.pdf, p.n, { scale: 200 / 72, maxPixels: 12e6 });
+    st.scan.inUse = true; let data; try { ({ data } = await (await scanWorker()).recognize(await canvasBlob(r.canvas, 'image/png'), {}, { blocks: true })); } finally { st.scan.inUse = false; } const lines = [], g = document.createElement('canvas').getContext('2d'); g.font = '100px Arimo, Arial, sans-serif';
+    for (const b of data.blocks || []) for (const q of b.paragraphs || []) for (const l of q.lines || []) {
+      const words = (l.words || []).filter((w) => w.text.trim() && w.confidence > 35); let run = [];
+      const flush = () => { const str = run.map((w) => w.text).join(' '); if (/[\p{L}\p{N}]/u.test(str)) { const x0 = run[0].bbox.x0, x1 = run[run.length - 1].bbox.x1, y0 = Math.min(...run.map((w) => w.bbox.y0)), y1 = Math.max(...run.map((w) => w.bbox.y1)), hgt = (y1 - y0) / r.scale, w = (x1 - x0) / r.scale;
+        const fh = Math.max(4, Math.min(hgt * 1.6, Math.max(hgt * 0.85, w / (g.measureText(str).width / 100)))); const deep = /[gjpqy,;()]/.test(str); const y = l.baseline ? (l.baseline.y0 + l.baseline.y1) / 2 / r.scale : y1 / r.scale - (deep ? 0.21 * fh : 0); lines.push({ x: x0 / r.scale, y, w, fh, str, font: 'scan' }); } run = []; };
+      const tall = (l.bbox.y1 - l.bbox.y0) || 1; for (const w of words) { if (run.length && w.bbox.x0 - run[run.length - 1].bbox.x1 > tall * 2) flush(); run.push(w); } if (run.length) flush();
+    }
+    r.canvas.width = 0; p.ov.querySelector('.ed-hits')?.remove(); showHits(p, lines, null, { styles: {} }); p.noText = !lines.length; return lines.length;
+  }
+  async function readScan() {
+    const s = st.scan; if (s.busy) return; s.busy = true; s.go.disabled = s.lang.disabled = true; s.box.classList.add('busy');
+    try {
+      s.msg.textContent = t('Loading text recognition…'); await scanWorker();
+      s.on = true; let found = 0; for (const p of st.pages.filter((x) => x.noText && x.rendered)) { s.msg.textContent = t('Reading the words on this page…'); p.scanned = false; found += await scanPage(p) || 0; if (!stage.isConnected) { s.worker?.terminate(); return; } }
+      if (found) toast('Done. Tap any line to change it.', 'ok'); else toast('No words were found on this page. You can still add new text on top.', 'info');
+    } catch (e) { s.on = false; toast(e); }
+    s.busy = false; s.go.disabled = s.lang.disabled = false; s.box.classList.remove('busy'); s.msg.textContent = t('This page is a scan or a picture, so its text cannot be edited yet.'); offerScan();
+  }
+  function showHits(p, lines, page, tc) {
       const host = el('div', { class: 'ed-hits' });
       for (const ln of lines) {
-        let name = '', fo = null; try { fo = page.commonObjs.get(ln.font); name = fo?.name || ''; } catch { /* font not resolved */ }
+        let name = '', fo = null; if (page) try { fo = page.commonObjs.get(ln.font); name = fo?.name || ''; } catch { /* font not resolved */ }
         // The document's own font: pdf.js has already loaded it for display, and its data can be embedded again on save.
         if (fo && fo.loadedName && fo.data && fo.data.length > 200 && !fo.isType3Font) ln.orig = { family: fo.loadedName, data: fo.data, name };
         const fam = (tc.styles[ln.font]?.fontFamily || '') + ' ' + name;
@@ -445,8 +482,6 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         host.append(box);
       }
       p.ov.prepend(host);
-      if (!lines.length && p === currentPage() && !st.warnedNoText) { st.warnedNoText = true; toast('This page has no text to edit. It may be a scan or an image. You can still add new text on top.', 'info'); }
-    } catch { p.hitsBuilt = false; }
   }
   function sampleColours(p, x, y, w, h) {
     const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');

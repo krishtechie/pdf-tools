@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows, openPdfjs } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows, openPdfjs, ocrWorker } from './core.js';
 
 import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
@@ -545,9 +545,7 @@ export function ocr(root) {
     },
     async run([f], prog) {
       prog(0, 'Loading text recognition…');
-      await loadScript(vendorUrl('tesseract/tesseract.min.js'));
-      const worker = await window.Tesseract.createWorker(lang.value.split('+'), 1, {
-        workerPath: vendorUrl('tesseract/worker.min.js'), corePath: vendorUrl('tesseract/core'), langPath: vendorUrl('tesseract/lang'), workerBlobURL: false, gzip: true });
+      const worker = await ocrWorker(lang.value);
       try {
         const doc = await libLoad(f); const font = await doc.embedFont(StandardFonts.Helvetica); const texts = []; let found = 0;
         for (let n = 1; n <= f.pages; n++) {

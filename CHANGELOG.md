@@ -2,9 +2,18 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.1, December 23, 2026
+**Latest:** v7.6.2, December 23, 2026
 
 ## December 2026
+
+### v7.6.2 · Dec 23
+
+- Scanned pages can now be edited: Edit PDF reads the words for you, then you tap a line to change it.
+- Read PDF on phones: smoother pinch to zoom, and once zoomed in you can drag the page in any direction.
+- On a computer, a zoomed page now has its sideways scroll bar at the bottom of the screen, in Read and Edit, and you can drag a blank part of the page to move it.
+- Protected files: a clear message when the password is wrong, or when printing or copying is switched off.
+- Merge and other tools no longer take the same file twice by accident, and one damaged file no longer stops the rest.
+- Compare PDFs lines pages up correctly when a page was added or removed.
 
 ### v7.6.1 · Dec 23
 

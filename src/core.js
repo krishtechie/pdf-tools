@@ -72,14 +72,14 @@ export function select(options, value) {
   return s;
 }
 
-export function toast(msg, kind = 'error') {
+export function toast(msg, kind = 'error', action = null) {
   const text = msg instanceof Error ? (msg instanceof UserError ? t(msg.message) : t('Something went wrong:') + ' ' + msg.message) : t(String(msg));
   if (msg instanceof Error && !(msg instanceof UserError)) { console.error(msg); window.dispatchEvent(new CustomEvent('pdfmoosie:error', { detail: msg.message })); }
   let host = document.getElementById('toasts');
   if (!host) { host = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); }
-  const note = el('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'circle-alert' : kind === 'ok' ? 'circle-check' : 'info', 20), el('span', {}, document.createTextNode(text)));
+  const note = el('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'circle-alert' : kind === 'ok' ? 'circle-check' : 'info', 20), el('span', {}, document.createTextNode(text)), action ? el('button', { type: 'button', class: 'toast-act', text: action[0], onclick: () => { note.remove(); action[1](); } }) : null);
   host.append(note);
-  setTimeout(() => note.remove(), kind === 'error' ? 7000 : 3500);
+  setTimeout(() => note.remove(), action ? 9000 : kind === 'error' ? 7000 : 3500);
 }
 
 export function modal(title, content, actions, bind) {
@@ -104,7 +104,9 @@ export function modal(title, content, actions, bind) {
 function askPassword(name, retry) {
   const input = el('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: 'Password' });
   const body = el('div', {},
-    el('p', { class: 'muted', text: (retry ? 'That password did not work. ' : '') + `"${name}" is password protected. Enter its password to open it. The password stays on this device.` }), input);
+    el('p', { class: 'muted', text: `"${name}" is password protected. Enter its password to open it. The password stays on this device.` }), input,
+    retry ? el('p', { class: 'pw-wrong', role: 'alert' }, icon('circle-alert', 18), el('span', { text: 'That password did not work. Check capital letters and try again.' })) : null);
+  if (retry) { input.classList.add('bad'); input.setAttribute('aria-invalid', 'true'); input.addEventListener('input', () => { input.classList.remove('bad'); input.removeAttribute('aria-invalid'); }); }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.parentElement.querySelector('.btn.primary').click(); });
   return modal('Password required', body, [
     { label: 'Cancel', value: () => null },
@@ -159,7 +161,8 @@ export async function readPdf(file) {
   for (;;) {
     try {
       const pdf = await openPdfjs(bytes, password);
-      return { file, name: file.name, bytes, password, pdf, pages: pdf.numPages, size: file.size, xfa: await openXfa(bytes, password, pdf) };
+      const allow = await pdf.getPermissions().catch(() => null); // null means nothing is switched off
+      return { noPrint: !!allow && !allow.includes(4), noCopy: !!allow && !allow.includes(16), file, name: file.name, bytes, password, pdf, pages: pdf.numPages, size: file.size, xfa: await openXfa(bytes, password, pdf) };
     } catch (e) {
       if (e && e.name === 'PasswordException') {
         password = await askPassword(file.name, password !== undefined);
@@ -332,6 +335,11 @@ export function download(blob, name) {
 }
 
 const scripts = {};
+// Text recognition on this device, shared by OCR PDF and by Edit PDF for scanned pages.
+export async function ocrWorker(langs) {
+  await loadScript(vendorUrl('tesseract/tesseract.min.js'));
+  return window.Tesseract.createWorker(langs.split('+'), 1, { workerPath: vendorUrl('tesseract/worker.min.js'), corePath: vendorUrl('tesseract/core'), langPath: vendorUrl('tesseract/lang'), workerBlobURL: false, gzip: true });
+}
 export function loadScript(src) {
   return (scripts[src] ||= new Promise((res, rej) => {
     const s = el('script', { src, onload: res, onerror: () => rej(new Error('Could not load ' + src)) });
@@ -346,6 +354,41 @@ export function langButton(cls = '') {
   return el('button', { type: 'button', class: 'theme-btn lang-btn ' + cls, title: other[1], 'aria-label': other[0].toUpperCase() + ', ' + other[1], onclick: () => setLang(other[0]) }, document.createTextNode(other[0].toUpperCase()));
 }
 // A row of buttons where one is chosen, used on the settings page.
+// With a mouse, a page zoomed wider than the view can be grabbed on any blank part and pulled in every direction. Words still select as usual.
+export function dragToPan(box, blank) {
+  const wide = () => box.scrollWidth > box.clientWidth + 4;
+  box.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons) box.classList.toggle('can-grab', wide() && blank(e.target)); });
+  box.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || !(e.button === 1 || (e.button === 0 && blank(e.target))) || !wide()) return;
+    e.preventDefault(); if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur(); getSelection()?.removeAllRanges(); let x = e.clientX, y = e.clientY; box.classList.add('grabbing');
+    const move = (ev) => { box.scrollLeft -= ev.clientX - x; window.scrollBy({ top: y - ev.clientY, behavior: 'instant' }); x = ev.clientX; y = ev.clientY; };
+    const up = () => { box.classList.remove('grabbing'); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  });
+  box.addEventListener('mousedown', (e) => { if (wide() && (e.button === 1 || (e.button === 0 && blank(e.target)))) e.preventDefault(); }); // no text selection while pulling
+}
+
+// A sideways scroll bar that stays at the bottom of the screen. The box's own bar sits at the very end of a long document, where nobody finds it.
+export function pinnedScrollbar(box, after = box) {
+  const thumb = el('div', { class: 'hbar-thumb' }), bar = el('div', { class: 'hbar', role: 'scrollbar', tabindex: '0', 'aria-label': 'Scroll sideways', 'aria-orientation': 'horizontal', 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: true }, thumb);
+  after.after(bar); box.classList.add('has-hbar');
+  const extra = () => box.scrollWidth - box.clientWidth;
+  const draw = () => {
+    if (!box.isConnected) { ro.disconnect(); mo.disconnect(); bar.remove(); return; }
+    const over = extra() > 4; bar.hidden = !over; if (!over) return;
+    const b = box.getBoundingClientRect(), p = bar.parentElement.getBoundingClientRect(); bar.style.marginLeft = b.left - p.left + 'px'; bar.style.width = b.width + 'px';
+    const track = b.width - 6, w = Math.max(44, track * box.clientWidth / box.scrollWidth); thumb.style.width = w + 'px'; thumb.style.transform = `translateX(${(track - w) * box.scrollLeft / extra()}px)`; bar.setAttribute('aria-valuenow', String(Math.round(100 * box.scrollLeft / extra())));
+  };
+  let from = null; const perPx = () => extra() / Math.max(1, bar.clientWidth - 6 - thumb.offsetWidth);
+  bar.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); if (e.target !== thumb) { const r = bar.getBoundingClientRect(); box.scrollLeft = (e.clientX - r.left - thumb.offsetWidth / 2) * perPx(); } from = { x: e.clientX, left: box.scrollLeft }; bar.setPointerCapture(e.pointerId); bar.classList.add('held'); });
+  bar.addEventListener('pointermove', (e) => { if (from) box.scrollLeft = from.left + (e.clientX - from.x) * perPx(); });
+  for (const t of ['pointerup', 'pointercancel']) bar.addEventListener(t, () => { from = null; bar.classList.remove('held'); });
+  bar.addEventListener('keydown', (e) => { const d = { ArrowLeft: -80, ArrowRight: 80 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); box.scrollLeft += d; } });
+  box.addEventListener('scroll', draw, { passive: true });
+  const ro = new ResizeObserver(draw); const watch = () => { ro.disconnect(); ro.observe(box); if (box.firstElementChild) ro.observe(box.firstElementChild); }; const mo = new MutationObserver(watch); mo.observe(box, { childList: true }); watch();
+  return bar;
+}
+
 export function segmented(options, value, onpick, label) {
   const box = el('div', { class: 'seg', role: 'group', 'aria-label': label });
   const draw = (v) => box.replaceChildren(...options.map(([val, name, ic, raw]) => { const b = el('button', { type: 'button', class: 'seg-btn' + (val === v ? ' on' : ''), title: raw ? undefined : name, 'aria-label': raw ? name : undefined, 'aria-pressed': String(val === v), onclick: () => { draw(val); onpick(val); } }, ic ? icon(ic, 18) : document.createTextNode(name)); if (raw) b.title = name; return b; }));
@@ -361,7 +404,7 @@ export function themeButton(cls = '') {
 }
 
 export function getSetting(key, def) { try { const v = localStorage.getItem('pdftools.' + key); return v == null ? def : v === '1'; } catch { return def; } }
-export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); } catch { /* storage unavailable */ } changed(); }
+export function setSetting(key, on) { try { localStorage.setItem('pdftools.' + key, on ? '1' : '0'); localStorage.setItem('pdftools.chosen', '1'); /* a choice made here and not yet sent to the account */ } catch { /* storage unavailable */ } changed(); }
 // Tells the account module that something worth syncing (settings, saved signatures) has changed on this device.
 export const changed = () => window.dispatchEvent(new CustomEvent('pdfmoosie:data'));
 
@@ -536,19 +579,26 @@ export function fileTool(root, cfg) {
   const accept = cfg.accept || 'application/pdf,.pdf,.docx,.xlsx,.xls';
   const morePicker = el('input', { type: 'file', accept, multiple: true, hidden: true, onchange: () => { const f = [...morePicker.files]; morePicker.value = ''; add(f); } });
 
-  async function add(list) {
+  const sameFile = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  async function add(list, again = false) {
     if (!cfg.multiple) list = list.slice(0, 1);
+    // The same file is not taken twice by accident; it can still be added again on purpose.
+    else if (again !== true) {
+      const fresh = [], twice = []; for (const f of list) (st.files.some((x) => sameFile(x.file, f)) || fresh.some((x) => sameFile(x, f)) ? twice : fresh).push(f);
+      if (twice.length) toast(twice.length === 1 ? `"${twice[0].name}" is already in the list, so it was not added again.` : `${twice.length} files are already in the list, so they were not added again.`, 'info', ['Add again', () => { if (body.isConnected && st.files.length) add(twice, true); }]);
+      list = fresh; if (!list.length) return;
+    }
     const prog = progressView('Reading…');
     body.replaceChildren(prog.node);
-    try {
-      const loaded = [];
-      for (const f of list) {
+    const loaded = [];
+    for (const f of list) { try { // one file that cannot be opened does not take the others with it
         if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
         else if (kind === 'office') { if (!/\.(docx|pptx|xlsx|docm|pptm|xlsm)$/i.test(f.name)) throw new UserError(`"${f.name}" is not a Word, PowerPoint or Excel file.`); loaded.push({ file: f, name: f.name, size: f.size }); }
         else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
-      }
-      if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);
+      } catch (e) { toast(e); } }
+    try {
+      if (!loaded.length) { if (!st.files.length) forgetPdf(); } else if (!cfg.multiple) { st.files = loaded; st.options = null; } else st.files.push(...loaded);
       if (kind === 'pdf' && loaded.length) rememberPdf(loaded[loaded.length - 1].file);
     } catch (e) { forgetPdf(); toast(e); }
     render();

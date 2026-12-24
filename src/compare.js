@@ -1,5 +1,5 @@
 // Compare PDFs: two versions of a document side by side, with removed words marked on the original and added words on the changed one.
-// Pages are compared in order (page 1 with page 1). Pages whose words match are also checked by eye, so a swapped picture is noticed too.
+// Pages are matched by their words, so an added or removed page does not throw the rest off. Pages whose words match are also checked by eye, so a swapped picture is noticed too.
 import { PDFLib, UserError, el, btn, icon, readPdf, renderPage, canvasBlob, blobBytes, saveDoc, baseName, download, bindDrop, progressView, pdfjs, toast, t } from './core.js';
 
 const { PDFDocument, StandardFonts, rgb } = PDFLib;
@@ -47,6 +47,40 @@ async function looksDifferent(pa, pb, na, nb) {
   return boxes;
 }
 
+// Which page belongs with which. A page put in or taken out near the start must not make every page after it look changed,
+// so pages are matched by their words; pages that match nothing stand alone, or side by side when one was rewritten in place.
+export function matchPages(a, b) {
+  const key = (w) => w.map((x) => x.w).join(' '), ka = a.map(key), kb = b.map(key), count = (k) => { const m = new Map(); k.forEach((x, i) => m.set(x, m.has(x) ? -1 : i)); return m; }, ca = count(ka), cb = count(kb);
+  // Pages found word for word exactly once in both files are fixed points, however long the files are; only the stretches between them need a closer look.
+  const both = []; ka.forEach((k, i) => { if (k && ca.get(k) === i && cb.get(k) >= 0) both.push([i, cb.get(k)]); });
+  const ends = [], back = []; both.forEach(([, j], n) => { let lo = 0, hi = ends.length; while (lo < hi) { const m = (lo + hi) >> 1; if (both[ends[m]][1] < j) lo = m + 1; else hi = m; } back[n] = lo ? ends[lo - 1] : -1; ends[lo] = n; });
+  const fixed = []; for (let n = ends.length ? ends[ends.length - 1] : -1; n >= 0; n = back[n]) fixed.unshift(both[n]);
+  const out = []; let i = 0, j = 0;
+  for (const [x, y] of [...fixed, [a.length, b.length]]) { for (const [p, q] of matchPart(a.slice(i, x), b.slice(j, y))) out.push([p === null ? null : p + i, q === null ? null : q + j]); if (x < a.length || y < b.length) out.push([x, y]); i = x + 1; j = y + 1; }
+  return out;
+}
+function matchPart(a, b) {
+  const ka = a.map((w) => w.map((x) => x.w).join(' ')), kb = b.map((w) => w.map((x) => x.w).join(' ')), out = [];
+  let s = 0; while (s < a.length && s < b.length && ka[s] === kb[s]) { out.push([s, s]); s++; }
+  let ea = a.length, eb = b.length; const tail = []; while (ea > s && eb > s && ka[ea - 1] === kb[eb - 1]) tail.unshift([--ea, --eb]);
+  const n = ea - s, m = eb - s, mid = [];
+  if (n && m && n * m <= 90000) {
+    const sa = a.slice(s, ea).map((w) => new Set(w.map((x) => x.w))), sb = b.slice(s, eb).map((w) => new Set(w.map((x) => x.w)));
+    const like = (i, j) => { if (ka[s + i] === kb[s + j]) return 1; const x = sa[i], y = sb[j]; if (!x.size || !y.size) return 0; let c = 0; for (const w of x) if (y.has(w)) c++; return c / (x.size + y.size - c); };
+    const W = m + 1, best = new Float32Array((n + 1) * W), sim = new Float32Array(n * m);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) { const v = sim[i * m + j] = like(i, j); best[i * W + j] = Math.max(best[(i + 1) * W + j], best[i * W + j + 1], v >= 0.4 ? v + best[(i + 1) * W + j + 1] : 0); }
+    let i = 0, j = 0; while (i < n && j < m) { const v = sim[i * m + j]; if (v >= 0.4 && best[i * W + j] <= v + best[(i + 1) * W + j + 1] + 1e-4) mid.push([s + i++, s + j++]); else if (best[(i + 1) * W + j] >= best[i * W + j + 1]) mid.push([s + i++, null]); else mid.push([null, s + j++]); }
+    while (i < n) mid.push([s + i++, null]); while (j < m) mid.push([null, s + j++]);
+  } else for (let k = 0; k < Math.max(n, m); k++) mid.push([k < n ? s + k : null, k < m ? s + k : null]);
+  // A run of lone pages on both sides is a rewrite: show them next to each other when the counts agree.
+  for (let i = 0; i < mid.length;) {
+    if (mid[i][0] !== null && mid[i][1] !== null) { out.push(mid[i++]); continue; }
+    const l = [], r = []; while (i < mid.length && (mid[i][0] === null || mid[i][1] === null)) { if (mid[i][0] !== null) l.push(mid[i][0]); else r.push(mid[i][1]); i++; }
+    if (l.length === r.length) l.forEach((x, k) => out.push([x, r[k]])); else { l.forEach((x) => out.push([x, null])); r.forEach((x) => out.push([null, x])); }
+  }
+  return out.concat(tail);
+}
+
 export function comparePdf(root) {
   const body = el('div', { class: 'tool-body' }); root.append(body); const docs = [null, null];
   const slot = (i, title, hint) => {
@@ -65,16 +99,18 @@ export function comparePdf(root) {
     for (const [k, f] of list.entries()) { const at = k === 0 ? i : 1 - i; try { docs[at] = await readPdf(f); } catch (e) { docs[at] = null; toast(e); } slots[at].paint(); } }
 
   async function run() {
-    if (!docs[0] || !docs[1]) return toast(new UserError('Choose both PDFs first: the original and the changed one.'));
+    if (!docs[0] || !docs[1]) return toast(new UserError('Select both PDFs first: the original and the changed one.'));
     const [A, B] = docs; const prog = progressView('Comparing…'); body.replaceChildren(prog.node);
     try {
-      const total = Math.max(A.pages, B.pages), pages = [];
-      for (let n = 1; n <= total; n++) {
-        prog.set((n - 1) / total, `${t('Page')} ${n}`);
-        if (n > A.pages || n > B.pages) { pages.push({ n, only: n > A.pages ? 'b' : 'a' }); continue; }
-        const [wa, wb] = await Promise.all([pageWords(A.pdf, n), pageWords(B.pdf, n)]); const d = diffWords(wa.map((x) => x.w), wb.map((x) => x.w));
-        const p = { n, removed: d.removed.map((k) => wa[k]), added: d.added.map((k) => wb[k]), visual: [] };
-        if (!p.removed.length && !p.added.length) p.visual = await looksDifferent(A.pdf, B.pdf, n, n);
+      const pages = [], words = [[], []], all = A.pages + B.pages; let done = 0;
+      for (const [k, D] of [A, B].entries()) for (let n = 1; n <= D.pages; n++) { words[k].push(await pageWords(D.pdf, n)); prog.set(++done / all / 2, `${t('Page')} ${n}`); }
+      const pairs = matchPages(words[0], words[1]);
+      for (const [k, [ia, ib]] of pairs.entries()) {
+        const na = ia === null ? null : ia + 1, nb = ib === null ? null : ib + 1, n = na ?? nb; prog.set(0.5 + k / pairs.length / 2, `${t('Page')} ${n}`);
+        if (na === null || nb === null) { pages.push({ n, na, nb, only: na === null ? 'b' : 'a' }); continue; }
+        const wa = words[0][ia], wb = words[1][ib]; const d = diffWords(wa.map((x) => x.w), wb.map((x) => x.w));
+        const p = { n, na, nb, removed: d.removed.map((k) => wa[k]), added: d.added.map((k) => wb[k]), visual: [] };
+        if (!p.removed.length && !p.added.length) p.visual = await looksDifferent(A.pdf, B.pdf, na, nb);
         pages.push(p);
       }
       window.dispatchEvent(new CustomEvent('pdfmoosie:used'));
@@ -82,6 +118,7 @@ export function comparePdf(root) {
     } catch (e) { body.replaceChildren(panel); toast(e); }
   }
 
+  const label = (p) => p.na && p.nb && p.na !== p.nb ? `${t('Page')} ${p.na}, ${t('now page')} ${p.nb}` : `${t('Page')} ${p.n}`;
   const changed = (p) => p.only || p.removed.length || p.added.length || p.visual.length;
   const describe = (p) => p.only ? t(p.only === 'a' ? 'Only in the original' : 'Only in the changed version')
     : p.removed.length || p.added.length ? `${p.removed.length} ${t(p.removed.length === 1 ? 'word removed' : 'words removed')}, ${p.added.length} ${t(p.added.length === 1 ? 'word added' : 'words added')}`
@@ -103,13 +140,13 @@ export function comparePdf(root) {
     async function draw(row) {
       const p = pages[+row.dataset.i], w = Math.min(900, Math.max(360, Math.round(row.clientWidth * (window.innerWidth < 700 ? 1 : 0.5) * Math.min(2, window.devicePixelRatio || 1))));
       try {
-        const left = p.only === 'b' ? blank('No page here in the original') : await side(A, p.n, p.only ? [] : p.removed.length ? p.removed : p.visual, p.removed?.length ? RED : AMBER, w);
-        const right = p.only === 'a' ? blank('No page here in the changed version') : await side(B, p.n, p.only ? [] : p.added.length ? p.added : p.visual, p.added?.length ? GREEN : AMBER, w);
+        const left = p.only === 'b' ? blank('No page here in the original') : await side(A, p.na, p.only ? [] : p.removed.length ? p.removed : p.visual, p.removed?.length ? RED : AMBER, w);
+        const right = p.only === 'a' ? blank('No page here in the changed version') : await side(B, p.nb, p.only ? [] : p.added.length ? p.added : p.visual, p.added?.length ? GREEN : AMBER, w);
         row.querySelector('.cmp-pair').replaceChildren(el('figure', {}, el('figcaption', { text: 'Original' }), left), el('figure', {}, el('figcaption', { text: 'Changed' }), right));
       } catch { /* a page that will not draw is left empty */ }
     }
     const paint = () => { io.disconnect(); const show = pages.map((p, i) => [p, i]).filter(([p]) => !onlyChanged || changed(p));
-      list.replaceChildren(...show.map(([p, i]) => { const row = el('section', { class: 'cmp-row' + (changed(p) ? ' diff' : ''), 'data-i': i }, el('h3', {}, document.createTextNode(`${t('Page')} ${p.n}`), el('span', { class: 'cmp-what' }, document.createTextNode(describe(p)))), el('div', { class: 'cmp-pair' })); io.observe(row); return row; })); };
+      list.replaceChildren(...show.map(([p, i]) => { const row = el('section', { class: 'cmp-row' + (changed(p) ? ' diff' : ''), 'data-i': i }, el('h3', {}, document.createTextNode(label(p)), el('span', { class: 'cmp-what' }, document.createTextNode(describe(p)))), el('div', { class: 'cmp-pair' })); io.observe(row); return row; })); };
     const toggle = el('input', { type: 'checkbox', checked: onlyChanged, onchange: () => { onlyChanged = toggle.checked; paint(); } });
     const report = btn('Download report', { class: 'primary', icon: 'download', onclick: async () => { report.disabled = true; try { download(await buildReport(A, B, diff), `${baseName(A.name)}-compared.pdf`); } catch (e) { toast(e); } report.disabled = false; } });
     paint();
@@ -129,12 +166,12 @@ export function comparePdf(root) {
     const PW = 842, PH = 595, M = 28, colW = (PW - M * 3) / 2, top = PH - 64;
     for (const p of diff) {
       const pg = doc.addPage([PW, PH]);
-      pg.drawText(safe(`${t('Page')} ${p.n}: ${describe(p)}`), { x: M, y: PH - 34, size: 13, font: bold, color: rgb(0.06, 0.17, 0.38) });
+      pg.drawText(safe(`${label(p)}: ${describe(p)}`), { x: M, y: PH - 34, size: 13, font: bold, color: rgb(0.06, 0.17, 0.38) });
       pg.drawText(safe(`${t('Original')}: ${A.name}`).slice(0, 70), { x: M, y: PH - 52, size: 9, font, color: rgb(0.35, 0.4, 0.5) });
       pg.drawText(safe(`${t('Changed')}: ${B.name}`).slice(0, 70), { x: M * 2 + colW, y: PH - 52, size: 9, font, color: rgb(0.35, 0.4, 0.5) });
       const put = async (canvas, x) => { const img = await doc.embedJpg(await blobBytes(await canvasBlob(canvas, 'image/jpeg', 0.85))); const k = Math.min(colW / img.width, (top - M) / img.height); pg.drawImage(img, { x: x + (colW - img.width * k) / 2, y: top - img.height * k, width: img.width * k, height: img.height * k }); canvas.width = 0; };
-      if (p.only !== 'b') await put(await side(A, p.n, p.only ? [] : p.removed.length ? p.removed : p.visual, p.removed?.length ? RED : AMBER, 900), M);
-      if (p.only !== 'a') await put(await side(B, p.n, p.only ? [] : p.added.length ? p.added : p.visual, p.added?.length ? GREEN : AMBER, 900), M * 2 + colW);
+      if (p.only !== 'b') await put(await side(A, p.na, p.only ? [] : p.removed.length ? p.removed : p.visual, p.removed?.length ? RED : AMBER, 900), M);
+      if (p.only !== 'a') await put(await side(B, p.nb, p.only ? [] : p.added.length ? p.added : p.visual, p.added?.length ? GREEN : AMBER, 900), M * 2 + colW);
     }
     doc.setTitle(safe(`${baseName(A.name)} compared`));
     return saveDoc(doc);

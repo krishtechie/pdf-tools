@@ -1,5 +1,5 @@
 // Page tools (delete, extract, insert pages), Text to PDF and PDF to PowerPoint.
-import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes, baseName, pad,
+import { PDFLib, UserError, el, btn, icon, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes, baseName, pad,
   pagesFromInput, loadScript, vendorUrl, readPdf, progressView, resultsView, dropzone, toast, t } from './core.js';
 
 const { PDFDocument } = PDFLib;
@@ -66,11 +66,13 @@ export function insertPages(root) {
       count = el('input', { class: 'input', type: 'number', value: 1, min: 1, max: 200, step: 1, inputMode: 'numeric' });
       where = select([['end', 'At the end'], ['start', 'At the start'], ['after', 'After a page']], 'end');
       after = el('input', { class: 'input', type: 'number', value: Math.min(1, f.pages), min: 1, max: f.pages, step: 1, inputMode: 'numeric' });
-      otherName = el('p', { class: 'muted', text: 'No PDF chosen yet.' });
+      other = null; otherName = el('span', { class: 'ins-name', text: 'Select a PDF' }); // a new document starts with no second PDF
       const otherPick = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: async () => { const file = otherPick.files[0]; otherPick.value = ''; if (!file) return;
-        try { other = await readPdf(file); otherName.textContent = `${other.name} · ${other.pages} ${t(other.pages === 1 ? 'page' : 'pages')}`; } catch (e) { other = null; toast(e); } } });
+        try { other = await readPdf(file); otherName.textContent = other.name; pickBtn.title = other.name; pickBtn.classList.add('has'); otherHint.textContent = `${other.pages} ${t(other.pages === 1 ? 'page' : 'pages')}`; } catch (e) { toast(e); } } });
       const fc = field('How many blank pages', count), fa = field('After page', after, `${t('This document has')} ${f.pages} ${t(f.pages === 1 ? 'page' : 'pages')}.`);
-      const fo = el('div', { class: 'field ins-other' }, otherPick, btn('Select a PDF to insert', { class: 'ghost', icon: 'file-plus', onclick: () => otherPick.click() }), otherName);
+      const otherHint = el('span', { class: 'field-hint', text: 'All its pages go in.' });
+      const pickBtn = el('button', { type: 'button', class: 'input ins-pick', 'aria-label': t('Select a PDF to insert'), onclick: () => otherPick.click() }, icon('file-plus', 18), otherName);
+      const fo = el('div', { class: 'field ins-other' }, el('span', { class: 'field-label', text: 'PDF to insert' }), otherPick, pickBtn, otherHint);
       const sync = () => { fc.hidden = what.value !== 'blank'; fo.hidden = what.value !== 'pdf'; fa.hidden = where.value !== 'after'; };
       what.addEventListener('change', sync); where.addEventListener('change', sync); sync();
       return grid(field('Insert', what), fc, fo, field('Where', where), fa);
@@ -81,7 +83,8 @@ export function insertPages(root) {
       const mine = await out.copyPages(src, [...Array(f.pages).keys()]);
       let added;
       if (what.value === 'pdf') { if (!other) throw new UserError('Select the PDF to insert first.'); prog(0.3, 'Adding pages'); const o = await libLoad(other); added = await out.copyPages(o, [...Array(other.pages).keys()]); }
-      else { const n = Math.min(200, Math.max(1, Math.round(+count.value || 1))); const ref = mine[Math.max(0, at - 1)] || mine[0]; const { width, height } = ref.getSize(); added = Array.from({ length: n }, () => [width, height]); }
+      else { const n = Math.min(200, Math.max(1, Math.round(+count.value || 1))); const ref = mine[Math.max(0, at - 1)] || mine[0]; let { width, height } = ref.getSize(); if (ref.getRotation().angle % 180) [width, height] = [height, width]; // a blank page faces the same way as the page beside it
+        added = Array.from({ length: n }, () => [width, height]); }
       [...mine.slice(0, at), ...added, ...mine.slice(at)].forEach((p) => out.addPage(p));
       return [await pdfResult(out, baseName(f.name) + '-pages-inserted.pdf')];
     },

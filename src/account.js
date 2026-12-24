@@ -37,7 +37,7 @@ export const docsNow = () => kept && auth.user && !auth.offline && kept.who === 
 function docsChanged(a, body) {
   if (a === 'doc_delete') { docsTurn++; if (kept) keepDocs({ ...kept, docs: kept.docs.filter((d) => d.id !== body?.id) }); } else if (['doc', 'doc_rename', 'doc_expiry'].includes(a)) { docsTurn++; keepDocs(null); setTimeout(() => { if (auth.user && !kept) savedDocs().catch(() => {}); }, 300); }
 }
-window.addEventListener('pdfmoosie:auth', () => { if (auth.settled && !auth.user) { keepDocs(null); acctSeen = null; } });
+window.addEventListener('pdfmoosie:auth', () => { if (auth.settled && !auth.user) { keepDocs(null); acctSeen = null; lastPushed = ''; try { localStorage.removeItem(AGREED); localStorage.removeItem('pdftools.chosen'); } catch { /* storage unavailable */ } } });
 let acctSeen = null; // My account as last loaded in this visit, so going back to it is instant
 
 export function initAccount() {
@@ -76,15 +76,20 @@ export function initAccount() {
 /* ----- keep signatures and settings the same on every signed-in device ----- */
 let pushTimer, lastPushed = '';
 const localData = () => { let sigs = []; try { sigs = JSON.parse(localStorage.getItem('pdftools.sigs') || '[]'); } catch { /* none */ } return { signatures: sigs, settings: { recent: getSetting('recent', true), clean: getSetting('clean', false) }, trail: [...trail.used()].sort() }; };
+// A short mark of what this device and the account last agreed on, so a change made here a moment ago is never undone by the older copy in the account.
+const AGREED = 'pdftools.agreed';
+const markOf = (v) => { const s = JSON.stringify(v); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + '.' + h; };
+const agreed = () => { try { const a = JSON.parse(localStorage.getItem(AGREED) || 'null'); return a && a.who === markOf(auth.user?.email) ? a : null; } catch { return null; } };
+const agree = (d) => { try { if (auth.user) localStorage.setItem(AGREED, JSON.stringify({ who: markOf(auth.user.email), sigs: markOf(d.signatures), set: markOf(d.settings) })); if (markOf(localData().settings) === markOf(d.settings)) localStorage.removeItem('pdftools.chosen'); } catch { /* storage unavailable */ } };
 async function push() {
   if (!auth.user) return; const d = localData(); const sig = JSON.stringify(d); if (sig === lastPushed) return; lastPushed = sig;
-  try { await api('data', { method: 'POST', body: { key: 'signatures', value: d.signatures } }); await api('data', { method: 'POST', body: { key: 'settings', value: d.settings } }); await api('data', { method: 'POST', body: { key: 'trail', value: d.trail } }); } catch { lastPushed = ''; }
+  try { await api('data', { method: 'POST', body: { key: 'signatures', value: d.signatures } }); await api('data', { method: 'POST', body: { key: 'settings', value: d.settings } }); await api('data', { method: 'POST', body: { key: 'trail', value: d.trail } }); agree(d); } catch { lastPushed = ''; }
 }
 async function sync() {
   try {
-    const { data } = await api('data'); const mine = localData();
-    const sigs = [...new Set([...(Array.isArray(data.signatures) ? data.signatures : []), ...mine.signatures])].filter((s) => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 4);
-    try { localStorage.setItem('pdftools.sigs', JSON.stringify(sigs)); if (data.settings) for (const k of ['recent', 'clean']) if (typeof data.settings[k] === 'boolean') localStorage.setItem('pdftools.' + k, data.settings[k] ? '1' : '0'); } catch { /* storage unavailable */ }
+    const { data } = await api('data'); const mine = localData(), last = agreed(); const sigsHere = last && last.sigs !== markOf(mine.signatures), setHere = localStorage.getItem('pdftools.chosen') || (last && last.set !== markOf(mine.settings));
+    const sigs = sigsHere ? mine.signatures : last && Array.isArray(data.signatures) ? data.signatures.filter((s) => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 4) : [...new Set([...(Array.isArray(data.signatures) ? data.signatures : []), ...mine.signatures])].filter((s) => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 4);
+    try { localStorage.setItem('pdftools.sigs', JSON.stringify(sigs)); if (data.settings && !setHere) for (const k of ['recent', 'clean']) if (typeof data.settings[k] === 'boolean') localStorage.setItem('pdftools.' + k, data.settings[k] ? '1' : '0'); } catch { /* storage unavailable */ }
     trail.merge(data.trail); // tools used on your other devices count here too
     await push();
   } catch { /* sync is best effort */ }

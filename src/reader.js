@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -62,15 +62,16 @@ export function reader(root) {
     panel = el('aside', { class: 'rd-panel', 'aria-label': 'Pages and bookmarks' }, tabs, thumbs, outlineBox);
     stage = el('div', { class: 'rd-stage' });
     const wrap = el('div', { class: 'rd' + (st.panel ? ' with-panel' : '') }, panel, stage);
-    body.replaceChildren(bar, wrap); pinch();
+    stage.addEventListener('copy', onCopy); stage.addEventListener('cut', onCopy);
+    body.replaceChildren(bar, wrap); pinnedScrollbar(stage, wrap); dragToPan(stage, (n) => !n.closest('.rd-link, .textLayer span')); pinch();
 
     for (let n = 1; n <= total(); n++) {
       const page = await pdf.getPage(n);
       const p = { n, page, box: el('div', { class: 'rd-page', 'data-n': n, role: 'group', 'aria-label': 'Page ' + n }), thumb: el('button', { type: 'button', class: 'rd-thumb', title: 'Page ' + n, onclick: () => goTo(n) }, el('div', { class: 'rd-thumb-img' }), el('span', { text: n })) };
       p.box._p = p; p.thumb._p = p; st.pages.push(p); stage.append(p.box); thumbs.append(p.thumb);
     }
-    io = new IntersectionObserver((es) => { for (const e of es) { const p = e.target._p; p.near = e.isIntersecting; if (p.near) paint(p); } }, { rootMargin: '900px 0px' });
-    thumbIo = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { thumbIo.unobserve(e.target); paintThumb(e.target._p); } }, { root: panel, rootMargin: '300px' });
+    io = new IntersectionObserver((es) => { for (const e of es) { const p = e.target._p; p.near = e.isIntersecting; if (p.near) paint(p); else p.task?.cancel(); } }, { rootMargin: '900px 0px' });
+    thumbIo = new IntersectionObserver((es) => { for (const e of es) { const q = e.target._p; if (!e.isIntersecting || q.thumbDone) minis.delete(q); else { minis.add(q); pump(); } } }, { root: panel, rootMargin: '300px' });
 
     const b1 = btn('Pages', { class: 'tab', onclick: () => showTab('pages') }); b1.dataset.t = 'pages'; tabs.append(b1);
     try { const outline = await pdf.getOutline(); if (outline && outline.length) { const b2 = btn('Bookmarks', { class: 'tab', onclick: () => showTab('marks') }); b2.dataset.t = 'marks'; tabs.append(b2); outlineBox.append(outlineList(outline)); } } catch { /* no bookmarks */ }
@@ -95,14 +96,14 @@ export function reader(root) {
     else if (!typing && (e.key === 'ArrowRight' || e.key === 'PageDown')) { e.preventDefault(); goTo(st.cur + 1); }
     else if (!typing && (e.key === 'ArrowLeft' || e.key === 'PageUp')) { e.preventDefault(); goTo(st.cur - 1); }
   }
-  let rz; function onResize() { if (!alive()) return cleanup(); clearTimeout(rz); rz = setTimeout(() => { if (st.zoom === 'width' || st.zoom === 'page') layout(true); }, 150); }
+  let rz, wide = window.innerWidth; function onResize() { if (!alive()) return cleanup(); if (window.innerWidth === wide && st.zoom === 'width') return; /* only the phone's address bar moved */ wide = window.innerWidth; clearTimeout(rz); rz = setTimeout(() => { if (st.zoom === 'width' || st.zoom === 'page') layout(true); }, 150); }
   let ticking = false;
   function onScroll() {
+    { const y = window.scrollY; if (Math.abs(y - (st.flingY ?? y)) > window.innerHeight * 0.6) st.fling = Date.now() + 230; st.flingY = y; }
     // On a phone the slim bar slides away while reading down and comes back on the way up, unless it is being used.
     if (ui.bar && matchMedia('(max-width:700px)').matches) { const y = window.scrollY, d = y - (st.lastY ?? y); st.lastY = y; const busy = Date.now() < (st.barHold || 0) || ui.bar.classList.contains('open') || ui.bar.classList.contains('finding') || st.panel || (ui.bar.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName));
       if (busy || y < 80 || d < -6) ui.bar.classList.remove('away'); else if (d > 6) ui.bar.classList.add('away'); }
     else ui.bar?.classList.remove('away');
-    if (ui.bar) ui.bar.classList.toggle('stuck', ui.bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(ui.bar).top) + 1); // no strip of the page showing above the tools
     if (!alive()) return cleanup(); if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       ticking = false; if (Date.now() < st.hold) return; // mid-glide: the target page is already the current one
@@ -148,20 +149,20 @@ export function reader(root) {
   const fitScale = () => Math.max(200, stage.clientWidth - 20) / vp(st.pages[0], 1).width;
   function pinchStart(x, y) {
     const at = st.pages.map((p) => [p, p.box.getBoundingClientRect()]).reduce((best, c) => { const gap = Math.max(c[1].top - y, y - c[1].bottom, 0); return !best || gap < best[2] ? [c[0], c[1], gap] : best; }, null);
-    return { p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale(), sizes: st.pages.map((p) => { const v = vp(p, 1); return [v.width, v.height]; }) };
+    const s = stage.getBoundingClientRect(); return { x, y, left: s.left, top: s.top, scale: st.scale, p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale() };
   }
-  // The drawn pages stretch with the fingers, and the spot between the fingers stays under them.
+  // While the fingers move, the whole view is stretched as one picture, like in a photo app: nothing is laid out again and nothing scrolls, which iPhones do badly mid-touch.
   function pinchTo(g, scale, x, y) {
-    st.scale = Math.max(Math.min(g.fit, CSS_UNITS * 0.25), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
-    st.pages.forEach((p, i) => { p.box.style.width = Math.floor(g.sizes[i][0] * st.scale) + 'px'; p.box.style.height = Math.floor(g.sizes[i][1] * st.scale) + 'px'; p.stale = true; });
-    keepSpot(g, x, y);
+    const low = small() ? g.fit * 0.85 : CSS_UNITS * 0.25; g.scale = Math.max(Math.min(low, g.from), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
+    stage.style.transformOrigin = `${g.x - g.left}px ${g.y - g.top}px`; stage.style.transform = `translate(${x - g.x}px,${y - g.y}px) scale(${g.scale / g.from})`;
   }
+  const small = () => stage.clientWidth < 700;
   function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
-  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); setZoom(st.scale <= g.fit * 1.04 ? 'width' : +(st.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
+  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); stage.parentElement.classList.remove('pinched'); stage.style.transform = stage.style.transformOrigin = ''; setZoom(small() && g.scale <= g.fit * 1.04 ? 'width' : +(g.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
   function pinch() {
     let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0, apple = false;
     const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
-    const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); };
+    const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); stage.parentElement.classList.add('pinched'); };
     const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
     const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
     stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
@@ -172,17 +173,38 @@ export function reader(root) {
     stage.addEventListener('gesturestart', (e) => { e.preventDefault(); clearTimeout(pad); if (!g) { where(e); begin(); } apple = true; });
     stage.addEventListener('gesturechange', (e) => { e.preventDefault(); if (!g || !apple) return; where(e); want = g.from * e.scale; raf ||= requestAnimationFrame(draw); });
     stage.addEventListener('gestureend', (e) => { e.preventDefault(); apple = false; end(); });
+    // Zoomed in, one finger moves the page in any direction. Phones lock a drag to straight up or straight across here, so slanted drags are moved by hand, with a glide at the end.
+    let drag = null, glide = 0; const move = (dx, dy) => { stage.scrollLeft -= dx; window.scrollBy({ top: -dy, behavior: 'instant' }); };
+    stage.addEventListener('touchstart', (e) => { cancelAnimationFrame(glide); const t = e.touches[0]; drag = e.touches.length === 1 && stage.scrollWidth > stage.clientWidth + 4 ? { x: t.clientX, y: t.clientY, on: null, vx: 0, vy: 0, t: e.timeStamp } : null; }, { passive: true });
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1 || g || !drag) { drag = null; return; } const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+      if (drag.on === null) { const a = Math.abs(dx), b = Math.abs(dy); if (a + b < 3) return; drag.on = e.cancelable && Math.min(a, b) > Math.max(a, b) * 0.2 && !String(getSelection()); }
+      if (!drag.on) return; if (e.cancelable) e.preventDefault(); const dt = Math.max(1, e.timeStamp - drag.t); drag.vx = 0.6 * drag.vx + 0.4 * dx / dt; drag.vy = 0.6 * drag.vy + 0.4 * dy / dt; drag.x = t.clientX; drag.y = t.clientY; drag.t = e.timeStamp; move(dx, dy);
+    }, { passive: false });
+    stage.addEventListener('touchend', (e) => { const d = drag; drag = null; if (!d?.on || e.touches.length || e.timeStamp - d.t > 80) return; let last = performance.now(); const step = (now) => { const dt = Math.min(40, now - last); last = now; const f = Math.pow(0.997, dt); d.vx *= f; d.vy *= f; if (Math.hypot(d.vx, d.vy) < 0.03 || !alive()) return; move(d.vx * dt, d.vy * dt); glide = requestAnimationFrame(step); }; glide = requestAnimationFrame(step); });
     let pad; stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); x = e.clientX; y = e.clientY; if (!g) { begin(); want = st.scale; } want *= Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 120); want = Math.max(CSS_UNITS * 0.2, Math.min(CSS_UNITS * 5, want)); raf ||= requestAnimationFrame(draw); clearTimeout(pad); pad = setTimeout(end, 180); }, { passive: false });
   }
 
-  async function paint(p) {
-    if (p.busy || (!p.stale && st.rendered.has(p))) return;
+  // Pages wait their turn, the one on screen first, and a page scrolled past before it was finished is dropped, so a fast scroll through a heavy scan never leaves a blank page.
+  const turn = new Set(), minis = new Set(); let drawing = 0;
+  function paint(p) { if (p.busy || (!p.stale && st.rendered.has(p))) return; turn.add(p); pump(); }
+  function pump() {
+    const rest = (st.fling || 0) - Date.now(); if (rest > 0) { clearTimeout(st.later); st.later = setTimeout(pump, rest + 5); return; } // mid-fling: wait until it settles instead of decoding every picture that flies past
+    while (drawing < 1 && turn.size) {
+      const mid = window.innerHeight / 2, away = (q) => { const r = q.box.getBoundingClientRect(); return Math.max(r.top - mid, mid - r.bottom, 0); };
+      const near = [...turn].filter((q) => q.near); if (!near.length) { turn.clear(); break; }
+      const next = near.reduce((a, b) => (away(b) < away(a) ? b : a)); turn.delete(next); drawing++; paintNow(next).finally(() => { drawing--; pump(); });
+    }
+    // The small pictures in the side panel come last, one at a time, the ones in view first.
+    if (!drawing && minis.size && alive()) { const seen = [...minis].filter((q) => { const r = q.thumb.getBoundingClientRect(); return r.height && r.bottom > -300 && r.top < window.innerHeight + 300; }); const q = seen[0]; if (!q) return; minis.delete(q); drawing++; paintThumb(q).finally(() => { drawing--; pump(); }); }
+  }
+  async function paintNow(p) {
     p.busy = true; p.stale = false; const scale = st.scale;
     try {
       const v = vp(p, scale); const dpr = Math.min(2.5, window.devicePixelRatio || 1); const k = Math.min(dpr, Math.sqrt(9e6 / (v.width * v.height)));
       const canvas = el('canvas', { class: 'rd-canvas' }); canvas.width = Math.floor(v.width * k); canvas.height = Math.floor(v.height * k);
       const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await p.page.render({ canvasContext: ctx, viewport: vp(p, scale * k) }).promise;
+      p.task = p.page.render({ canvasContext: ctx, viewport: vp(p, scale * k) }); try { await p.task.promise; } finally { p.task = null; }
       const textBox = el('div', { class: 'textLayer' }); textBox.style.setProperty('--scale-factor', scale);
       const tl = new lib.TextLayer({ textContentSource: p.page.streamTextContent({ includeMarkedContent: false }), container: textBox, viewport: v });
       await tl.render(); p.divs = tl.textDivs; p.strs = tl.textContentItemsStr;
@@ -205,6 +227,7 @@ export function reader(root) {
     for (const p of far.slice(0, st.rendered.size - KEEP)) { const c = p.box.querySelector('canvas'); if (c) c.width = 0; p.box.replaceChildren(); p.divs = null; st.rendered.delete(p); p.stale = true; }
   }
   async function paintThumb(p) {
+    p.thumbDone = true; const drawn = !st.rot && !p.stale && p.box.querySelector('.rd-canvas'); if (drawn && drawn.width) { const c = el('canvas'); c.width = 180; c.height = Math.round(180 * drawn.height / drawn.width); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(drawn, 0, 0, c.width, c.height); p.thumb.firstChild.replaceChildren(c); return; }
     try { const v = p.page.getViewport({ scale: 1 }); const s = 120 / v.width; const v2 = p.page.getViewport({ scale: s * 1.5 }); const c = el('canvas'); c.width = Math.floor(v2.width); c.height = Math.floor(v2.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await p.page.render({ canvasContext: g, viewport: v2 }).promise; p.thumb.firstChild.replaceChildren(c); } catch { /* thumbnail is optional */ }
   }
 
@@ -269,5 +292,7 @@ export function reader(root) {
     if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
     setTimeout(() => layout(true), 200);
   }
-  const print = () => printPdf(st.f.bytes, st.f.password);
+  const LOCKED = (what) => [what, 'info', ['Unlock PDF', () => { setPending(new File([st.f.bytes], st.f.name, { type: 'application/pdf' })); location.hash = '#/unlock'; }]];
+  const print = () => st.f.noPrint ? toast(...LOCKED('Printing is switched off in this protected file.')) : printPdf(st.f.bytes, st.f.password);
+  const onCopy = (e) => { if (!st.f.noCopy || !String(getSelection())) return; e.preventDefault(); toast(...LOCKED('Copying text is switched off in this protected file.')); };
 }

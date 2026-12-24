@@ -1,5 +1,24 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "That password did not work. Check capital letters and try again.": "Ce mot de passe ne fonctionne pas. Vérifiez les majuscules et réessayez.",
+  "Printing is switched off in this protected file.": "L'impression est désactivée dans ce fichier protégé.",
+  "Copying text is switched off in this protected file.": "La copie du texte est désactivée dans ce fichier protégé.",
+  "Protected files: a clear message when the password is wrong, or when printing or copying is switched off.": "Fichiers protégés : un message clair quand le mot de passe est faux, ou quand l'impression ou la copie est désactivée.",
+  "This page is a scan or a picture, so its text cannot be edited yet.": "Cette page est une numérisation ou une image : son texte ne peut pas encore être modifié.",
+  "Read the text": "Lire le texte",
+  "Reading the words on this page…": "Lecture des mots de cette page…",
+  "Done. Tap any line to change it.": "C'est fait. Touchez une ligne pour la modifier.",
+  "No words were found on this page. You can still add new text on top.": "Aucun mot trouvé sur cette page. Vous pouvez quand même ajouter du texte par-dessus.",
+  "Loading text recognition…": "Chargement de la reconnaissance de texte…",
+  "Scanned pages can now be edited: Edit PDF reads the words for you, then you tap a line to change it.": "Les pages numérisées sont maintenant modifiables : Modifier un PDF lit les mots pour vous, puis vous touchez une ligne pour la changer.",
+  "PDF to insert": "PDF à insérer",
+  "All its pages go in.": "Toutes ses pages seront ajoutées.",
+  "Merge and other tools no longer take the same file twice by accident, and one damaged file no longer stops the rest.": "Fusionner et les autres outils ne prennent plus deux fois le même fichier par erreur, et un fichier abîmé ne bloque plus les autres.",
+  "Compare PDFs lines pages up correctly when a page was added or removed.": "Comparer des PDF aligne correctement les pages quand une page a été ajoutée ou retirée.",
+  "Add again": "Ajouter quand même", "now page": "maintenant page",
+  "On a computer, a zoomed page now has its sideways scroll bar at the bottom of the screen, in Read and Edit, and you can drag a blank part of the page to move it.": "Sur ordinateur, une page agrandie a maintenant sa barre de défilement horizontale au bas de l'écran, dans Lire et Modifier, et vous pouvez tirer une zone vide de la page pour la déplacer.",
+  "Scroll sideways": "Défiler sur le côté",
+  "Read PDF on phones: smoother pinch to zoom, and once zoomed in you can drag the page in any direction.": "Lire un PDF sur téléphone : pincement pour zoomer plus fluide, et une fois le zoom fait, la page se déplace dans tous les sens.",
   "Read PDF: a fix for pinch to zoom on iPhone and iPad, and the page stays put when you zoom on a computer.": "Lire un PDF : correction du pincement pour zoomer sur iPhone et iPad, et la page ne bouge plus quand vous zoomez sur un ordinateur.",
   "In Read PDF, pinch to zoom, and search also finds what you typed into form boxes.": "Dans Lire un PDF, pincez pour zoomer, et la recherche trouve aussi ce que vous avez écrit dans les champs de formulaire.",
   "A fresh home for your PDFs. The sky follows your day, pages open faster, tools are easier to find, and Settings has new accessibility options.": "Un nouvel accueil pour vos PDF. Le ciel suit votre journée, les pages s'ouvrent plus vite, les outils se trouvent plus facilement et les paramètres offrent de nouvelles options d'accessibilité.", "On phones, tap Me for your account, storage, settings and sign out.": "Sur téléphone, touchez Moi pour votre compte, l'espace, les paramètres et la déconnexion.", "Pick your own sky, light by day and dark by night, or bigger text in Settings.": "Choisissez votre ciel, le clair le jour et le sombre la nuit, ou un texte plus grand dans les paramètres.",
@@ -523,7 +542,7 @@ const exact = {
   
   "Compare": "Comparer",
   "Comparing…": "Comparaison…",
-  "Choose both PDFs first: the original and the changed one.": "Choisissez d'abord les deux PDF : l'original et le modifié.",
+  "Select both PDFs first: the original and the changed one.": "Choisissez d'abord les deux PDF : l'original et le modifié.",
   "Only in the original": "Seulement dans l'original",
   "Only in the changed version": "Seulement dans la version modifiée",
   "word removed": "mot retiré",
@@ -672,6 +691,8 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^"(.+)" is already in the list, so it was not added again\.$/, (a) => `« ${a} » est déjà dans la liste, il n'a donc pas été ajouté de nouveau.`],
+  [/^(\d+) files are already in the list, so they were not added again\.$/, (a) => `${a} fichiers sont déjà dans la liste, ils n'ont donc pas été ajoutés de nouveau.`],
   [/^Deleted in (\d+) days$/, (a) => `Supprimé dans ${a} jours`],
   [/^Kept for (\d+) more days\.$/, (a) => `Gardé ${a} jours de plus.`],
   [/^(\d+)% smaller$/, (a) => `${a} % plus petit`],

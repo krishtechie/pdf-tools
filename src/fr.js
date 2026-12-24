@@ -1,5 +1,8 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Opening a document is one calm step, with no flashing.": "Ouvrir un document se fait en une seule étape, sans clignotement.",
+  "Edited scans keep their look: bold, font, size and colour are matched, and icons are left alone.": "Les numérisations modifiées gardent leur apparence : gras, police, taille et couleur sont repris, et les icônes sont laissées de côté.",
+  "On phones, suggestions on Home now open in front of the tools.": "Sur téléphone, les suggestions de l'accueil s'ouvrent maintenant devant les outils.",
   "Locking form answers now also works on a form you did not change.": "Verrouiller les réponses fonctionne maintenant aussi sur un formulaire que vous n'avez pas modifié.",
   "More options": "Plus d'options",
   "Lock form answers when saving": "Verrouiller les réponses à l'enregistrement",

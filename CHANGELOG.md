@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.7, December 23, 2026
+**Latest:** v7.6.8, December 23, 2026
 
 ## December 2026
+
+### v7.6.8 · Dec 23
+
+- Opening a document is one calm step, with no flashing.
+- Edited scans keep their look: bold, font, size and colour are matched, and icons are left alone.
+- On phones, suggestions on Home now open in front of the tools.
 
 ### v7.6.7 · Dec 23
 

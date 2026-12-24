@@ -552,7 +552,7 @@ export function ocr(root) {
           prog((n - 1) / f.pages, `Reading page ${n} of ${f.pages}`);
           const existing = (await pageText(f.pdf, n)).trim();
           if (skip.input.checked && existing.length > 20) { texts.push(existing); continue; }
-          const r = await renderPage(f.pdf, n, { scale: 200 / 72, maxPixels: 12e6 });
+          const r = await renderPage(f.pdf, n, { scale: 300 / 72, maxPixels: 9e6 });
           const { data } = await worker.recognize(await canvasBlob(r.canvas, 'image/png'), {}, { text: true, blocks: true });
           texts.push((data.text || '').trim());
           const pg = doc.getPage(n - 1); const v = pageView(pg);

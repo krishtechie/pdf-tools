@@ -2,7 +2,7 @@
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, openingVeil } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
 // and embedded in the saved PDF, so what you see is what you get.
@@ -42,7 +42,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   let stage, toolBtns = {}, ui = {}, io;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
-    const prog = progressView('Opening…'); body.replaceChildren(prog.node);
+    st.veil = openingVeil(body);
     try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null; st.savedName = file.name;
       if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
       await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
@@ -100,7 +100,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     const lang = select([['eng', 'English'], ['fra', 'French'], ['spa', 'Spanish'], ['eng+fra', 'English and French'], ['eng+spa', 'English and Spanish']], document.documentElement.lang === 'fr' ? 'fra' : 'eng'); lang.setAttribute('aria-label', t('Language of the document'));
     const msg = el('span', { role: 'status', text: 'This page is a scan or a picture, so its text cannot be edited yet.' }), go = btn('Read the text', { class: 'primary', icon: 'scan-text', onclick: () => readScan() });
     st.scan = { box: el('div', { class: 'notice ed-locknote ed-scan', hidden: true }, icon('scan-text', 18), msg, lang, go), lang, msg, go, on: false };
-    body.replaceChildren(bar, hint, st.lockNote, stage, st.scan.box); pinnedScrollbar(stage); dragToPan(stage, (n) => n === stage || (['select', 'edittext'].includes(st.tool) && n.matches('.ed-ov, .ed-page, .ed-page canvas')));
+    st.veil.show(bar, hint, st.lockNote, stage, st.scan.box); pinnedScrollbar(stage); dragToPan(stage, (n) => n === stage || (['select', 'edittext'].includes(st.tool) && n.matches('.ed-ov, .ed-page, .ed-page canvas')));
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
       const pg = await st.f.pdf.getPage(n); const vp = pg.getViewport({ scale: 1 });
@@ -134,7 +134,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function paint(p) {
     if (p.rendered === st.scale || p.painting) return;
     p.painting = true; const s = st.scale;
-    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
+    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; st.veil.lift(); if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
   // Zooming keeps the same spot of the document in the middle of the screen (or under the fingers), and the page can then be moved in every direction.
@@ -477,14 +477,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   // Recognizes the words of a scanned page and makes each line tappable, like real text.
   async function scanPage(p) {
-    if (p.scanned) return; p.scanned = true; const r = await renderPage(st.f.pdf, p.n, { scale: 200 / 72, maxPixels: 12e6 });
-    st.scan.inUse = true; let data; try { ({ data } = await (await scanWorker()).recognize(await canvasBlob(r.canvas, 'image/png'), {}, { blocks: true })); } finally { st.scan.inUse = false; } const lines = [], g = document.createElement('canvas').getContext('2d'); g.font = '100px Arimo, Arial, sans-serif';
-    for (const b of data.blocks || []) for (const q of b.paragraphs || []) for (const l of q.lines || []) {
-      const words = (l.words || []).filter((w) => w.text.trim() && w.confidence > 35); let run = [];
-      const flush = () => { const str = run.map((w) => w.text).join(' '); if (/[\p{L}\p{N}]/u.test(str)) { const x0 = run[0].bbox.x0, x1 = run[run.length - 1].bbox.x1, y0 = Math.min(...run.map((w) => w.bbox.y0)), y1 = Math.max(...run.map((w) => w.bbox.y1)), hgt = (y1 - y0) / r.scale, w = (x1 - x0) / r.scale;
-        const fh = Math.max(4, Math.min(hgt * 1.6, Math.max(hgt * 0.85, w / (g.measureText(str).width / 100)))); const deep = /[gjpqy,;()]/.test(str); const y = l.baseline ? (l.baseline.y0 + l.baseline.y1) / 2 / r.scale : y1 / r.scale - (deep ? 0.21 * fh : 0); lines.push({ x: x0 / r.scale, y, w, fh, str, font: 'scan' }); } run = []; };
-      const tall = (l.bbox.y1 - l.bbox.y0) || 1; for (const w of words) { if (run.length && w.bbox.x0 - run[run.length - 1].bbox.x1 > tall * 2) flush(); run.push(w); } if (run.length) flush();
-    }
+    if (p.scanned) return; p.scanned = true; const r = await renderPage(st.f.pdf, p.n, { scale: 300 / 72, maxPixels: 9e6 });
+    st.scan.inUse = true; let data; try { ({ data } = await (await scanWorker()).recognize(await canvasBlob(r.canvas, 'image/png'), {}, { blocks: true })); } finally { st.scan.inUse = false; }
+    const lines = await (await import('./scanlines.js')).linesFromScan(data, r.canvas, r.scale);
     r.canvas.width = 0; p.ov.querySelector('.ed-hits')?.remove(); showHits(p, lines, null, { styles: {} }); p.noText = !lines.length; return lines.length;
   }
   async function readScan() {
@@ -503,8 +498,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         // The document's own font: pdf.js has already loaded it for display, and its data can be embedded again on save.
         if (fo && fo.loadedName && fo.data && fo.data.length > 200 && !fo.isType3Font) ln.orig = { family: fo.loadedName, data: fo.data, name };
         const fam = (tc.styles[ln.font]?.fontFamily || '') + ' ' + name;
-        ln.family = matchFont(name || fam); ln.italic = /italic|oblique/i.test(name);
-        ln.bold = /bold|black|heavy|semibold|demi/i.test(name);
+        if (page) { ln.family = matchFont(name || fam); ln.italic = /italic|oblique/i.test(name); ln.bold = /bold|black|heavy|semibold|demi/i.test(name); } // a scanned line already carries the look that was measured
         const box = el('div', { class: 'hit', title: 'Edit this text', style: { left: ((ln.x - 1) / p.vw) * 100 + '%', top: ((ln.y - 0.9 * ln.fh) / p.vh) * 100 + '%', width: ((ln.w + 2) / p.vw) * 100 + '%', height: ((1.18 * ln.fh) / p.vh) * 100 + '%' } });
         box.dataset.font = name; box.dataset.orig = ln.orig ? '1' : '0';
         // A tap opens the line for editing; a swipe that happens to start on text scrolls the page as usual, and a second finger (pinch) cancels it.
@@ -537,7 +531,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   // Each line opens once: the hit area is hidden at the start, so quick repeated taps cannot open the same line twice.
   function editLine(p, ln, box) {
     if (box.hidden) return; box.hidden = true;
-    const page = st.pages.indexOf(p); const top = ln.y - 0.9 * ln.fh, h = 1.18 * ln.fh; const c = sampleColours(p, ln.x - 1, top, ln.w + 2, h);
+    const page = st.pages.indexOf(p); const top = ln.top != null ? ln.top - 1 : ln.y - 0.9 * ln.fh, h = ln.top != null ? ln.tall + 2 : 1.18 * ln.fh; const c = ln.fg ? { fg: ln.fg, bg: ln.bg } : sampleColours(p, ln.x - 1, top, ln.w + 2, h);
     const cover = addItem({ type: 'cover', page, x: ln.x - 1, y: top, w: ln.w + 2, h, color: c.bg, hit: box });
     const size = Math.round(ln.fh * 100) / 100; const style = { font: ln.family, bold: ln.bold, italic: ln.italic, orig: ln.orig || null };
     const known = bases.get(fontSpec(style, 100));

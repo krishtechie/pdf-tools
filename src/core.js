@@ -509,6 +509,13 @@ export function bindDrop(node, onFiles) {
   node.addEventListener('drop', (e) => { e.preventDefault(); node.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
 
+// One calm screen while a document opens. It stays on top until the first page is really drawn, so nobody sees an empty bar, a blank white page
+// and the document one after the other. The spinner only shows when opening takes longer than a moment.
+export function openingVeil(body) {
+  const node = el('div', { class: 'veil', role: 'status' }, el('div', { class: 'veil-in' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' }))); body.replaceChildren(node); body.classList.add('veiled'); let late = 0;
+  const lift = () => { clearTimeout(late); if (node.classList.contains('up')) return; node.classList.add('up'); body.classList.remove('veiled'); setTimeout(() => node.remove(), 180); };
+  return { lift, show(...kids) { [...body.childNodes].forEach((n) => { if (n !== node) n.remove(); }); body.prepend(...kids); late = setTimeout(lift, 6000); } };
+}
 export function progressView(label = 'Working…') {
   const bar = el('div', { class: 'bar' }, el('div', { class: 'bar-fill' }));
   const text = el('div', { class: 'progress-text', text: label });

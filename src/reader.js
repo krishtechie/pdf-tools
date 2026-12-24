@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan, openingVeil } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -12,10 +12,10 @@ export function reader(root) {
   let ui = {}, stage, panel, io, thumbIo, lib;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF', onFiles: async ([file]) => {
-    body.replaceChildren(el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' })));
+    st.veil = openingVeil(body); document.body.classList.add('reading-doc');
     try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null;
-      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
-      lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { forgetPdf(); toast(e); body.remove(); reader(root); }
+      if (st.f.xfa) { document.body.classList.remove('reading-doc'); const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
+      lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { document.body.classList.remove('reading-doc'); forgetPdf(); toast(e); body.remove(); reader(root); }
   } }));
 
   const posKey = () => 'pdftools.read.' + st.f.name + '.' + st.f.size;
@@ -63,7 +63,7 @@ export function reader(root) {
     stage = el('div', { class: 'rd-stage' });
     const wrap = el('div', { class: 'rd' + (st.panel ? ' with-panel' : '') }, panel, stage);
     stage.addEventListener('copy', onCopy); stage.addEventListener('cut', onCopy);
-    body.replaceChildren(bar, wrap); pinnedScrollbar(stage, wrap); dragToPan(stage, (n) => !n.closest('.rd-link, .textLayer span')); pinch();
+    st.veil.show(bar, wrap); pinnedScrollbar(stage, wrap); dragToPan(stage, (n) => !n.closest('.rd-link, .textLayer span')); pinch();
 
     for (let n = 1; n <= total(); n++) {
       const page = await pdf.getPage(n);
@@ -218,7 +218,7 @@ export function reader(root) {
         links.append(link);
       }
       if (scale !== st.scale) { p.stale = true; } // zoom changed while drawing
-      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim();
+      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim(); st.veil.lift();
     } catch { p.stale = true; }
     p.busy = false; if (p.stale && p.near) paint(p);
   }

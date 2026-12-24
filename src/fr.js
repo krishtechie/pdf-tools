@@ -1,5 +1,6 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Five new guides: open a PDF that only says \"Please wait\", combine papers for an IRCC upload, test if your redaction is safe, edit a scanned PDF, and remove a password you know.": "Cinq nouveaux guides (en anglais) : ouvrir un PDF qui affiche seulement « Please wait », réunir des documents pour IRCC, vérifier un caviardage, modifier un PDF numérisé et retirer un mot de passe que vous connaissez.",
   "That password did not work. Check capital letters and try again.": "Ce mot de passe ne fonctionne pas. Vérifiez les majuscules et réessayez.",
   "Printing is switched off in this protected file.": "L'impression est désactivée dans ce fichier protégé.",
   "Copying text is switched off in this protected file.": "La copie du texte est désactivée dans ce fichier protégé.",

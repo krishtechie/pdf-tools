@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.2, December 23, 2026
+**Latest:** v7.6.3, December 23, 2026
 
 ## December 2026
+
+### v7.6.3 · Dec 23
+
+- Five new guides: open a PDF that only says "Please wait", combine papers for an IRCC upload, test if your redaction is safe, edit a scanned PDF, and remove a password you know.
 
 ### v7.6.2 · Dec 23
 

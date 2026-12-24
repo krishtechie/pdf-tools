@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.9, December 23, 2026
+**Latest:** v7.6.10, December 24, 2026
 
 ## December 2026
+
+### v7.6.10 · Dec 24
+
+- A new launch screen: Moosie, the maple leaf and the pines, in light and dark. It slides up and becomes Home.
+- The iPhone launch picture and the app's own launch screen now match, so the logo no longer jumps.
 
 ### v7.6.9 · Dec 23
 

@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "A new launch screen: Moosie, the maple leaf and the pines, in light and dark. It slides up and becomes Home.": "Un nouvel écran de lancement : Moosie, la feuille d'érable et les pins, en clair et en sombre. Il glisse vers le haut et devient l'accueil.",
+  "The iPhone launch picture and the app's own launch screen now match, so the logo no longer jumps.": "L'image de lancement de l'iPhone et l'écran de lancement de l'appli sont maintenant identiques : le logo ne saute plus.",
   "Opening a document no longer blinks: the screen you are on stays until the first page is ready.": "Ouvrir un document ne clignote plus : l'écran où vous êtes reste affiché jusqu'à ce que la première page soit prête.",
   "Going back to a saved page shows it right away.": "Revenir à une page enregistrée l'affiche tout de suite.",
   "Opening a document is one calm step, with no flashing.": "Ouvrir un document se fait en une seule étape, sans clignotement.",

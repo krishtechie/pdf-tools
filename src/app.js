@@ -858,7 +858,16 @@ document.addEventListener('click', (e) => {
 window.pdfmoosieRestart = () => { const u = new URL(location.href); u.searchParams.set('fresh', Date.now().toString(36)); location.replace(u.href); };
 if (new URLSearchParams(location.search).has('fresh')) { const u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
 route(); takeShared(); jumpToTools();
-{ const sp = document.getElementById('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 300); } }
+// The launch screen slides up and settles as the sky at the top of Home. Anywhere else it simply fades.
+{ const sp = document.getElementById('splash'); if (sp) {
+  const off = () => sp.remove(), phone = getComputedStyle(sp.querySelector('.sp-far')).display !== 'none', sky = document.querySelector('.hm-top .sky'), low = sky?.offsetHeight ? sky.getBoundingClientRect().bottom : 0;
+  sp.classList.add('gone');
+  if (window.PDFMoosieEase?.calm() || !sp.animate) off();
+  else if (phone && homeKind) {
+    const up = `translateY(${Math.round(low - sp.offsetHeight)}px)`; sp.querySelector('.sp-logo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    sp.animate(low ? [{ transform: 'none', opacity: 1 }, { transform: up, opacity: 1, offset: 0.72 }, { transform: up, opacity: 0 }] : [{ transform: 'none' }, { transform: up }], { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).onfinish = off; setTimeout(off, 900);
+  } else { sp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = off; setTimeout(off, 500); }
+} }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

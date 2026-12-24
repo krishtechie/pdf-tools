@@ -8,6 +8,8 @@
   function apply() {
     var c = choice(), dark = c === 'dark' || (c === 'day' ? night() : c === 'auto' && mq.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    // On an iPhone's home screen the launch picture follows the phone, so our own launch screen does too: the two must look the same.
+    document.documentElement.dataset.splash = (navigator.standalone === true ? mq.matches : dark) ? 'dark' : 'light';
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
     window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
   }
@@ -30,4 +32,8 @@
   };
   if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
   apply();
+  // In the installed app the logo comes with the page itself, so the launch screen is never seen without it. (Written here, before the page is shown.)
+  var me = document.currentScript; if (me && document.readyState === 'loading' && (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches)) document.write('<link rel="stylesheet" href="' + me.src.replace('src/theme.js', 'style/launch-' + document.documentElement.dataset.splash + '.css') + '">');
+  // Until the app has started, the strip behind the clock belongs to the launch screen.
+  var top = document.querySelector('meta[name=theme-color]'); if (top && window.innerWidth <= 860) top.content = document.documentElement.dataset.splash === 'dark' ? '#0a1a40' : '#fce9cf';
 })();

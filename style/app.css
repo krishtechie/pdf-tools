@@ -1692,7 +1692,7 @@ body.is-signed .btn.primary{background:#102B60;border-color:#102B60;box-shadow:n
 /* v7.6. A phone page is as tall as the screen less the top bar, so a short page has nothing to scroll */
 @media (max-width:860px){#main{min-height:calc(100vh - 57px);min-height:calc(100dvh - 57px)}body.landing #main,body.bare #main{min-height:100vh}body.is-signed:not(.landing):not(.bare){min-height:0}body[data-sky]{min-height:0}}
 .rd-field{position:absolute;pointer-events:none;border-radius:3px;background:rgba(255,214,10,.42);mix-blend-mode:multiply}.rd-field.cur{background:rgba(229,36,39,.32)}
-.rd-stage{overflow-anchor:none}.rd-stage.pinching :is(.textLayer,.rd-links,.rd-field){visibility:hidden}
+.rd-stage{overflow-anchor:none}.rd-stage.pinching :is(.textLayer,.rd-links,.rd-field){opacity:0}
 @media(max-width:700px){.rd-bar .rd-findrow{padding-right:4px}.rd-bar .rd-findrow .btn{border-color:transparent;min-height:36px;height:36px;width:38px}.rd-zoom{width:136px}}
 .rd-panel{overflow-x:hidden;overflow-wrap:anywhere;scrollbar-width:thin}.rd-tabs{flex-wrap:nowrap;gap:4px}.rd-tabs .tab{flex:1 1 auto;min-width:0;padding:4px 7px;font-size:12.5px}
 body.is-signed .rd-tabs .tab.on{color:var(--navy)}html[data-theme=dark] body.is-signed .rd-tabs .tab.on{color:#cfdcff}body.is-signed .rd-thumb.on{border-color:var(--navy)}html[data-theme=dark] body.is-signed .rd-thumb.on{border-color:#a9c3ff}
@@ -1700,7 +1700,7 @@ body.is-signed .rd-tabs .tab.on{color:var(--navy)}html[data-theme=dark] body.is-
 .rd-bar .rd-find{flex:1 1 176px;min-width:0;max-width:420px;margin-right:auto}.rd-bar .rd-q{flex:1 1 0;width:0;min-width:56px}.rd-bar .rd-count{min-width:0}.rd-bar .rd-count:empty{display:none}.rd-bar .rd-find .btn.icon{border-color:transparent;width:28px;min-width:28px;min-height:34px}.rd-bar .rd-q:placeholder-shown~.btn{display:none}
 .toolbar.stuck::before{content:"";position:absolute;left:-6px;right:-6px;bottom:100%;height:18px;background:var(--bg);pointer-events:none}}
 @media(min-width:861px) and (max-width:1380px){.rd-bar .rd-nav .btn{display:none}}
-.rd.pinched{overflow:hidden;overflow:clip}.rd-stage.pinching{will-change:transform}
+.rd-stage.pinching{-webkit-user-select:none;user-select:none}
 .hbar{position:sticky;bottom:6px;z-index:9;box-sizing:border-box;height:14px;margin-top:6px;padding:3px;border-radius:999px;background:var(--card);border:0;box-shadow:0 1px 6px rgba(12,26,60,.22);cursor:pointer;touch-action:none}.hbar[hidden]{display:none}
 .hbar-thumb{height:8px;border-radius:999px;background:#7d8bad;cursor:grab}.hbar:hover .hbar-thumb,.hbar.held .hbar-thumb{background:var(--navy,#102B60)}.hbar.held .hbar-thumb{cursor:grabbing}html[data-theme=dark] .hbar-thumb{background:#8593b3}html[data-theme=dark] .hbar:is(:hover,.held) .hbar-thumb{background:#cfdcff}
 .has-hbar{scrollbar-width:none}.has-hbar::-webkit-scrollbar{display:none}@media(max-width:720px){body.has-tabbar .hbar{bottom:calc(78px + var(--sab,0px))}}@media print{.hbar{display:none!important}}

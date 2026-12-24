@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.3, December 23, 2026
+**Latest:** v7.6.4, December 23, 2026
 
 ## December 2026
+
+### v7.6.4 · Dec 23
+
+- Read PDF: pinch to zoom on iPhone now works the same way as in Edit PDF.
 
 ### v7.6.3 · Dec 23
 

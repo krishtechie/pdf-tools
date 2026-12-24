@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '7.6.4', date: '2026-12-23', items: ["Read PDF: pinch to zoom on iPhone now works the same way as in Edit PDF."] },
   { v: '7.6.3', date: '2026-12-23', items: ["Five new guides: open a PDF that only says \"Please wait\", combine papers for an IRCC upload, test if your redaction is safe, edit a scanned PDF, and remove a password you know."] },
   { v: '7.6.2', date: '2026-12-23', items: ["Scanned pages can now be edited: Edit PDF reads the words for you, then you tap a line to change it.", "Read PDF on phones: smoother pinch to zoom, and once zoomed in you can drag the page in any direction.", "On a computer, a zoomed page now has its sideways scroll bar at the bottom of the screen, in Read and Edit, and you can drag a blank part of the page to move it.", "Protected files: a clear message when the password is wrong, or when printing or copying is switched off.", "Merge and other tools no longer take the same file twice by accident, and one damaged file no longer stops the rest.", "Compare PDFs lines pages up correctly when a page was added or removed."] },
   { v: '7.6.1', date: '2026-12-23', items: ["Read PDF: a fix for pinch to zoom on iPhone and iPad, and the page stays put when you zoom on a computer."] },

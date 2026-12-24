@@ -149,30 +149,26 @@ export function reader(root) {
   const fitScale = () => Math.max(200, stage.clientWidth - 20) / vp(st.pages[0], 1).width;
   function pinchStart(x, y) {
     const at = st.pages.map((p) => [p, p.box.getBoundingClientRect()]).reduce((best, c) => { const gap = Math.max(c[1].top - y, y - c[1].bottom, 0); return !best || gap < best[2] ? [c[0], c[1], gap] : best; }, null);
-    const s = stage.getBoundingClientRect(); return { x, y, left: s.left, top: s.top, scale: st.scale, p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale() };
+    const s = stage.getBoundingClientRect(); return { x, y, left: s.left, top: s.top, scale: st.scale, p: at[0], fx: (x - at[1].left) / at[1].width, fy: (y - at[1].top) / at[1].height, from: st.scale, fit: fitScale(), sizes: st.pages.map((p) => { const v = vp(p, 1); return [v.width, v.height]; }) };
   }
-  // While the fingers move, the whole view is stretched as one picture, like in a photo app: nothing is laid out again and nothing scrolls, which iPhones do badly mid-touch.
+  // The same way Edit PDF does it, which is known to work on iPhones: only the finger positions are used, and the pages themselves grow and shrink.
   function pinchTo(g, scale, x, y) {
-    const low = small() ? g.fit * 0.85 : CSS_UNITS * 0.25; g.scale = Math.max(Math.min(low, g.from), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
-    stage.style.transformOrigin = `${g.x - g.left}px ${g.y - g.top}px`; stage.style.transform = `translate(${x - g.x}px,${y - g.y}px) scale(${g.scale / g.from})`;
+    const low = small() ? g.fit * 0.85 : CSS_UNITS * 0.25; g.scale = st.scale = Math.max(Math.min(low, g.from), Math.min(CSS_UNITS * 5, scale)); st.hold = st.barHold = Date.now() + 400;
+    st.pages.forEach((p, i) => { p.box.style.width = Math.floor(g.sizes[i][0] * st.scale) + 'px'; p.box.style.height = Math.floor(g.sizes[i][1] * st.scale) + 'px'; p.stale = true; });
+    keepSpot(g, x, y);
   }
   const small = () => stage.clientWidth < 700;
   function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
-  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); stage.parentElement.classList.remove('pinched'); stage.style.transform = stage.style.transformOrigin = ''; setZoom(small() && g.scale <= g.fit * 1.04 ? 'width' : +(g.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
+  function pinchEnd(g, x, y) { stage.classList.remove('pinching'); st.pinching = false; setZoom(small() && g.scale <= g.fit * 1.04 ? 'width' : +(g.scale / CSS_UNITS).toFixed(3)); layout(false); keepSpot(g, x, y); }
   function pinch() {
-    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0, apple = false;
+    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0;
     const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
-    const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); stage.parentElement.classList.add('pinched'); };
+    const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); st.pinching = true; };
     const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
     const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
     stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (apple) { read(e); return; } if (!g) { d0 = read(e); begin(); } want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
-    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2 && !apple) end(); });
-    // iPhone and iPad can take the touches away in the middle of a pinch, so there the pinch follows Safari's own gesture signal.
-    const where = (e) => { if (Number.isFinite(e.clientX)) { x = e.clientX; y = e.clientY; } };
-    stage.addEventListener('gesturestart', (e) => { e.preventDefault(); clearTimeout(pad); if (!g) { where(e); begin(); } apple = true; });
-    stage.addEventListener('gesturechange', (e) => { e.preventDefault(); if (!g || !apple) return; where(e); want = g.from * e.scale; raf ||= requestAnimationFrame(draw); });
-    stage.addEventListener('gestureend', (e) => { e.preventDefault(); apple = false; end(); });
+    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (!g) { d0 = read(e); begin(); } want = g.from * (read(e) / d0); raf ||= requestAnimationFrame(draw); }, { passive: false });
+    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2) end(); });
     // Zoomed in, one finger moves the page in any direction. Phones lock a drag to straight up or straight across here, so slanted drags are moved by hand, with a glide at the end.
     let drag = null, glide = 0; const move = (dx, dy) => { stage.scrollLeft -= dx; window.scrollBy({ top: -dy, behavior: 'instant' }); };
     stage.addEventListener('touchstart', (e) => { cancelAnimationFrame(glide); const t = e.touches[0]; drag = e.touches.length === 1 && stage.scrollWidth > stage.clientWidth + 4 ? { x: t.clientX, y: t.clientY, on: null, vx: 0, vy: 0, t: e.timeStamp } : null; }, { passive: true });
@@ -189,6 +185,7 @@ export function reader(root) {
   const turn = new Set(), minis = new Set(); let drawing = 0;
   function paint(p) { if (p.busy || (!p.stale && st.rendered.has(p))) return; turn.add(p); pump(); }
   function pump() {
+    if (st.pinching) return; // a page is never redrawn under the fingers: the phone would lose track of them. It is redrawn when they lift.
     const rest = (st.fling || 0) - Date.now(); if (rest > 0) { clearTimeout(st.later); st.later = setTimeout(pump, rest + 5); return; } // mid-fling: wait until it settles instead of decoding every picture that flies past
     while (drawing < 1 && turn.size) {
       const mid = window.innerHeight / 2, away = (q) => { const r = q.box.getBoundingClientRect(); return Math.max(r.top - mid, mid - r.bottom, 0); };

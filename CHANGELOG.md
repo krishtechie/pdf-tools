@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.8, December 23, 2026
+**Latest:** v7.6.9, December 23, 2026
 
 ## December 2026
+
+### v7.6.9 · Dec 23
+
+- Opening a document no longer blinks: the screen you are on stays until the first page is ready.
+- Going back to a saved page shows it right away.
 
 ### v7.6.8 · Dec 23
 

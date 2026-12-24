@@ -1,5 +1,5 @@
 import { SITE, HOME_URL } from './config.js';
-import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import * as T from './tools.js';
 import * as PT from './pagetools.js';
 import { comparePdf } from './compare.js';
@@ -385,7 +385,7 @@ function dashHome() {
   const st = { items: [] };
   const isPdf = (x) => /\.pdf$/i.test(x.name);
   const fileOf = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
-  const openIn = async (x, id) => { try { setPending(await fileOf(x)); location.hash = '#/' + id; } catch (e) { toast(e); } };
+  const openIn = async (x, id) => { const done = showOpening(); try { setPending(await fileOf(x)); location.hash = '#/' + id; } catch (e) { toast(e); } done(); };
   const open = async (x) => { if (isPdf(x)) return openIn(x, 'read'); const go = await chooseTool(x.name, false); if (go) openIn(x, go); };
   const days = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
   const fileIcon = (x) => { const tl = TOOLS.find((y) => y.id === x.tool); return icon(tl ? tl.icon : isPdf(x) ? 'file-text' : 'file', 18); };
@@ -686,6 +686,14 @@ window.addEventListener('pdfmoosie:theme', () => setSky(homeKind === 'dash'));
 // No strip of the page showing between the top bar and a tool's bar once it sticks.
 window.addEventListener('scroll', () => { const b = main.querySelector('.toolbar'); if (b) b.classList.toggle('stuck', b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && homeKind === 'dash' && document.body.dataset.sky !== skyNow() && !document.querySelector('.hm-ask-in')?.value) route(); });
+// A document picked on another screen: that screen stays until the document is ready, then the two change places once.
+let turn = 0, holding = null; const DOC_TOOLS = ['read', 'edit', 'sign', 'forms', 'redact'];
+async function openThen(f, id) {
+  const mine = turn, done = showOpening(); holding = f;
+  try { await prepareDoc(f, id); } catch (e) { done(); if (mine === turn) { setPending(null); route(); toast(e); } return; }
+  if (mine !== turn) { done(); if (holding !== f && pendingFile() === f) setPending(null); return; }
+  done(); route();
+}
 function route() {
   closeMenu(); document.body.classList.remove('sitemenu-open', 'umenu-open');
   if (!licensed()) {
@@ -698,6 +706,7 @@ function route() {
   const r = routeOf(); const { id, query } = r; const params = new URLSearchParams(query); lastUrl = location.pathname + location.search + location.hash;
   // A #/ address becomes the clean one (pdfmoosie.com/merge-pdf), so what people copy and share is the address search engines know.
   if (location.hash && licensed()) { const clean = pathFor(id, query); if (clean !== location.pathname + location.hash) { history.replaceState(history.state, '', clean); lastUrl = location.pathname + location.search + location.hash; } }
+  turn++; holding = null; { const f = pendingFile(); if (f && DOC_TOOLS.includes(id) && !isReady(f) && main.childElementCount) { openThen(f, id); return; } }
   trackPage(id || 'home', TOOLS.some((x) => x.id === id));
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));

@@ -153,6 +153,7 @@ export const XFA_ONLY = (name) => `"${name}" is an Adobe dynamic form. Open it w
 
 // Reads a File into {name, bytes, password, pdf, pages}. Prompts for a password when needed.
 export async function readPdf(file) {
+  if (ready?.file === file && ready.doc) { const d = ready.doc; ready.doc = null; return d; } // already read while the last screen was still up
   // A Word document is turned into a PDF first, on the device, so every PDF tool can work with it.
   if (/\.docx$/i.test(file.name || '')) file = await (await import('./word.js')).docxToPdf(file);
   else if (/\.(xlsx|xlsm|xls|xlsb|ods|csv)$/i.test(file.name || '')) file = await (await import('./excel.js')).xlsxToPdf(file);
@@ -453,6 +454,32 @@ export async function picKeep(keys) { try { const have = await pics('readonly', 
 // A file handed from one screen to the next tool (used by "Open in editor" on recent files).
 let pending = null;
 export function setPending(file) { pending = file; }
+export const pendingFile = () => (pending && !Array.isArray(pending) ? pending : null);
+
+/* ----- opening a document without a blink -----
+   The screen the person is on stays as it is, with a small spinner on what they tapped, while the document is read and its first page drawn
+   out of sight. Then the screen changes once, straight to the document. */
+let tapped = null; document.addEventListener('click', (e) => { tapped = e.target.closest?.('button, a, [role=button], .dropzone') || null; }, true);
+export function showOpening(node = tapped) {
+  const here = node?.isConnected && node.offsetWidth && node.matches('.btn, .hc-cta, .dropzone') ? node : null, spin = el('span', { class: 'spin-s', 'aria-hidden': 'true' });
+  if (here) { (here.querySelector('.dz-icon') || here).append(spin); here.classList.add('is-opening'); }
+  const pill = el('div', { class: 'opening-pill' + (here ? ' quiet' : ''), role: 'status' }, el('span', { class: 'spin-s' }), el('span', { text: 'Opening…' })); document.body.append(pill);
+  return () => { spin.remove(); here?.classList.remove('is-opening'); pill.remove(); };
+}
+let ready = null, prep = 0;
+export const isReady = (file) => ready?.file === file;
+// The first page as a picture, for the moment between the screen changing and the page being drawn at its exact size.
+export function firstPictures(file) { const r = ready; ready = null; return r?.file === file ? r.pics : []; }
+export async function prepareDoc(file, tool) {
+  const mine = ++prep; ready = null; const doc = await readPdf(file), pics = []; doc.annos = {}; if (!doc.xfa) {
+    // Everything the next screen would have to wait for is read here, so it can appear complete.
+    const all = Array.from({ length: doc.pages }, (_, i) => i + 1), reading = tool === 'read';
+    let at = 1; if (reading) try { at = Math.min(doc.pages, Math.max(1, +localStorage.getItem('pdftools.read.' + doc.name + '.' + doc.size) || 1)); } catch { /* storage unavailable */ }
+    const draw = async () => { for (const n of [at, at + 1]) if (n <= doc.pages) pics.push({ n, canvas: (await renderPage(doc.pdf, n, { width: Math.min(window.innerWidth, 1000) * Math.min(2, window.devicePixelRatio || 1), maxPixels: 4e6, hideForms: !reading })).canvas }); };
+    await Promise.race([Promise.all([draw().catch(() => {}), reading && doc.pdf.getOutline().then((o) => { doc.outline = o || []; }).catch(() => {}), ...all.map(async (n) => { const pg = await doc.pdf.getPage(n); if (!reading) doc.annos[n] = await pg.getAnnotations(); })]), new Promise((k) => setTimeout(k, 6000))]);
+  }
+  if (mine === prep) ready = { file, doc, pics };
+}
 // The PDF you are working on is remembered while you move between tools, so you never have to add it twice.
 let current = null;
 export function rememberPdf(file) { current = file; }
@@ -509,13 +536,6 @@ export function bindDrop(node, onFiles) {
   node.addEventListener('drop', (e) => { e.preventDefault(); node.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
 
-// One calm screen while a document opens. It stays on top until the first page is really drawn, so nobody sees an empty bar, a blank white page
-// and the document one after the other. The spinner only shows when opening takes longer than a moment.
-export function openingVeil(body) {
-  const node = el('div', { class: 'veil', role: 'status' }, el('div', { class: 'veil-in' }, el('div', { class: 'spinner' }), el('div', { text: 'Opening…' }))); body.replaceChildren(node); body.classList.add('veiled'); let late = 0;
-  const lift = () => { clearTimeout(late); if (node.classList.contains('up')) return; node.classList.add('up'); body.classList.remove('veiled'); setTimeout(() => node.remove(), 180); };
-  return { lift, show(...kids) { [...body.childNodes].forEach((n) => { if (n !== node) n.remove(); }); body.prepend(...kids); late = setTimeout(lift, 6000); } };
-}
 export function progressView(label = 'Working…') {
   const bar = el('div', { class: 'bar' }, el('div', { class: 'bar-fill' }));
   const text = el('div', { class: 'progress-text', text: label });

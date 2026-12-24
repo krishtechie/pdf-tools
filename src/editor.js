@@ -2,7 +2,7 @@
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
 import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, openingVeil } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
 // and embedded in the saved PDF, so what you see is what you get.
@@ -42,10 +42,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   let stage, toolBtns = {}, ui = {}, io;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF or Word file', onFiles: async ([file]) => {
-    st.veil = openingVeil(body);
-    try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null; st.savedName = file.name;
-      if (st.f.xfa) { const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
-      await build(); if (startSign) addSignature(); } catch (e) { forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
+    let done = () => {};
+    try { if (!isReady(file)) { done = showOpening(body.querySelector('.dropzone')); await prepareDoc(file, 'edit'); } if (!body.isConnected) return; st.f = await readPdf(file); st.pics = firstPictures(file); rememberPdf(file); st.savedId = file.savedId || null; st.savedName = file.name;
+      if (st.f.xfa) { done(); const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: routeOf().id || 'forms', again: () => { forgetPdf(); body.remove(); editor(root, { mode, startSign }); } }); return; }
+      await build(); done(); if (startSign) addSignature(); } catch (e) { done(); forgetPdf(); toast(e); body.remove(); editor(root, { mode, startSign }); }
   } }));
 
   /* ----- layout ----- */
@@ -100,7 +100,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     const lang = select([['eng', 'English'], ['fra', 'French'], ['spa', 'Spanish'], ['eng+fra', 'English and French'], ['eng+spa', 'English and Spanish']], document.documentElement.lang === 'fr' ? 'fra' : 'eng'); lang.setAttribute('aria-label', t('Language of the document'));
     const msg = el('span', { role: 'status', text: 'This page is a scan or a picture, so its text cannot be edited yet.' }), go = btn('Read the text', { class: 'primary', icon: 'scan-text', onclick: () => readScan() });
     st.scan = { box: el('div', { class: 'notice ed-locknote ed-scan', hidden: true }, icon('scan-text', 18), msg, lang, go), lang, msg, go, on: false };
-    st.veil.show(bar, hint, st.lockNote, stage, st.scan.box); pinnedScrollbar(stage); dragToPan(stage, (n) => n === stage || (['select', 'edittext'].includes(st.tool) && n.matches('.ed-ov, .ed-page, .ed-page canvas')));
+    body.replaceChildren(...[bar, hint, st.lockNote, stage, st.scan.box].filter(Boolean)); pinnedScrollbar(stage); dragToPan(stage, (n) => n === stage || (['select', 'edittext'].includes(st.tool) && n.matches('.ed-ov, .ed-page, .ed-page canvas')));
     let maxW = 0;
     for (let n = 1; n <= st.f.pages; n++) {
       const pg = await st.f.pdf.getPage(n); const vp = pg.getViewport({ scale: 1 });
@@ -113,7 +113,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       else if (fill) toast('This PDF has no fillable fields. Use Check mark, Cross, Dot, Date and Add text to fill it in by hand.', 'info'); }
     st.fit = () => Math.max(0.3, Math.min(1.6, (stage.clientWidth - 18) / maxW)); st.scale = st.fit();
     io = new IntersectionObserver((es) => { for (const e of es) { e.target._p.visible = e.isIntersecting; if (e.isIntersecting) paint(e.target._p); } }, { rootMargin: '500px' });
-    layout(); st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool); bindPinch();
+    layout();
+    for (const { n, canvas } of st.pics || []) st.pages[n - 1]?.canvasBox.replaceChildren(canvas); st.pics = null;
+    st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool); bindPinch();
     document.addEventListener('keydown', onKey);
   }
   function onKey(e) {
@@ -134,7 +136,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function paint(p) {
     if (p.rendered === st.scale || p.painting) return;
     p.painting = true; const s = st.scale;
-    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; st.veil.lift(); if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
+    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
     p.painting = false; if (p.rendered !== st.scale) paint(p);
   }
   // Zooming keeps the same spot of the document in the middle of the screen (or under the fingers), and the page can then be moved in every direction.
@@ -389,7 +391,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   async function buildForms(p) {
     try {
       const page = await st.f.pdf.getPage(p.n); const vp = page.getViewport({ scale: 1 });
-      const widgets = (await page.getAnnotations()).filter((a) => a.subtype === 'Widget' && a.fieldName && !a.hidden && ['Tx', 'Btn', 'Ch'].includes(a.fieldType));
+      const widgets = (st.f.annos?.[p.n] || await page.getAnnotations()).filter((a) => a.subtype === 'Widget' && a.fieldName && !a.hidden && ['Tx', 'Btn', 'Ch'].includes(a.fieldType));
       const host = el('div', { class: 'ed-form' }); const looks = widgets.some((a) => a.fieldType === 'Btn') ? await boxLooks() : null;
       for (const a of widgets) {
         const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect); const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1); let c;

@@ -1,6 +1,6 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan, openingVeil } from './core.js';
+import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
 const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
@@ -12,10 +12,10 @@ export function reader(root) {
   let ui = {}, stage, panel, io, thumbIo, lib;
 
   body.append(dropzone({ accept: 'application/pdf,.pdf,.docx,.xlsx,.xls', label: 'Select a PDF', onFiles: async ([file]) => {
-    st.veil = openingVeil(body); document.body.classList.add('reading-doc');
-    try { st.f = await readPdf(file); rememberPdf(file); st.savedId = file.savedId || null;
-      if (st.f.xfa) { document.body.classList.remove('reading-doc'); const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
-      lib = await pdfjs(); await build(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { document.body.classList.remove('reading-doc'); forgetPdf(); toast(e); body.remove(); reader(root); }
+    let done = () => {};
+    try { if (!isReady(file)) { done = showOpening(body.querySelector('.dropzone')); await prepareDoc(file, 'read'); } if (!body.isConnected) return; st.f = await readPdf(file); st.pics = firstPictures(file); rememberPdf(file); st.savedId = file.savedId || null;
+      if (st.f.xfa) { done(); const { xfaView } = await import('./xfa.js'); await xfaView(body, st.f, { toolId: 'read', again: () => { forgetPdf(); body.remove(); reader(root); } }); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); return; }
+      lib = await pdfjs(); await build(); done(); window.dispatchEvent(new CustomEvent('pdfmoosie:used')); } catch (e) { done(); document.body.classList.remove('reading-doc'); forgetPdf(); toast(e); body.remove(); reader(root); }
   } }));
 
   const posKey = () => 'pdftools.read.' + st.f.name + '.' + st.f.size;
@@ -63,7 +63,7 @@ export function reader(root) {
     stage = el('div', { class: 'rd-stage' });
     const wrap = el('div', { class: 'rd' + (st.panel ? ' with-panel' : '') }, panel, stage);
     stage.addEventListener('copy', onCopy); stage.addEventListener('cut', onCopy);
-    st.veil.show(bar, wrap); pinnedScrollbar(stage, wrap); dragToPan(stage, (n) => !n.closest('.rd-link, .textLayer span')); pinch();
+    body.replaceChildren(bar, wrap); pinnedScrollbar(stage, wrap); dragToPan(stage, (n) => !n.closest('.rd-link, .textLayer span')); pinch();
 
     for (let n = 1; n <= total(); n++) {
       const page = await pdf.getPage(n);
@@ -74,10 +74,11 @@ export function reader(root) {
     thumbIo = new IntersectionObserver((es) => { for (const e of es) { const q = e.target._p; if (!e.isIntersecting || q.thumbDone) minis.delete(q); else { minis.add(q); pump(); } } }, { root: panel, rootMargin: '300px' });
 
     const b1 = btn('Pages', { class: 'tab', onclick: () => showTab('pages') }); b1.dataset.t = 'pages'; tabs.append(b1);
-    try { const outline = await pdf.getOutline(); if (outline && outline.length) { const b2 = btn('Bookmarks', { class: 'tab', onclick: () => showTab('marks') }); b2.dataset.t = 'marks'; tabs.append(b2); outlineBox.append(outlineList(outline)); } } catch { /* no bookmarks */ }
+    try { const outline = st.f.outline || await pdf.getOutline(); if (outline && outline.length) { const b2 = btn('Bookmarks', { class: 'tab', onclick: () => showTab('marks') }); b2.dataset.t = 'marks'; tabs.append(b2); outlineBox.append(outlineList(outline)); } } catch { /* no bookmarks */ }
     showTab('pages');
 
     layout(false);
+    for (const { n, canvas } of st.pics || []) { canvas.classList.add('rd-canvas'); st.pages[n - 1]?.box.append(canvas); } st.pics = null;
     st.pages.forEach((p) => { io.observe(p.box); thumbIo.observe(p.thumb); }); // observe only once pages have their real size
     window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onResize); document.addEventListener('keydown', onKey);
     let saved = 0; try { saved = +localStorage.getItem(posKey()) || 0; } catch { /* storage unavailable */ }
@@ -122,7 +123,7 @@ export function reader(root) {
     st.nav++; n = Math.max(1, Math.min(total(), Math.round(n) || 1)); const p = st.pages[n - 1];
     // Glide only to the neighbouring page. Longer jumps are instant, so pages in between are not drawn for nothing.
     const smooth = !instant && Math.abs(n - st.cur) <= 1; st.hold = smooth ? Date.now() + 700 : 0;
-    const y = p.box.getBoundingClientRect().top + window.scrollY - barHeight() - 8; window.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' }); setCur(n);
+    const y = p.box.getBoundingClientRect().top + window.scrollY - barHeight() - 8; window.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' }); if (!smooth) st.flingY = window.scrollY; /* a jump made here is not a fling: the page is drawn at once */ setCur(n);
   }
   const barHeight = () => { const b = body.querySelector('.rd-bar'); const r = b.getBoundingClientRect(); return r.bottom > 0 ? r.bottom : r.height; };
   const vp = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + st.rot) % 360 });
@@ -218,7 +219,7 @@ export function reader(root) {
         links.append(link);
       }
       if (scale !== st.scale) { p.stale = true; } // zoom changed while drawing
-      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim(); st.veil.lift();
+      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim();
     } catch { p.stale = true; }
     p.busy = false; if (p.stale && p.near) paint(p);
   }

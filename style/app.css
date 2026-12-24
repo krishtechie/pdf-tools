@@ -1718,3 +1718,21 @@ html[data-theme=dark]{--ring:rgba(143,166,216,.3)}body.is-signed .input:focus{bo
 body.is-signed .ed-bar .tbtn.on,body.is-signed .ed-bar .tbtn.on:hover{background:#102B60;color:#fff}html[data-theme=dark] body.is-signed .ed-bar .tbtn.on,html[data-theme=dark] body.is-signed .ed-bar .tbtn.on:hover{background:#2f4f9a}
 body.is-signed .ed-stage[data-tool=edittext] .hit:hover{background:rgba(16,43,96,.1);box-shadow:inset 0 0 0 1.5px #102B60}body.is-signed .ff:focus{outline-color:#102B60}
 html[data-theme=dark] .input.color{background:#dfe6f4;border-color:#8fa0c0;padding:5px}
+
+/* Edit, Sign, and Fill and sign on a phone: two slim rows, the page near the top, the rest behind the three dots */
+.ed-more,.ed-back{display:none}
+@media(max-width:700px){
+  #main:has(.ed-slim){padding-top:0}#main:has(.ed-slim) :is(.tool-head,.back,.ed-hint,.ed-lock){display:none}
+  .ed-slim{top:56px!important;margin:0 -14px 8px;border-radius:0 0 16px 16px;border-top:0;padding:6px 8px!important;gap:2px!important}
+  .ed-slim .ed-back,.ed-slim .ed-more{display:inline-flex}
+  .ed-slim>.btn.icon{border-color:transparent;background:transparent}.ed-slim>.btn.icon:not(.ed-back):not(.ed-more):not([title="Undo"]):not([title="Redo"]){display:none}
+  .ed-slim .ed-back{order:1}.ed-slim>[title="Undo"]{order:2}.ed-slim>[title="Redo"]{order:3}.ed-slim .zoom-label{order:4}.ed-slim .ed-more{order:5}.ed-slim .spacer{order:6;flex:1}.ed-slim .run{order:7;min-height:42px;padding:0 16px}
+  .ed-slim .ed-tools{order:8;border-bottom:0;border-top:1px solid var(--line);margin-top:4px;padding:6px 14px 0 0;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
+  .ed-slim .ed-props{display:none;position:absolute;left:0;right:0;top:calc(100% - 14px);padding:18px 10px 8px;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;box-shadow:0 8px 18px rgba(12,26,60,.1);z-index:-1}
+  .ed-slim[data-props=text] .ed-props,.ed-slim[data-props=ink] .ed-props{display:flex}.ed-slim[data-props=ink] .ed-props :is(select,.boldbtn){display:none}.ed-slim .ed-props select{flex:1;width:auto;min-width:0}.ed-slim .ed-props .color{margin-left:auto}
+  .ed-stage .item{scroll-margin-top:190px}
+}
+.ed-sheet-back{position:fixed;inset:0;z-index:130;background:rgba(8,18,44,.4);display:flex;align-items:flex-end}
+.ed-sheet{width:100%;max-height:82dvh;overflow:auto;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));outline:0}.ed-sheet>i{display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 8px}
+.ed-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 6px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer}.ed-row:last-child{border:0}.ed-row span{flex:1}.ed-row svg{flex:none;color:var(--navy)}html[data-theme=dark] .ed-row svg{color:#a9c3ff}.ed-row:disabled{opacity:.42;cursor:default}.ed-row.danger,.ed-row.danger svg{color:var(--danger)!important}.ed-sheet-help{padding:12px 6px;margin:0;border-bottom:1px solid var(--line);font-size:14.5px}
+.ed-row input[role=switch]{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:20px;background:#8b97b1;position:relative;flex:none;margin:0;transition:background .15s}.ed-row input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.ed-row input[role=switch]:checked{background:#102B60}.ed-row input[role=switch]:checked::after{transform:translateX(18px)}html[data-theme=dark] .ed-row input[role=switch]:checked{background:#4f74c9}

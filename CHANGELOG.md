@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.6, December 23, 2026
+**Latest:** v7.6.7, December 23, 2026
 
 ## December 2026
+
+### v7.6.7 · Dec 23
+
+- Edit, Sign, and Fill and sign have a slimmer toolbar on phones: Save is always in reach, and text options show up when you need them.
+- Locking form answers now also works on a form you did not change.
 
 ### v7.6.6 · Dec 23
 

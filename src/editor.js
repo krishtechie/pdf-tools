@@ -54,7 +54,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       : [['select', 'mouse-pointer-2', 'Select'], ['edittext', 'text-cursor-input', 'Edit text'], ['text', 'type', 'Add text'], ['note', 'sticky-note', 'Note'], ['image', 'image', 'Image'], ['sign', 'signature', 'Sign'],
         ['check', 'check', 'Check mark', 1], ['cross', 'x', 'Cross', 1], ['dot', 'dot', 'Dot', 1], ['date', 'calendar', 'Date', 1],
         ['hl', 'highlighter', 'Highlight', 1], ['rect', 'square', 'Rectangle', 1], ['ellipse', 'circle', 'Ellipse', 1], ['arrow', 'arrow-up-right', 'Arrow', 1], ['draw', 'pencil', 'Draw', 1], ['whiteout', 'eraser', 'Cover up', 1]];
-    const bar = el('div', { class: 'toolbar ed-bar' }); const toolRow = el('div', { class: 'ed-tools' }); bar.append(toolRow);
+    const bar = el('div', { class: 'toolbar ed-bar' + (redact ? '' : ' ed-slim') }); ui.bar = bar; const toolRow = el('div', { class: 'ed-tools' }); bar.append(toolRow);
     for (const [id, ic, label, compact] of tools) {
       const b = btn(label, { class: 'tbtn' + (compact ? ' compact' : ''), icon: ic, title: label, onclick: () => (id === 'image' ? addImage() : id === 'sign' ? addSignature() : setTool(id)) });
       toolBtns[id] = b; toolRow.append(b);
@@ -87,8 +87,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       (ui.zoom = keepFocus(el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }))),
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) })),
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
+    // On a phone: one row with back, undo, redo, zoom, the three dots and Save, one sliding row of tools, and the text options only while they are needed.
+    if (!redact) { bar.querySelector('.run').before(keepFocus(btn('', { class: 'icon ghost ed-more', icon: 'ellipsis', title: 'More options', 'aria-haspopup': 'dialog', onclick: () => moreSheet(another) })));
+      bar.prepend(el('a', { class: 'btn icon ghost ed-back', href: '#/', title: 'Back', 'aria-label': 'Back' }, icon('arrow-left', 20))); }
     stage = el('div', { class: 'ed-stage' });
-    const hint = el('p', { class: 'muted', text: redact
+    const hint = ui.hint = el('p', { class: 'muted ed-hint', text: redact
       ? 'Drag over anything you want removed. Redacted pages are rebuilt as images, so the hidden content cannot be recovered or copied.'
       : 'Edit text: tap any line on the page to change it. It keeps the document\'s own font. Use the other tools to add text, notes, highlights, shapes, images or a signature, and drag items to move them.' });
     // Shown when the app that filled the form locked its answers, so they can be unlocked and changed here.
@@ -165,7 +168,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   function setTool(t) {
     st.tool = t; for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === t);
-    stage.dataset.tool = t; if (t !== 'select') pick(null);
+    stage.dataset.tool = t; if (t !== 'select') pick(null); dress();
     if (t === 'edittext') st.pages.forEach((p) => { if (p.rendered) buildHits(p); }); offerScan();
   }
   function currentPage() {
@@ -232,9 +235,31 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     if (it.hit) it.hit.hidden = true;
   }
   function redo() { const r = st.redo?.pop(); if (!r) return; if (r.cover) { restore(r.cover); r.it.cover = r.cover; } restore(r.it); }
+  // Which text options the phone toolbar shows: all of them for text, size and colour for marks and shapes, none otherwise.
+  function dress() {
+    if (!ui.bar) return; const it = st.sel; const text = it ? it.type === 'text' : ['text', 'note', 'date'].includes(st.tool); const ink = !it && ['check', 'cross', 'dot', 'hl', 'rect', 'ellipse', 'arrow', 'draw'].includes(st.tool);
+    ui.bar.dataset.props = text ? 'text' : ink ? 'ink' : '';
+    if (!ui.bar.classList.contains('ed-slim') || !matchMedia('(max-width:700px)').matches) return;
+    // The options lie over the page so nothing moves under the finger, unless they would hide the very line being worked on: then the page steps down.
+    if (!text || !it) { if (!st.sel) ui.bar.style.marginBottom = ''; return; }
+    const need = ui.bar.querySelector('.ed-props').getBoundingClientRect().bottom + 16 - it.node.getBoundingClientRect().top; if (need <= 0) return;
+    const up = Math.min(window.scrollY, need); if (up) window.scrollBy({ top: -up, behavior: 'instant' }); if (need > up) ui.bar.style.marginBottom = 8 + need - up + 'px';
+  }
+  // Everything that is not needed all the time, in a sheet from the bottom of a phone's screen.
+  function moreSheet(another) {
+    const was = document.activeElement; const close = () => { back.remove(); document.removeEventListener('keydown', key); window.removeEventListener('popstate', close); window.removeEventListener('hashchange', close); };
+    const key = (e) => { if (e.key === 'Escape') { close(); was?.focus?.({ preventScroll: true }); } };
+    const row = (ic, label, fn, cls) => el('button', { type: 'button', class: 'ed-row' + (cls ? ' ' + cls : ''), onclick: () => { close(); fn(); } }, icon(ic, 20), el('span', { text: label }));
+    const front = row('bring-to-front', 'Bring to front', () => order(true)), rear = row('send-to-back', 'Send to back', () => order(false)); const can = st.sel && st.sel.node && st.sel.type !== 'cover'; front.disabled = rear.disabled = !can;
+    let lock = null; if (ui.lock) { const c = el('input', { type: 'checkbox', role: 'switch', checked: ui.lock.checked, onchange: () => { ui.lock.checked = c.checked; } }); lock = el('label', { class: 'ed-row' }, icon('lock', 20), el('span', { text: 'Lock form answers when saving' }), c); }
+    const help = el('p', { class: 'muted ed-sheet-help', hidden: true }, document.createTextNode(ui.hint.textContent)); const how = el('button', { type: 'button', class: 'ed-row', 'aria-expanded': 'false', onclick: () => { help.hidden = !help.hidden; how.setAttribute('aria-expanded', String(!help.hidden)); } }, icon('info', 20), el('span', { text: 'How editing works' }));
+    const sheet = el('div', { class: 'ed-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('More options'), tabindex: '-1' }, el('i', { 'aria-hidden': 'true' }), row('file-plus', 'Open another file', another), front, rear, lock, how, help, row('trash-2', 'Remove everything I added', clearAll, 'danger'));
+    const back = el('div', { class: 'ed-sheet-back', onclick: (e) => { if (e.target === back) close(); } }, sheet); document.body.append(back); sheet.focus({ preventScroll: true });
+    document.addEventListener('keydown', key); window.addEventListener('popstate', close); window.addEventListener('hashchange', close);
+  }
   function pick(it) {
     if (st.sel && st.sel !== it) { st.sel.node?.classList.remove('sel'); if (st.sel.editing) endEdit(st.sel); }
-    st.sel = it; if (!it) return; it.node.classList.add('sel');
+    st.sel = it; dress(); if (!it) return; it.node.classList.add('sel');
     if (it.type === 'text' && ui.font) { ui.font.value = it.font; ui.size.value = it.size; ui.color.value = it.color; st.bold = it.bold; st.italic = !!it.italic; ui.bold.classList.toggle('on', it.bold); ui.italic.classList.toggle('on', st.italic); }
   }
   function applyProps() {
@@ -390,7 +415,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     } catch { /* no form fields on this page */ }
   }
   async function applyForm(doc) {
-    if (!st.formDirty.size) return;
+    if (!st.formDirty.size && !ui.lock?.checked) return;
     const L = PDFLib; const form = doc.getForm(); const hf = await doc.embedFont(L.StandardFonts.Helvetica);
     for (const name of st.formDirty) {
       const ctrls = st.form.get(name); let fd; try { fd = form.getField(name); } catch { continue; }
@@ -545,7 +570,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   /* ----- save ----- */
   async function save() {
     pick(null);
-    if (!st.items.length && !st.formDirty.size) {
+    if (!st.items.length && !st.formDirty.size && !ui.lock?.checked) {
       if (redact) return toast(new UserError('Drag over at least one area to redact first.'));
       // Nothing changed: the original file is offered as it is, so it can still be saved to the account, shared or downloaded.
       const view = [...body.childNodes]; const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });

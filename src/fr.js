@@ -1,5 +1,10 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Locking form answers now also works on a form you did not change.": "Verrouiller les réponses fonctionne maintenant aussi sur un formulaire que vous n'avez pas modifié.",
+  "More options": "Plus d'options",
+  "Lock form answers when saving": "Verrouiller les réponses à l'enregistrement",
+  "How editing works": "Comment fonctionne la modification",
+  "Edit, Sign, and Fill and sign have a slimmer toolbar on phones: Save is always in reach, and text options show up when you need them.": "Modifier, Signer et Remplir et signer ont une barre d'outils plus fine sur téléphone : Enregistrer est toujours à portée et les options de texte apparaissent au besoin.",
   "Edit PDF on phones: signatures under form boxes stay dark, thinner line marks, and hidden text is no longer marked.": "Modifier un PDF sur téléphone : les signatures sous les champs restent foncées, les repères de ligne sont plus fins et le texte caché n'est plus signalé.",
   "Read PDF: pinch to zoom on phones no longer jumps.": "Lire un PDF : le pincement pour zoomer sur téléphone ne saute plus.",
   "Read PDF: pinch to zoom on iPhone now works the same way as in Edit PDF.": "Lire un PDF : le pincement pour zoomer sur iPhone fonctionne maintenant comme dans Modifier un PDF.",

@@ -36,6 +36,12 @@ switch ("$method $a") {
             sec_log('info', 'Account created', (int) db()->lastInsertId(), $email);
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         }
+        // The address belongs to nobody until its owner confirms it, so the newest sign-up decides the password and the name. "verified = 0" is checked
+        // by the database itself: an account that is confirmed at this very moment keeps its own password.
+        elseif (!(int) $u['verified']) {
+            q('UPDATE users SET pass = ?, first_name = ?, last_name = ?, epoch = epoch + 1 WHERE id = ? AND verified = 0', [password_hash($pass, PASSWORD_DEFAULT), clean_name($in['first_name'] ?? ''), clean_name($in['last_name'] ?? ''), $u['id']]);
+            $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch() ?: $u;
+        }
         if (!(int) $u['verified']) {
             $t = make_token((int) $u['id'], 'verify', 2 * 86400);
             notify($email, 'confirm', base_url() . "/#/verify?token=$t", mail_lang($in['lang'] ?? ''));
@@ -52,9 +58,22 @@ switch ("$method $a") {
         out(['ok' => true, 'message' => $GENERIC]);
 
     case 'POST verify':
-        $row = take_token(body()['token'] ?? '', 'verify') ?? fail('This confirmation link has expired or was already used. Ask for a new one from the sign-in page.', 400, 'bad_token');
-        q('UPDATE users SET verified = 1 WHERE id = ?', [$row['user_id']]);
-        record((int) $row['user_id'], 'Email confirmed'); sec_log('info', 'Email confirmed', (int) $row['user_id']);
+        // The link proves who owns the address, the password proves that the same person chose it. Both are needed, so an account that a stranger
+        // started with this address can never be confirmed with the stranger's password.
+        $in = body(); $pass = (string) ($in['password'] ?? '');
+        if ($pass === '') fail('Reload this page, then type the password you chose when you signed up.', 400, 'need_password'); // also what an older copy of the page gets
+        limit('verify_ip', client_ip(), 10, 900, false); $miss = fn() => q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', ['verify_ip', client_ip(), time()]);
+        $gone = 'This confirmation link has expired or was already used. Ask for a new one from the sign-in page.'; $hash = hash('sha256', (string) ($in['token'] ?? ''));
+        $row = q("SELECT u.id, u.email, u.pass, u.epoch FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ? AND t.kind = 'verify' AND t.expires >= ? AND u.verified = 0", [$hash, time()])->fetch();
+        if (!$row) { $miss(); fail($gone, 400, 'bad_token'); }
+        if (!password_verify($pass, $row['pass'])) {
+            $miss(); sec_log('warn', 'Email not confirmed: wrong password', (int) $row['id'], $row['email']);
+            fail('That is not the password chosen at sign-up. Try again, or press "Forgot your password?" to choose a new one.', 403, 'bad_password'); // the link still works
+        }
+        // "epoch" is still the one the password was checked against: a sign-up that changed the password in the meantime is not confirmed by accident.
+        if (q('UPDATE users SET verified = 1 WHERE id = ? AND verified = 0 AND epoch = ?', [$row['id'], $row['epoch']])->rowCount() !== 1) fail($gone, 400, 'bad_token');
+        q("DELETE FROM tokens WHERE user_id = ? AND kind = 'verify'", [$row['id']]);
+        record((int) $row['id'], 'Email confirmed'); sec_log('info', 'Email confirmed', (int) $row['id']);
         out(['ok' => true]);
 
     case 'POST login':

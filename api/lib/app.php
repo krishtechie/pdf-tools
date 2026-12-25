@@ -193,7 +193,7 @@ function limit(string $kind, string $key, int $max, int $seconds, bool $count = 
 {
     $since = time() - $seconds;
     if (random_int(1, 50) === 1) q('DELETE FROM hits WHERE at < ?', [time() - 86400]);
-    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max && bump('blk_limit_' . $kind) && (!in_array($kind, ['login', 'login_ip', 'forgot', 'forgot_ip', 'signup', 'google', 'pwchange'], true) || sec_log('alert', 'Blocked: too many tries (' . $kind . ')', null, str_contains($kind, 'ip') ? '' : mask_email($key)) || true)) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
+    if ((int) q('SELECT COUNT(*) FROM hits WHERE kind = ? AND k = ? AND at > ?', [$kind, $key, $since])->fetchColumn() >= $max && bump('blk_limit_' . $kind) && (!in_array($kind, ['login', 'login_ip', 'forgot', 'forgot_ip', 'signup', 'google', 'pwchange', 'verify_ip'], true) || sec_log('alert', 'Blocked: too many tries (' . $kind . ')', null, str_contains($kind, 'ip') ? '' : mask_email($key)) || true)) fail('Too many attempts. Please wait a few minutes and try again.', 429, 'slow_down');
     if ($count) q('INSERT INTO hits (kind, k, at) VALUES (?, ?, ?)', [$kind, $key, time()]);
 }
 
@@ -386,8 +386,8 @@ const MAILS = [
         'fr' => ['Confirmez que vous voulez garder votre compte PDFMoosie', 'Ce compte est-il à vous ?', 'Nous avons remarqué sur ce compte PDFMoosie une activité qui semble automatisée. Si vous l\'avez créé, appuyez sur le bouton dans les 48 heures et choisissez Garder mon compte. Sans réponse, le compte et ses fichiers enregistrés seront supprimés.', 'Garder mon compte', 'Si vous n\'avez pas créé ce compte, vous n\'avez rien à faire : il sera supprimé automatiquement.'],
     ],
     'confirm' => [
-        'en' => ['Confirm your PDFMoosie account', 'Confirm your email', 'Welcome to PDFMoosie. Press the button to confirm this address and finish creating your account.', 'Confirm my email', 'The link works for 48 hours. If you did not create a PDFMoosie account, you can ignore this email and nothing will happen.'],
-        'fr' => ['Confirmez votre compte PDFMoosie', 'Confirmez votre courriel', 'Bienvenue sur PDFMoosie. Appuyez sur le bouton pour confirmer cette adresse et terminer la création de votre compte.', 'Confirmer mon courriel', "Le lien est valide pendant 48 heures. Si vous n'avez pas créé de compte PDFMoosie, vous pouvez ignorer ce courriel et rien ne se passera."],
+        'en' => ['Confirm your PDFMoosie account', 'Confirm your email', 'Welcome to PDFMoosie. Press the button, then type the password you chose, to finish creating your account.', 'Confirm my email', 'The link works for 48 hours. If you did not create a PDFMoosie account, you can ignore this email and nothing will happen.'],
+        'fr' => ['Confirmez votre compte PDFMoosie', 'Confirmez votre courriel', 'Bienvenue sur PDFMoosie. Appuyez sur le bouton, puis tapez le mot de passe que vous avez choisi, pour terminer la création de votre compte.', 'Confirmer mon courriel', "Le lien est valide pendant 48 heures. Si vous n'avez pas créé de compte PDFMoosie, vous pouvez ignorer ce courriel et rien ne se passera."],
     ],
     'exists' => [
         'en' => ['You already have a PDFMoosie account', 'You already have an account', 'Someone tried to create a PDFMoosie account with this address, but one already exists. You can sign in with it.', 'Sign in', 'If you forgot your password, use "Forgot your password?" on the sign-in page. If this was not you, no action is needed.'],
@@ -549,10 +549,17 @@ function remove_user(int $userId): void
     remove_docs($userId); q('DELETE FROM kv WHERE user_id = ?', [$userId]); q('DELETE FROM tokens WHERE user_id = ?', [$userId]); q('DELETE FROM users WHERE id = ?', [$userId]);
 }
 
+const UNCONFIRMED_DAYS = 7;
+const UNCONFIRMED = 'verified = 0 AND created < ? AND NOT EXISTS (SELECT 1 FROM tokens t WHERE t.user_id = users.id AND t.expires >= ?) AND NOT EXISTS (SELECT 1 FROM docs d WHERE d.user_id = users.id)';
+
 function purge_expired(): void
 {
     // Accounts an administrator asked to confirm, where nobody confirmed in time.
     foreach (q('SELECT id, email FROM users WHERE review_until > 0 AND review_until < ?', [time()])->fetchAll() as $u) { sec_log('warn', 'Account deleted: not confirmed in time', null, $u['email']); remove_user((int) $u['id']); }
+    // Sign-ups that nobody confirmed. One statement, so an account confirmed at this moment is safe. An account whose email link still works waits until
+    // the link runs out, and one that holds a file (which cannot normally happen) is left alone. Only the number is written down, no addresses.
+    $n = q('DELETE FROM users WHERE ' . UNCONFIRMED, [time() - UNCONFIRMED_DAYS * 86400, time()])->rowCount();
+    if ($n > 0) q('INSERT INTO security (at, level, kind, detail, ip, device) VALUES (?, ?, ?, ?, ?, ?)', [time(), 'info', 'Sign-ups never confirmed were deleted', (string) $n, '', '']); // not tied to the visitor who happened to be here
     $rows = q('SELECT id, file FROM docs WHERE expires IS NOT NULL AND expires < ?', [time()])->fetchAll();
     foreach ($rows as $d) { @unlink(data_dir() . '/docs/' . $d['file']); q('DELETE FROM docs WHERE id = ?', [$d['id']]); }
 }

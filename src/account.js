@@ -171,7 +171,7 @@ export function signupPage(root) {
     form([el('div', { class: 'name-row' }, field('First name', boxed('user', first)), field('Last name', boxed('user', last))), field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
       const to = email.value.trim(); await api('signup', { method: 'POST', body: { email: to, password: pass.value, first_name: first.value.trim(), last_name: last.value.trim(), lang: lang() } });
-      sentPanel(box, to, 'Check your inbox', 'We sent a confirmation link to', 'Open it to finish creating your account. The link works for 48 hours.', () => api('resend', { method: 'POST', body: { email: to, lang: lang() } }));
+      sentPanel(box, to, 'Check your inbox', 'We sent a confirmation link to', 'Open it and type your password to finish creating your account. The link works for 48 hours.', () => api('resend', { method: 'POST', body: { email: to, lang: lang() } }));
     }), el('p', { class: 'muted acct-alt' }, 'Already have an account? ', link('Sign in', '#/login')));
 }
 export function forgotPage(root) {
@@ -197,10 +197,16 @@ export function keepAccountPage(root, params) {
   shell(root, 'Keep your account', 'We asked to check that a person owns this account. Press and hold the button for a moment to keep it.', el('div', { class: 'keep-box' }, hold, msg));
 }
 
+// From the confirmation email. The password chosen at sign-up is asked for, so nobody can confirm an account that a stranger started with their address.
 export function verifyPage(root, params) {
-  const box = shell(root, 'Confirming your email', null, el('div', { class: 'progress' }, el('div', { class: 'spinner' }), el('div', { text: 'One moment…' })));
-  const done = (title, text, label) => box.replaceChildren(el('h1', { text: title }), el('p', { class: 'muted auth-lead', text }), el('p', {}, el('a', { class: 'btn primary big', href: '#/login', text: label })));
-  api('verify', { method: 'POST', body: { token: params.get('token') || '' } }).then(() => done('Email confirmed', 'Your account is ready.', 'Sign in')).catch((e) => done('That link did not work', e.message, 'Go to sign in'));
+  const token = params.get('token') || '', pass = input('password', 'current-password', 'Your password'); let box = null;
+  const done = (title, text, label) => { box.replaceChildren(el('h1', { text: title, tabIndex: -1 }), el('p', { class: 'muted auth-lead', text }), el('p', {}, el('a', { class: 'btn primary big', href: '#/login', text: label }))); box.querySelector('h1').focus({ preventScroll: true }); };
+  const gone = (text) => done('That link did not work', text, 'Go to sign in');
+  box = shell(root, 'Confirm your email', 'Type the password you chose when you signed up.', form([field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Confirm', async () => {
+    try { await api('verify', { method: 'POST', body: { token, password: pass.value } }); done('Email confirmed', 'Your account is ready.', 'Sign in'); }
+    catch (e) { if (e.kind === 'bad_token') { gone(e.message); return; } if (e.kind === 'bad_password') { pass.focus(); pass.select(); } throw e; }
+  }));
+  if (!token) gone('This confirmation link has expired or was already used. Ask for a new one from the sign-in page.');
 }
 
 // Saved documents for the dashboard's file list.

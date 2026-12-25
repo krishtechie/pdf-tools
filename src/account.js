@@ -1,9 +1,10 @@
 // Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
 // Files only reach the server when the person presses "Save to my account".
-import { sureToDelete, el, btn, icon, field, toast, modal, UserError, fmtSize, download, recentClear, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
+import { waitFor, sureToDelete, el, btn, icon, field, toast, modal, UserError, fmtSize, download, recentClear, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
 import * as trail from './trail.js';
 import { SITE } from './config.js';
 import { privacyPage, termsPage } from './pages.js';
+import { routeOf } from './routes.js';
 
 // If a cached older copy of the dashboard code is served (it can happen for a few minutes after an update), load it again fresh.
 const freshStats = async () => { const m = await import('./adminstats.js'); return m.securityView ? m : import('./adminstats.js?fresh=' + Date.now()); };
@@ -122,7 +123,8 @@ function boxed(name, inp) {
 const PERKS = [['cloud-upload', 'Keep finished files', 'Save a result to your account and open it again on any device for 30 days.'], ['signature', 'Your signature, everywhere', 'Saved signatures and settings follow you from laptop to phone.'], ['history', 'See every sign-in', 'A dated history of sign-ins so you can spot anything that is not you.']];
 // Full-screen layout for the sign-in pages: the form on the left, Moosie and what an account gives you on the right.
 function shell(root, title, lead, ...kids) {
-  const box = el('div', { class: 'auth-box' }, el('h1', { text: title }), lead ? el('p', { class: 'muted auth-lead', text: lead }) : null, kids);
+  const up = /forgot|reset/.test(routeOf().id) ? ['#/login', 'Sign in'] : ['#/', 'Home'];
+  const box = el('div', { class: 'auth-box' }, el('a', { class: 'back', href: up[0] }, icon('arrow-left', 16), el('span', { text: up[1] })), el('h1', { text: title }), lead ? el('p', { class: 'muted auth-lead', text: lead }) : null, kids);
   root.append(el('div', { class: 'auth' },
     el('div', { class: 'auth-main' }, el('div', { class: 'auth-top' }, el('a', { class: 'brand', href: '#/', 'aria-label': 'PDFMoosie home' }, el('img', { src: 'assets/brand/logo.webp', alt: 'PDFMoosie' })), el('span', { class: 'auth-tools' }, langButton(), themeButton())), box,
       el('p', { class: 'auth-foot muted' }, legalLink('Privacy', 'privacy'), legalLink('Terms', 'terms'), link('All tools', '#/'))),
@@ -245,7 +247,7 @@ window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' +
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
 // Counts which tool produced a result. No name, no account, no file: just the tool and the day.
 export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
-export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { await (await import('./packs.js')).packsClear(); } catch { /* none here */ } try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
+export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { await (await import('./packstore.js')).packsClear(); } catch { /* none here */ } try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
 export function userMenu() {
@@ -291,16 +293,16 @@ export async function accountPage(root) {
   auth.user = j.user; auth.usage = j.usage; const u = j.user;
   const docsBox = el('div', { class: 'recent' }); const usageLine = el('p', { class: 'muted' });
   const drawUsage = (use) => { usageLine.textContent = `${use.count} saved, using ${fmtSize(use.bytes)} of ${fmtSize(use.quota)}. Largest file you can save: ${fmtSize(use.max_file)}.`; };
-  const fetchFile = async (d) => { const f = new File([await api('doc', { query: '&id=' + d.id })], d.name, { type: d.mime }); f.savedId = d.id; return f; };
+  const fetchFile = async (d, text = 'Opening…') => { const f = new File([await waitFor(text, api('doc', { query: '&id=' + d.id }))], d.name, { type: d.mime }); f.savedId = d.id; return f; };
   const drawDocs = (docs) => docsBox.replaceChildren(...(docs.length ? docs.map((d) => {
     const left = d.expires ? Math.max(0, Math.ceil((d.expires - Date.now() / 1000) / 86400)) : null; const isPdf = d.mime === 'application/pdf';
     const row = el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon('file', 20)),
       el('div', { class: 'result-meta' }, el('div', { class: 'result-name', text: d.name }), el('div', { class: 'muted', text: `${fmtSize(d.size)}, saved ${day(d.created)}. ${left === null ? 'Kept until you delete it.' : left <= 1 ? 'Deleted within a day.' : `Deleted in ${left} days.`}` })),
       el('div', { class: 'recent-actions' },
-        btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await fetchFile(d), d.name); } catch (e) { toast(e); } } }),
+        btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await fetchFile(d, 'Getting your file…'), d.name); } catch (e) { toast(e); } } }),
         isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
         isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null,
-        btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Delete ' + d.name, onclick: async () => { if (!(await sureToDelete(d.name))) return; try { const r = await api('doc_delete', { method: 'POST', body: { id: d.id } }); row.remove(); drawUsage(r.usage); if (!docsBox.children.length) drawDocs([]); } catch (e) { toast(e); } } })));
+        btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Delete ' + d.name, onclick: async () => { if (!(await sureToDelete(d.name))) return; try { const r = await waitFor('Deleting…', api('doc_delete', { method: 'POST', body: { id: d.id } })); row.remove(); drawUsage(r.usage); if (!docsBox.children.length) drawDocs([]); } catch (e) { toast(e); } } })));
     return row;
   }) : [el('p', { class: 'muted', text: 'Nothing saved yet. After using any tool, press the cloud button next to Download to keep a copy here.' })]));
   drawDocs(j.docs); drawUsage(j.usage);

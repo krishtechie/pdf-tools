@@ -11,6 +11,7 @@ export const canUse = () => { try { return 'caches' in window && !!crypto.subtle
 export const failedBefore = () => kept(TRY) === '1', forgive = () => keep(TRY, null);
 export async function ready() { try { if (!canUse()) return false; const c = await caches.open(STORE), l = await c.match(BASE + 'list.json'); if (!l) return false; const list = await l.json(), have = new Set((await c.keys()).map((r) => r.url)); return list.files.every((f) => f[2].every((p) => have.has(BASE + p[0]))); } catch { return false; } }
 export const remove = () => caches.delete(STORE);
+export const started = async () => { try { return 'caches' in window && await caches.has(STORE); } catch { return false; } }; // some or all of it is on this device
 const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 // Pieces already here are kept, so a dropped connection carries on where it stopped. Every piece is checked before it is used.
 export async function install(onProgress, signal) {

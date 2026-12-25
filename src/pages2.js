@@ -1,7 +1,7 @@
 // More page tools: order, sheets, sizes, margins, blank and repeated pages, scans, stamps and bookmarks.
 import { fileTool, select, viewToPdf, hexRgb, canEncode, pagesFromInput, fmtSize } from './core.js';
 import { PDFLib, PDFDocument, UserError, el, btn, field, toast, t, baseName, readPdf, libLoad, shot, canvasBlob, pageView, num, text, number, color, check, grid, say, pdfResult, pages, N, PAPERS, PAPER_NAMES,
-  filePick, settle, embed, place, copyOut, addPicture, wordsOn, each, listOf } from './kit.js';
+  filePick, settle, embed, place, copyOut, addPicture, wordsOn, each, listOf, factList } from './kit.js';
 import { inkOf } from './blocks.js';
 const { StandardFonts, degrees, rgb } = PDFLib;
 
@@ -87,16 +87,21 @@ export function longPage(root) {
 
 /* ---------- Blank, repeated and mixed pages ---------- */
 export async function blankPages(f, prog) { const out = []; await each(f, prog, async (n) => { if ((await wordsOn(f.pdf, n)).trim()) return; const { canvas } = await shot(f.pdf, n, { width: 240 }); if (inkOf(canvas) < 0.0012) out.push(n); }); return out; }
+// Looked for once, as soon as the file is added; the button then uses the same answer.
+const once = (fn) => { const kept = new WeakMap(); return (f, prog) => { if (!kept.has(f)) { const job = fn(f, prog || (() => {})); kept.set(f, job); job.catch(() => kept.delete(f)); } return kept.get(f); }; };
+const blankOnce = once(blankPages);
 export function removeBlank(root) {
-  fileTool(root, { action: 'Remove blank pages', options: () => say('Finds empty pages, also in scans with specks and shadows, and takes them out. You are told which ones.'),
-    async run([f], prog) { const gone = await blankPages(f, prog); if (!gone.length) throw new UserError('No blank pages were found in this PDF.'); if (gone.length === f.pages) throw new UserError('Every page looks blank, so nothing was removed.');
+  fileTool(root, { details: async (f) => { const b = await blankOnce(f); return factList([['Blank pages', b.length ? `${listOf(b)} (${b.length} / ${f.pages})` : '']], 'No blank pages were found in this PDF.'); }, action: 'Remove blank pages', options: () => say('Finds empty pages, also in scans with specks and shadows, and takes them out. You are told which ones.'),
+    async run([f], prog) { const gone = await blankOnce(f, prog); if (!gone.length) throw new UserError('No blank pages were found in this PDF.'); if (gone.length === f.pages) throw new UserError('Every page looks blank, so nothing was removed.');
       const src = await libLoad(f); return { results: [await pdfResult(await copyOut(src, [...Array(f.pages).keys()].filter((i) => !gone.includes(i + 1))), baseName(f.name) + '-no-blanks.pdf')], note: `${t(gone.length === 1 ? 'Blank page removed:' : 'Blank pages removed:')} ${listOf(gone)}.` }; } });
 }
+const repeatsOnce = once(async (f, prog) => { const seen = [], gone = [], like = [];
+  await each(f, prog, async (n) => { const words = (await wordsOn(f.pdf, n)).replace(/\s+/g, ' ').trim(), { canvas, vw, vh } = await shot(f.pdf, n, { width: 160 }), d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, g = new Uint8Array(d.length / 4); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] * 2 + d[i * 4 + 2]) >> 2;
+        const twin = seen.find((s) => s.words === words && s.g.length === g.length && Math.abs(s.vw - vw) < 1 && Math.abs(s.vh - vh) < 1 && (() => { let sum = 0, far = 0; for (let i = 0; i < g.length; i++) { const e = Math.abs(g[i] - s.g[i]); sum += e; if (e > 60) far++; } return sum / g.length < 1.2 && far / g.length < 0.0015; })()); if (twin) { gone.push(n); like.push([n, twin.n]); } else seen.push({ n, words, g, vw, vh }); });
+  return { gone, like }; });
 export function removeRepeats(root) {
-  fileTool(root, { action: 'Remove repeated pages', options: () => say('Finds pages that are the same as an earlier page and keeps the first one.'),
-    async run([f], prog) { const seen = [], gone = [];
-      await each(f, prog, async (n) => { const words = (await wordsOn(f.pdf, n)).replace(/\s+/g, ' ').trim(), { canvas, vw, vh } = await shot(f.pdf, n, { width: 160 }), d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, g = new Uint8Array(d.length / 4); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] * 2 + d[i * 4 + 2]) >> 2;
-        const twin = seen.find((s) => s.words === words && s.g.length === g.length && Math.abs(s.vw - vw) < 1 && Math.abs(s.vh - vh) < 1 && (() => { let sum = 0, far = 0; for (let i = 0; i < g.length; i++) { const e = Math.abs(g[i] - s.g[i]); sum += e; if (e > 60) far++; } return sum / g.length < 1.2 && far / g.length < 0.0015; })()); if (twin) gone.push(n); else seen.push({ words, g, vw, vh }); });
+  fileTool(root, { details: async (f) => { const { gone, like } = await repeatsOnce(f); return factList([...like.slice(0, 8).map(([a, b]) => [`${t('Page')} ${a}`, `${t('same as page')} ${b}`]), ['All repeated pages', gone.length > 8 ? listOf(gone) : '']], 'No repeated pages were found in this PDF.'); }, action: 'Remove repeated pages', options: () => say('Finds pages that are the same as an earlier page and keeps the first one.'),
+    async run([f], prog) { const { gone } = await repeatsOnce(f, prog);
       if (!gone.length) throw new UserError('No repeated pages were found in this PDF.');
       const src = await libLoad(f); return { results: [await pdfResult(await copyOut(src, [...Array(f.pages).keys()].filter((i) => !gone.includes(i + 1))), baseName(f.name) + '-no-repeats.pdf')], note: `${t(gone.length === 1 ? 'Repeated page removed:' : 'Repeated pages removed:')} ${listOf(gone)}.` }; } });
 }

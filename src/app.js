@@ -1,5 +1,5 @@
 import { SITE, HOME_URL } from './config.js';
-import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { changed, NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, waitFor, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
 import { keepAccountPage } from './account.js';
 import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
@@ -125,7 +125,7 @@ const TOOLS = [
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], 'keep-account': ['Keep your account', keepAccountPage, 'shield-check'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
-  account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], me: ['Me', mePage, 'user'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
+  account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], me: ['Me', mePage, 'user'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', (root) => aboutPage(root, TOOLS), 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
 const GROUPS = ['Read', 'Organize', 'Edit', 'Forms', 'Optimize', 'Convert', 'Images', 'Security'];
 // Tools that do not start from a PDF, so they are not offered for one.
@@ -251,6 +251,7 @@ function settingsPage(root) {
     el('div', { class: 'set-line sky-line' }, el('div', {}, el('strong', { text: 'Home screen sky' }), skyName), skies),
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
+    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Free up space' }), el('span', { class: 'muted', text: 'Delete the files, packs and voices kept on this device. Your account files stay.' })), btn('Delete all', { class: 'ghost set-free', icon: 'trash-2', onclick: clearDevice })),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
     toggle('sounds', true, 'Sounds', 'A soft wooden chime when a document is ready, and a click when a page is scanned.'),
     navigator.vibrate ? toggle('buzz', true, 'Taps', 'A light buzz when you press a main button and when a document is ready.') : canTick ? toggle('buzz', true, 'Taps', 'A light tick when you press a main button.') : null,
@@ -293,7 +294,7 @@ function filesPage() {
   const daysLeft = (x) => x.expires ? Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)) : null;
   const act = (title, name, fn, cls = '') => btn('', { class: 'icon ghost ' + cls, icon: name, title, onclick: async () => { try { await fn(); } catch (e) { toast(e); } } });
   const pdf = (x) => /\.pdf$/i.test(x.name);
-  const getFile = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
+  const getFile = async (x, text = 'Opening…') => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await waitFor(text, fetchDoc(x.doc))], x.name, { type: x.doc.mime });
   // Choose how long one saved file stays in the account.
   const keepFor = async (x) => {
     const u = auth.user || {}, max = u.retention_days || 30, opts = [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].filter(([n]) => n <= max || u.keeps_files); if (!opts.some(([n]) => n === max) && !u.keeps_files) opts.push([max, `${max} days`]);
@@ -303,7 +304,7 @@ function filesPage() {
       opts.map(([n, label], i) => el('label', { class: 'keep-opt' }, el('input', { type: 'radio', name: 'keep', value: String(n), checked: x.expires ? n === Math.max(...opts.map((o) => o[0]).filter((v) => v > 0 && v <= Math.max(1, Math.ceil((x.expires - Date.now() / 1000) / 86400)))) : n === 0 }), el('span', { text: label }))));
     const pick = await modal('Keep this file for', box, [{ label: 'Cancel' }, { label: 'Save', primary: true, value: () => Number((box.querySelector('input:checked') || {}).value ?? -1) }]);
     if (pick === null || pick < 0) return;
-    try { x.expires = await setDocExpiry(x.doc.id, pick); draw(); toast(x.expires ? 'Updated. The file will be deleted when the time is up.' : 'Updated. The file is kept until you delete it.', 'ok'); } catch (e) { toast(e); }
+    try { x.expires = await waitFor('Saving…', setDocExpiry(x.doc.id, pick)); draw(); toast(x.expires ? 'Updated. The file will be deleted when the time is up.' : 'Updated. The file is kept until you delete it.', 'ok'); } catch (e) { toast(e); }
   };
   // Send a listed file straight into any tool that can take it.
   const openWith = async (x) => {
@@ -326,7 +327,7 @@ function filesPage() {
     const tile = (cls, name, label, big, ...more) => el('div', { class: 'dash-tile ' + cls }, el('div', { class: 'dt-top' }, el('span', { class: 'dt-ic' }, icon(name, 20)), el('span', { class: 'dt-label', text: label })), el('div', { class: 'dt-big' }, document.createTextNode(big)), more);
     tiles.replaceChildren(
       tile('t-cloud', 'cloud-upload', 'In your account', String(cloud.length), use ? bar(use.bytes, use.quota, 'Storage used') : null, el('p', { class: 'muted', text: use ? `${fmtSize(use.bytes)} of ${fmtSize(use.quota)} used` : 'Encrypted on the server' })),
-      tile('t-local', 'monitor', 'On this device', String(local.length), el('p', { class: 'muted', text: 'Recent results, kept only in this browser' })),
+      tile('t-local', 'monitor', 'On this device', String(local.length), el('p', { class: 'muted', text: local.length ? `${fmtSize(local.reduce((n, x) => n + x.size, 0))}. Kept only in this browser.` : 'Recent results, kept only in this browser' }), local.length ? btn('Delete all', { class: 'ghost dt-free', icon: 'trash-2', onclick: async () => { if (await clearDevice()) load(); } }) : null),
       getSetting('trail', true) ? tile('t-trail', 'layers', 'Your trail', `${n} / ${total}`, bar(n, total, 'Tools used'), el('p', { class: 'muted dt-trail' }, el('span', { class: 'trail-rank', text: lv.name }), nextTool ? el('a', { class: 'inline', href: '#/' + nextTool.id }, el('span', { text: 'Next stop:' }), ' ', el('span', { text: nextTool.name })) : null)) : null);
     grid.querySelectorAll('.v2-link[data-tool]').forEach((a) => a.classList.toggle('used', set.has(a.dataset.tool)));
   };
@@ -334,7 +335,7 @@ function filesPage() {
     drawTiles();
     const due = st.items.filter((x) => x.kind === 'cloud' && x.expires && daysLeft(x) <= 7).sort((a, b) => a.expires - b.expires).slice(0, 3);
     soon.hidden = !due.length;
-    soon.replaceChildren(el('h2', {}, icon('clock', 18), el('span', { text: 'Deleting soon' })), el('div', { class: 'soon-list' }, due.map((x) => el('div', { class: 'soon-item' }, el('span', { class: 'f-ic' }, icon('file', 18)), el('span', { class: 'soon-name' }, document.createTextNode(x.name)), el('span', { class: 'pill-s bad', text: daysLeft(x) === 1 ? '1 day left' : `${daysLeft(x)} days left` }), act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name))))));
+    soon.replaceChildren(el('h2', {}, icon('clock', 18), el('span', { text: 'Deleting soon' })), el('div', { class: 'soon-list' }, due.map((x) => el('div', { class: 'soon-item' }, el('span', { class: 'f-ic' }, icon('file', 18)), el('span', { class: 'soon-name' }, document.createTextNode(x.name)), el('span', { class: 'pill-s bad', text: daysLeft(x) === 1 ? '1 day left' : `${daysLeft(x)} days left` }), act('Download ' + x.name, 'download', async () => download(await getFile(x, 'Getting your file…'), x.name))))));
     const q = st.q.trim().toLowerCase();
     let list = st.items.filter((x) => (st.where === 'all' || x.kind === st.where) && (!q || x.name.toLowerCase().includes(q)));
     list.sort(st.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : st.sort === 'size' ? (a, b) => b.size - a.size : (a, b) => b.when - a.when);
@@ -345,9 +346,9 @@ function filesPage() {
     const chosen = [...st.sel];
     bulk.hidden = !chosen.length;
     bulk.replaceChildren(el('strong', {}, document.createTextNode(chosen.length === 1 ? t('1 file selected') : t(`${chosen.length} files selected`))),
-      btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { if (chosen.length === 1) download(await getFile(chosen[0]), chosen[0].name); else { const files = [], seen = new Map(); for (const x of chosen) { const k = seen.get(x.name) || 0; seen.set(x.name, k + 1); files.push({ name: k ? x.name.replace(/(\.[^.]+)?$/, ` (${k + 1})$1`) : x.name, blob: await getFile(x) }); } download(await zipFiles(files), 'pdfmoosie-files.zip'); } } catch (e) { toast(e); } } }),
+      btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { if (chosen.length === 1) download(await getFile(chosen[0], 'Getting your file…'), chosen[0].name); else { const files = [], seen = new Map(); for (const x of chosen) { const k = seen.get(x.name) || 0; seen.set(x.name, k + 1); files.push({ name: k ? x.name.replace(/(\.[^.]+)?$/, ` (${k + 1})$1`) : x.name, blob: await getFile(x, 'Getting your files…') }); } download(await zipFiles(files), 'pdfmoosie-files.zip'); } } catch (e) { toast(e); } } }),
       btn('Delete', { class: 'ghost danger', icon: 'trash-2', onclick: async () => { const ok = await modal(chosen.length === 1 ? 'Delete 1 file?' : `Delete ${chosen.length} files?`, el('p', { class: 'muted', text: 'Files in your account are deleted for good. Files on this device are removed from the list.' }), [{ label: 'Cancel' }, { label: 'Delete', danger: true, value: () => true }]); if (!ok) return;
-        let n = 0; for (const x of chosen) { try { await x.del(); st.items = st.items.filter((y) => y !== x); n++; } catch (e) { toast(e); } } st.sel.clear(); draw(); if (n) toast(n === 1 ? '1 file deleted.' : `${n} files deleted.`, 'ok'); } }),
+        let n = 0; for (const x of chosen) { try { await waitFor('Deleting…', x.del()); st.items = st.items.filter((y) => y !== x); n++; } catch (e) { toast(e); } } st.sel.clear(); draw(); if (n) toast(n === 1 ? '1 file deleted.' : `${n} files deleted.`, 'ok'); } }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear selection', onclick: () => { st.sel.clear(); draw(); } }));
     const empty = !st.ready ? 'Loading your files…' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
     rows.replaceChildren(...[head, ...(list.length ? visible.map((x) => {
@@ -360,22 +361,22 @@ function filesPage() {
         el('span', { class: 'f-size', role: 'cell' }, document.createTextNode(fmtSize(x.size))),
         el('span', { role: 'cell' }, x.kind === 'local' ? el('span', { class: 'pill-s', text: 'Until cleared' }) : el('button', { type: 'button', class: 'pill-s pill-btn ' + (d !== null && d <= 7 ? 'bad' : 'good'), title: 'Change how long this file is kept', onclick: () => keepFor(x) }, el('span', { text: d === null ? 'Kept' : d === 1 ? '1 day left' : `${d} days left` }), icon('chevron-down', 14))),
         el('span', { class: 'f-when muted', role: 'cell', text: ago(x.when) }),
-        el('div', { class: 'f-acts', role: 'cell' }, act('Download ' + x.name, 'download', async () => download(await getFile(x), x.name)),
+        el('div', { class: 'f-acts', role: 'cell' }, act('Download ' + x.name, 'download', async () => download(await getFile(x, 'Getting your file…'), x.name)),
           el('div', { class: 'f-morewrap' }, btn('', { class: 'icon ghost f-more', icon: 'ellipsis', title: 'More actions for ' + x.name, 'aria-haspopup': 'menu', 'aria-expanded': String(st.menu === x), onclick: (e) => { e.stopPropagation(); st.menu = st.menu === x ? null : x; draw(); } }),
             st.menu === x ? el('div', { class: 'f-menu', role: 'menu' },
               pdf(x) ? item('Read', 'book-open', async () => { setPending(await getFile(x)); location.hash = '#/read'; }) : null,
               pdf(x) ? item('Edit', 'square-pen', async () => { setPending(await getFile(x)); location.hash = '#/edit'; }) : null,
               pdf(x) || /\.(jpe?g|png)$/i.test(x.name) ? item('Open with…', 'layout-grid', () => openWith(x), 'open-with') : null,
-              item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
-              x.kind === 'cloud' ? item('Keep for…', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
+              item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await waitFor('Saving…', x.rename(n)); draw(); toast('File renamed.', 'ok'); }, 'rename'),
+              x.kind === 'cloud' ? item('Keep for…', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await waitFor('Saving to your account…', uploadDoc(await getFile(x))); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
               el('div', { class: 'umenu-sep' }),
-              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { if (x.kind === 'cloud' && !(await sureToDelete(x.name))) return; await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null))); rowEl._item = x; return rowEl;
+              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { if (x.kind === 'cloud' && !(await sureToDelete(x.name))) return; await waitFor('Deleting…', x.del()); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null))); rowEl._item = x; return rowEl;
     }) : [el('p', { class: 'muted f-empty', text: empty })]),
       list.length > st.shown ? el('button', { type: 'button', class: 'linkbtn more', text: `Show ${Math.min(8, list.length - st.shown)} more`, onclick: () => { st.shown += 8; draw(); } }) : null].filter(Boolean));
     swipeable();
   };
   // Phones: swipe a file to the left for Share and Delete, like a mail app.
-  const share = async (x) => { const f = await getFile(x); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: x.name }); } catch { /* closed */ } } else download(f, x.name); };
+  const share = async (x) => { const f = await getFile(x, 'Getting your file…'); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: x.name }); } catch { /* closed */ } } else download(f, x.name); };
   const swipeable = () => {
     if (!matchMedia('(pointer: coarse)').matches) return;
     rows.querySelectorAll('.frow:not(.fhead)').forEach((row, n) => {
@@ -384,7 +385,7 @@ function filesPage() {
         el('button', { type: 'button', class: 'sw-share', tabindex: '-1', onclick: (e) => { e.stopPropagation(); share(x).catch((er) => toast(er)); } }, icon('share-2', 18), el('span', { text: 'Share' })),
         el('button', { type: 'button', class: 'sw-del', tabindex: '-1', onclick: async (e) => { e.stopPropagation();
           if (x.kind === 'cloud' && !(await sureToDelete(x.name))) { row.style.transform = ''; return; }
-          try { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); } catch (er) { toast(er); } } }, icon('trash-2', 18), el('span', { text: x.kind === 'cloud' ? 'Delete' : 'Remove' }))));
+          try { await waitFor('Deleting…', x.del()); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); } catch (er) { toast(er); } } }, icon('trash-2', 18), el('span', { text: x.kind === 'cloud' ? 'Delete' : 'Remove' }))));
       let sx = 0, sy = 0, dx = 0, on = false;
       row.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; on = null; rows.querySelectorAll('.frow.swiped').forEach((r) => { if (r !== row) { r.classList.remove('swiped'); r.style.transform = ''; } }); }, { passive: true });
       row.addEventListener('touchmove', (e) => { const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy; if (on === null) on = Math.abs(mx) > Math.abs(my) + 4; if (!on) return; dx = Math.max(-150, Math.min(0, mx + (row.classList.contains('swiped') ? -150 : 0))); row.style.transition = 'none'; row.style.transform = `translateX(${dx}px)`; }, { passive: true });
@@ -426,7 +427,7 @@ const previews = new Map();
 let previewLine = Promise.resolve();
 const picKey = (x) => x.kind === 'cloud' ? 'c' + x.doc.id + '.' + x.size : 'l' + x.when + x.name;
 function preview(x, box, fileOf) {
-  const key = picKey(x), put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'); };
+  const key = picKey(x), put = (src) => { if (src && box.isConnected) box.replaceChildren(el('img', { src, alt: '' })), box.classList.add('has'), box.classList.toggle('photo', /\.(jpe?g|png|webp|gif)$/i.test(x.name)); };
   if (previews.has(key)) { queueMicrotask(() => put(previews.get(key))); return; }
   const picture = /\.(jpe?g|png|webp|gif)$/i.test(x.name); if (!picture && !/\.pdf$/i.test(x.name)) return;
   picGet(key).then((kept) => { if (kept !== null) { previews.set(key, kept); put(kept); return; } makePreview(x, box, fileOf, key, put, picture); });
@@ -445,7 +446,7 @@ function makePreview(x, box, fileOf, key, put, picture) {
 // The page someone stopped on in the reader, when this browser knows it.
 function readAt(x) { try { const k = x.name + '.' + x.size, at = +localStorage.getItem('pdftools.read.' + k) || 0, of = +localStorage.getItem('pdftools.readof.' + k) || 0; return at > 0 && of > 1 && at <= of ? { at, of } : null; } catch { return null; } }
 
-const SHORT = { pack: 'Paperwork', scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
+const SHORT = { 'photo-details': 'Photo location', fingerprint: 'Fingerprint', 'split-stack': 'Split a stack', 'remove-repeats': 'Remove repeats', 'form-answers': 'Form to Excel', 'search-many': 'Search PDFs', 'split-half': 'Split in half', 'remove-blank': 'Remove blanks', 'fill-many': 'Fill for many', 'compress-office': 'Compress Office', 'extract-files': 'Attached files', 'hide-in-photo': 'Hide in picture', 'remove-hidden': 'Hidden data', pack: 'Paperwork', scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
 const QUICK = { pack: 'A checklist that fills itself', 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
 
 let lastSay = null; // the line on screen: a quick redraw of the same visit keeps it
@@ -724,13 +725,26 @@ function watchIcons(root) {
 }
 
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
+// Frees up this device: everything this site keeps in the browser, in one window, with its size. Files in the account are never touched here.
+async function clearDevice() {
+  const [P, V] = await Promise.all([import('./packstore.js'), import('./voice.js')]), [files, packs, voices] = await Promise.all([recentList(), P.packList(), V.started()]);
+  const sum = (l) => l.reduce((n, x) => n + (x.size || 0), 0), papers = packs.flatMap((p) => p.items.flatMap((i) => i.files)), kinds = [];
+  if (files.length) kinds.push({ on: true, name: 'Files', hint: `${files.length === 1 ? t('1 file') : t(`${files.length} files`)}, ${fmtSize(sum(files))}`, size: sum(files), go: async () => { await recentClear(); previews.clear(); try { for (const k of Object.keys(localStorage)) if (/^pdftools\.read(of)?\./.test(k)) localStorage.removeItem(k); } catch { /* storage unavailable */ } } });
+  if (packs.length) kinds.push({ name: 'Paperwork packs', hint: `${packs.map((p) => p.name).slice(0, 3).join(', ')}${packs.length > 3 ? '…' : ''}, ${fmtSize(sum(papers))}`, size: sum(papers), go: P.packsClear });
+  if (voices) kinds.push({ name: 'Natural voices', hint: `${V.SIZE} ${t('MB')}. ${t('You can download them again.')}`, size: V.SIZE * 1048576, go: V.remove });
+  if (!kinds.length) { toast('Nothing is kept on this device.', 'info'); return false; }
+  for (const k of kinds) k.box = el('input', { type: 'checkbox', checked: !!k.on || kinds.length === 1 });
+  const ok = await modal('Delete files on this device?', el('div', {}, el('p', { class: 'muted', text: 'They are deleted for good. Download anything you still need first. Files in your account stay.' }), kinds.map((k) => el('label', { class: 'check free-row' }, k.box, el('span', {}, el('strong', { text: k.name }), el('span', { class: 'muted' }, document.createTextNode(k.hint)))))),
+    [{ label: 'Cancel' }, { label: 'Delete', danger: true, value: () => { if (kinds.some((k) => k.box.checked)) return true; toast('Pick what to delete first.', 'info'); return undefined; } }]); if (!ok) return false;
+  const chosen = kinds.filter((k) => k.box.checked); await waitFor('Deleting…', (async () => { for (const k of chosen) await k.go(); })()); toast(`${fmtSize(sum(chosen))} deleted from this device.`, 'ok'); changed(); return true;
+}
 async function renderRecent(host) {
   const items = getSetting('recent', true) ? await recentList() : [];
   if (!items.length) { host.replaceChildren(); host.style.padding = ''; return; }
   host.style.padding = host.dataset.flat ? '0' : '34px 28px 0';
   host.replaceChildren(...[
     el('div', { class: 'group-head' }, el('h2', { class: 'group-title', text: 'Recent files' }),
-      el('button', { type: 'button', class: 'linkbtn', text: 'Clear all', onclick: async () => { await recentClear(); renderRecent(host); } })),
+      el('button', { type: 'button', class: 'linkbtn', text: 'Clear all', onclick: async () => { if (await clearDevice()) renderRecent(host); } })),
     el('div', { class: 'recent' }, (host.dataset.all ? items : items.slice(0, 4)).map((r) => {
       const tool = TOOLS.find((t) => t.id === r.tool); const isPdf = /\.pdf$/i.test(r.name);
       return el('div', { class: 'recent-row' }, el('div', { class: 'result-icon' }, icon(tool ? tool.icon : 'file', 20)),
@@ -809,7 +823,7 @@ function route() {
   }
   document.body.dataset.page = id;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && !['admin', 'files', 'tools'].includes(tool.id) ? ' narrow' : '') + (['files', 'tools'].includes(tool.id) ? ' roomy' : '') },
-    el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
+    el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'Home' })), // every page has this link, in the same place, and it says where it goes
     el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && lang() === 'en' ? words : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();
   main.append(host);
@@ -849,7 +863,7 @@ async function addRecentPicker(host) {
   const fileOf = async (x) => x.kind === 'local' ? new File([x.blob], x.name, { type: x.blob.type || 'application/pdf' }) : new File([await fetchDoc(x.doc)], x.name, { type: x.doc.mime });
   const box = el('section', { class: 'pick-recent', 'aria-label': 'Recent files' }, el('div', { class: 'hm-head' }, el('h2', { text: 'Or pick a recent file' }), el('a', { href: '#/files', class: 'hm-all', text: 'All files' })),
     list.map((x) => { const pic = el('span', { class: 'pr-page', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i', { class: 'short' })]), rd = readAt(x);
-      const b = el('button', { type: 'button', class: 'pr-row', title: x.name, onclick: async () => { b.disabled = true; try { const f = await fileOf(x); if (!host.isConnected) return; setPending(f); route(); } catch (e) { b.disabled = false; toast(e); } } }, pic,
+      const b = el('button', { type: 'button', class: 'pr-row', title: x.name, onclick: async () => { b.disabled = true; try { const f = await waitFor('Opening…', fileOf(x)); if (!host.isConnected) return; setPending(f); route(); } catch (e) { b.disabled = false; toast(e); } } }, pic,
         el('span', { class: 'pr-tx' }, el('span', { class: 'pr-name' }, document.createTextNode(x.name)), el('span', { class: 'pr-when' }, rd ? el('span', { text: `Page ${rd.at} of ${rd.of}` }) : null, rd ? document.createTextNode(' · ') : null, el('span', { text: ago(x.when) }))));
       queueMicrotask(() => preview(x, pic, fileOf)); return b; }));
   host.querySelector('.pick-recent')?.remove(); host.querySelector('.tool-body').after(box); host.classList.add('has-recent');
@@ -898,6 +912,7 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 // The logo and Home link always do something: on the home page they scroll back to the top.
 document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a.brand, a.nav-home, a.back'); if (!a || !['#/', '/'].includes(a.getAttribute('href'))) return;
+  document.querySelectorAll('.menu-btn[aria-expanded=true]').forEach((b) => b.click()); // the website's own menu closes too, on Home as well
   if (routeOf().id === '') { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: window.PDFMoosieEase?.calm() ? 'auto' : 'smooth' }); }
 });
 // The foot of the side menu stays small: trail progress, and for signed-out visitors the legal links.
@@ -940,15 +955,10 @@ window.pdfmoosieRestart = () => { const u = new URL(location.href); u.searchPara
 if (new URLSearchParams(location.search).has('fresh')) { const u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
 route(); takeShared(); jumpToTools();
 window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => { if (e.detail?.isConnected) finish(e.detail); }));
-// The launch screen slides up and settles as the sky at the top of Home. Anywhere else it simply fades.
+// The launch screen stays still and fades away over the finished page. Nothing slides or grows.
 { const sp = document.getElementById('splash'); if (sp) {
-  const off = () => sp.remove(), phone = getComputedStyle(sp.querySelector('.sp-far')).display !== 'none', sky = document.querySelector('.hm-top .sky'), low = sky?.offsetHeight ? sky.getBoundingClientRect().bottom : 0;
-  sp.classList.add('gone');
-  if (window.PDFMoosieEase?.calm() || !sp.animate) off();
-  else if (phone && homeKind) {
-    const up = `translateY(${Math.round(low - sp.offsetHeight)}px)`; sp.querySelector('.sp-logo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
-    sp.animate(low ? [{ transform: 'none', opacity: 1 }, { transform: up, opacity: 1, offset: 0.72 }, { transform: up, opacity: 0 }] : [{ transform: 'none' }, { transform: up }], { duration: 520, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).onfinish = off; setTimeout(off, 900);
-  } else { sp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = off; setTimeout(off, 500); }
+  const off = () => sp.remove(); sp.classList.add('gone');
+  if (window.PDFMoosieEase?.calm() || !sp.animate) off(); else { sp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = off; setTimeout(off, 600); }
 } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).

@@ -1,8 +1,8 @@
 // Reading mode: a full PDF reader with page thumbnails, bookmarks, search, selectable text,
 // working links, zoom, rotation, night mode, focus mode and print. Nothing is uploaded.
-import { el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
+import { easy, findIn, filledIn, pinchZoom, swapPicture, el, btn, icon, select, toast, dropzone, pdfjs, readPdf, rememberPdf, forgetPdf, setPending, download, printPdf, canShare, shareFile, saveToAccount, pinnedScrollbar, dragToPan, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
-const KEEP = 14; // pages kept rendered at once, so long documents stay light on memory
+const phone = matchMedia('(pointer:coarse)').matches, KEEP = phone ? 6 : 14; // pages kept rendered at once, so long documents stay light on memory
 const CSS_UNITS = 96 / 72;
 
 export function reader(root) {
@@ -82,6 +82,8 @@ export function reader(root) {
     st.pages.forEach((p) => { io.observe(p.box); thumbIo.observe(p.thumb); }); // observe only once pages have their real size
     window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onResize); document.addEventListener('keydown', onKey);
     let saved = 0; try { saved = +localStorage.getItem(posKey()) || 0; } catch { /* storage unavailable */ }
+    // Opened from a search result: straight to that page, with the words marked.
+    const go = st.f.file?.found; if (go) { delete st.f.file.found; goTo(go.page, true); ui.q.value = go.q; st.find.pick = [go.page, go.nth]; find(go.q); return; }
     if (saved > 1 && saved <= total()) { goTo(saved, true); toast(`Picked up where you left off, on page ${saved}.`, 'info'); }
   }
 
@@ -126,7 +128,10 @@ export function reader(root) {
     const y = p.box.getBoundingClientRect().top + window.scrollY - barHeight() - 8; window.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' }); if (!smooth) st.flingY = window.scrollY; /* a jump made here is not a fling: the page is drawn at once */ setCur(n);
   }
   const barHeight = () => { const b = body.querySelector('.rd-bar'); const r = b.getBoundingClientRect(); return r.bottom > 0 ? r.bottom : r.height; };
-  const vp = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + st.rot) % 360 });
+  // Files joined together can have pages of very different sizes, such as a letter and a large photo. A page wider than the first one is shown at the first one's
+  // width, so every page fits the screen when zoomed out. On a computer an ordinary sideways page keeps its size.
+  const plainVp = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + st.rot) % 360 });
+  const vp = (p, scale) => { const first = plainVp(st.pages[0], 1).width, w = plainVp(p, 1).width; return plainVp(p, w > first * (small() ? 1.01 : 1.5) ? scale * first / w : scale); };
 
   // Where the side panel starts: just under the toolbar, whatever its height is at the moment.
   function measure() { const tb = body.querySelector('.rd-bar'); if (tb) body.style.setProperty('--rd-top', tb.offsetHeight + parseFloat(getComputedStyle(tb).top || 8) + 10 + 'px'); }
@@ -166,19 +171,18 @@ export function reader(root) {
   function keepSpot(g, x, y) { const r = g.p.box.getBoundingClientRect(); stage.scrollLeft += r.left + g.fx * r.width - x; window.scrollBy({ top: r.top + g.fy * r.height - y, behavior: 'instant' }); }
   function pinchEnd(g, x, y) { stage.classList.remove('pinching'); st.pinching = false; const spot = spotAt(x, y); setZoom(small() && st.scale <= g.fit * 1.01 ? 'width' : st.scale / CSS_UNITS); layout(false); keepSpot(spot, x, y); }
   function pinch() {
-    let g = null, d0 = 0, x = 0, y = 0, want = 0, raf = 0;
-    const read = (e) => { const [a, b] = e.touches; x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; return Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)); };
+    let g = null, x = 0, y = 0, want = 0, raf = 0;
     const begin = () => { g = pinchStart(x, y); stage.classList.add('pinching'); st.pinching = true; };
     const end = () => { if (!g) return; cancelAnimationFrame(raf); raf = 0; if (want) pinchTo(g, want, x, y); pinchEnd(g, x, y); g = null; want = 0; };
     const draw = () => { raf = 0; if (g) pinchTo(g, want, x, y); };
-    stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; e.preventDefault(); clearTimeout(pad); if (g) end(); d0 = read(e); begin(); }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); if (!g) { d0 = read(e); begin(); } want = 0; pinchTo(g, g.from * (read(e) / d0), x, y); }, { passive: false });
-    for (const t of ['touchend', 'touchcancel']) stage.addEventListener(t, (e) => { if (e.touches.length < 2) end(); });
+    // Fingers: the shared pinch, which only stretches the pages until the fingers lift. The trackpad pinch further down resizes them step by step.
+    let rest = 0; const fingers = pinchZoom(stage, { boxes: () => st.pages.map((p) => p.box), scale: () => st.scale, limits: (now) => [small() ? Math.min(fitScale(), now) : CSS_UNITS * 0.25, CSS_UNITS * 5], start: () => { clearTimeout(rest); st.pinching = true; st.nav++; st.hold = st.barHold = Date.now() + 1e5; },
+      commit: (to) => { st.hold = st.barHold = Date.now() + 400; setZoom(small() && to <= fitScale() * 1.01 ? 'width' : to / CSS_UNITS); layout(false); clearTimeout(rest); rest = setTimeout(() => { st.pinching = false; pump(); onScroll(); }, 140); } });
     // Zoomed in, one finger moves the page in any direction. Phones lock a drag to straight up or straight across here, so slanted drags are moved by hand, with a glide at the end.
     let drag = null, glide = 0; const move = (dx, dy) => { stage.scrollLeft -= dx; window.scrollBy({ top: -dy, behavior: 'instant' }); };
     stage.addEventListener('touchstart', (e) => { cancelAnimationFrame(glide); const t = e.touches[0]; drag = e.touches.length === 1 && stage.scrollWidth > stage.clientWidth + 4 ? { x: t.clientX, y: t.clientY, on: null, vx: 0, vy: 0, t: e.timeStamp } : null; }, { passive: true });
     stage.addEventListener('touchmove', (e) => {
-      if (e.touches.length !== 1 || g || !drag) { drag = null; return; } const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+      if (e.touches.length !== 1 || g || fingers.active || !drag) { drag = null; return; } const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
       if (drag.on === null) { const a = Math.abs(dx), b = Math.abs(dy); if (a + b < 3) return; drag.on = e.cancelable && Math.min(a, b) > Math.max(a, b) * 0.2 && !String(getSelection()); }
       if (!drag.on) return; if (e.cancelable) e.preventDefault(); const dt = Math.max(1, e.timeStamp - drag.t); drag.vx = 0.6 * drag.vx + 0.4 * dx / dt; drag.vy = 0.6 * drag.vy + 0.4 * dy / dt; drag.x = t.clientX; drag.y = t.clientY; drag.t = e.timeStamp; move(dx, dy);
     }, { passive: false });
@@ -203,11 +207,11 @@ export function reader(root) {
   async function paintNow(p) {
     p.busy = true; p.stale = false; const scale = st.scale;
     try {
-      const v = vp(p, scale); const dpr = Math.min(2.5, window.devicePixelRatio || 1); const k = Math.min(dpr, Math.sqrt(9e6 / (v.width * v.height)));
+      const v = vp(p, scale); const dpr = Math.min(2.5, window.devicePixelRatio || 1); const k = Math.min(dpr, Math.sqrt((phone ? 5e6 : 9e6) / (v.width * v.height)));
       const canvas = el('canvas', { class: 'rd-canvas' }); canvas.width = Math.floor(v.width * k); canvas.height = Math.floor(v.height * k);
       const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       p.task = p.page.render({ canvasContext: ctx, viewport: vp(p, scale * k) }); try { await p.task.promise; } finally { p.task = null; }
-      const textBox = el('div', { class: 'textLayer' }); textBox.style.setProperty('--scale-factor', scale);
+      const textBox = el('div', { class: 'textLayer' }); textBox.style.setProperty('--scale-factor', v.scale);
       const tl = new lib.TextLayer({ textContentSource: p.page.streamTextContent({ includeMarkedContent: false }), container: textBox, viewport: v });
       await tl.render(); p.divs = tl.textDivs; p.strs = tl.textContentItemsStr;
       const links = el('div', { class: 'rd-links' });
@@ -218,15 +222,16 @@ export function reader(root) {
         if (a.url && /^(https?:|mailto:)/i.test(a.url)) { link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; } else if (a.dest) { link.href = '#'; link.addEventListener('click', (e) => { e.preventDefault(); toDest(a.dest); }); } else continue;
         links.append(link);
       }
+      while (st.pinching && alive()) await new Promise((ok) => setTimeout(ok, 60)); // never swapped under the fingers
       if (scale !== st.scale) { p.stale = true; } // zoom changed while drawing
-      p.box.replaceChildren(canvas, textBox, links); st.rendered.add(p); markPage(p); trim();
+      swapPicture(p.box, canvas, [textBox, links]); st.rendered.add(p); markPage(p); trim();
     } catch { p.stale = true; }
     p.busy = false; if (p.stale && p.near) paint(p);
   }
   function trim() {
     if (st.rendered.size <= KEEP) return;
     const far = [...st.rendered].filter((p) => !p.near).sort((a, b) => Math.abs(b.n - st.cur) - Math.abs(a.n - st.cur));
-    for (const p of far.slice(0, st.rendered.size - KEEP)) { const c = p.box.querySelector('canvas'); if (c) c.width = 0; p.box.replaceChildren(); p.divs = null; st.rendered.delete(p); p.stale = true; }
+    for (const p of far.slice(0, st.rendered.size - KEEP)) { for (const c of p.box.querySelectorAll('canvas')) c.width = c.height = 0; p.box.replaceChildren(); p.divs = null; st.rendered.delete(p); p.stale = true; }
   }
   async function paintThumb(p) {
     p.thumbDone = true; const drawn = !st.rot && !p.stale && p.box.querySelector('.rd-canvas'); if (drawn && drawn.width) { const c = el('canvas'); c.width = 180; c.height = Math.round(180 * drawn.height / drawn.width); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(drawn, 0, 0, c.width, c.height); p.thumb.firstChild.replaceChildren(c); return; }
@@ -249,21 +254,19 @@ export function reader(root) {
       // one string per page, remembering where each text piece starts so matches can be mapped back onto the page
       let s = ''; const starts = []; strs.forEach((t, k) => { starts.push(s.length); s += t; if (eol[k] && !/\s$/.test(t)) s += ' '; });
       // What is typed into form boxes and added as text notes is not part of the page's own text, so it is read separately.
-      const fields = []; for (const a of await p.page.getAnnotations().catch(() => [])) { if ((a.annotationFlags & 2) || a.password) continue; const v = a.subtype === 'Widget' && ['Tx', 'Ch'].includes(a.fieldType) ? a.fieldValue : a.subtype === 'FreeText' ? a.contentsObj?.str : null, text = [].concat(v ?? []).join(' ').trim(); if (text && a.rect) fields.push({ s: text.toLowerCase(), rect: a.rect }); }
-      fields.sort((a, b) => b.rect[3] - a.rect[3] || a.rect[0] - b.rect[0]);
-      st.find.text[i] = { s: s.toLowerCase(), starts, lens: strs.map((t) => t.length), fields };
+      st.find.text[i] = { e: easy(s), starts, lens: strs.map((t) => t.length), fields: await filledIn(p.page) };
     }
     return st.find.text[i];
   }
   async function find(q) {
-    q = q.trim().toLowerCase(); const f = st.find; f.q = q; f.hits = []; f.at = -1; const token = (f.token = {});
+    q = q.trim(); const f = st.find; f.q = q; f.hits = []; f.at = -1; const token = (f.token = {});
     if (q.length < 2) { ui.count.textContent = ''; st.pages.forEach(markPage); return; }
     ui.count.textContent = 'Searching…';
-    for (let i = 0; i < total(); i++) { const t = await pageText(i); if (f.token !== token) return; for (let at = t.s.indexOf(q); at >= 0; at = t.s.indexOf(q, at + q.length)) f.hits.push({ page: i, at }); t.fields.forEach((x, k) => { if (x.s.includes(q)) f.hits.push({ page: i, field: k }); }); }
+    for (let i = 0; i < total(); i++) { const t = await pageText(i); if (f.token !== token) return; for (const [at, end] of findIn(t.e, q)) f.hits.push({ page: i, at, end }); t.fields.forEach((x, k) => { if (findIn(x.e, q).length) f.hits.push({ page: i, field: k }); }); }
     if (!f.hits.length) { ui.count.textContent = 'No matches'; st.pages.forEach(markPage); return; }
-    const from = f.hits.findIndex((h) => h.page >= st.cur - 1); f.at = from < 0 ? 0 : from; show();
+    const from = f.pick ? ((i) => (i < 0 ? -1 : f.hits[i + f.pick[1]]?.page === f.pick[0] - 1 ? i + f.pick[1] : i))(f.hits.findIndex((h) => h.page === f.pick[0] - 1)) : f.hits.findIndex((h) => h.page >= st.cur - 1); f.pick = null; f.at = from < 0 || !f.hits[from] ? 0 : from; show();
   }
-  function step(d) { const f = st.find; if (!f.hits.length) { if (ui.q.value.trim().length >= 2 && f.q !== ui.q.value.trim().toLowerCase()) find(ui.q.value); return; } f.at = (f.at + d + f.hits.length) % f.hits.length; show(); }
+  function step(d) { const f = st.find; if (!f.hits.length) { if (ui.q.value.trim().length >= 2 && f.q !== ui.q.value.trim()) find(ui.q.value); return; } f.at = (f.at + d + f.hits.length) % f.hits.length; show(); }
   function show() {
     const f = st.find; const h = f.hits[f.at]; ui.count.textContent = `${f.at + 1} of ${f.hits.length}`; st.pages.forEach(markPage);
     const p = st.pages[h.page]; const mine = ++st.nav; const reveal = (tries) => { if (st.nav !== mine) return; /* the reader has moved on since */ const m = p.box.querySelector('.rd-hit.cur'); if (m) { const r = m.getBoundingClientRect(); window.scrollTo({ top: r.top + window.scrollY - barHeight() - window.innerHeight * 0.25, behavior: 'smooth' }); } else if (tries > 0) setTimeout(() => reveal(tries - 1), 150); };
@@ -275,10 +278,10 @@ export function reader(root) {
     p.divs.forEach((d, k) => { if (d.dataset.marked) { d.textContent = p.strs[k]; delete d.dataset.marked; } });
     p.box.querySelectorAll('.rd-field').forEach((n) => n.remove()); if (!f.q || !t) return;
     const cur = f.hits[f.at], v = vp(p, st.scale);
-    f.hits.forEach((h) => { if (h.page !== p.n - 1 || h.field === undefined) return; const [x1, y1, x2, y2] = v.convertToViewportRectangle(t.fields[h.field].rect); p.box.append(el('div', { class: 'rd-hit rd-field' + (h === cur ? ' cur' : ''), style: { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' } })); });
+    f.hits.forEach((h) => { if (h.page !== p.n - 1 || h.field === undefined) return; for (const [k, box] of t.fields[h.field].rects.entries()) { const [x1, y1, x2, y2] = v.convertToViewportRectangle(box); p.box.append(el('div', { class: 'rd-hit rd-field' + (h === cur && !k ? ' cur' : ''), style: { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' } })); } });
     if (t.starts.length !== p.divs.length) return;
     f.hits.forEach((h) => {
-      if (h.page !== p.n - 1 || h.field !== undefined) return; const a = h.at, b = h.at + f.q.length;
+      if (h.page !== p.n - 1 || h.field !== undefined) return; const a = h.at, b = h.end;
       t.starts.forEach((s0, k) => { const s1 = s0 + t.lens[k]; if (s1 <= a || s0 >= b) return; (p.divs[k]._r ||= []).push([Math.max(a, s0) - s0, Math.min(b, s1) - s0, h === cur]); });
     });
     p.divs.forEach((d, k) => {

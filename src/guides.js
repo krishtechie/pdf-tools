@@ -22,7 +22,7 @@ export function guidesPage(root) {
   const chips = el('div', { class: 'gd-chips', role: 'group', 'aria-label': 'Filter guides' }, cats.map((c) => el('button', { type: 'button', class: 'gd-chip' + (c === on ? ' on' : ''), 'aria-pressed': String(c === on), text: c,
     onclick: (e) => { on = c; chips.querySelectorAll('.gd-chip').forEach((b) => { const yes = b === e.currentTarget; b.classList.toggle('on', yes); b.setAttribute('aria-pressed', String(yes)); }); draw(); } })));
   draw();
-  root.append(el('div', { class: 'gd gd-index' }, el('header', { class: 'gd-head' }, el('h1', { text: 'PDF guides' }), el('p', { class: 'gd-lead', text: 'Step-by-step help for everyday documents. Every tool works on your own device, so your files are never uploaded.' })), chips, list));
+  root.append(el('div', { class: 'gd gd-index' }, el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'Home' })), el('header', { class: 'gd-head' }, el('h1', { text: 'PDF guides' }), el('p', { class: 'gd-lead', text: 'Step-by-step help for everyday documents. Every tool works on your own device, so your files are never uploaded.' })), chips, list));
 }
 
 export function guidePage(root, key) {
@@ -39,7 +39,7 @@ export function guidePage(root, key) {
   const half = Math.ceil(secs.length / 2);
   const related = g.related.map(guideBySlug).filter(Boolean);
   root.append(el('div', { class: 'gd gd-page' },
-    el('header', { class: 'gd-head' }, el('p', { class: 'gd-crumbs' }, el('a', { href: '/guides', text: 'Guides' }), el('span', { text: ' / ' + g.cat })),
+    el('header', { class: 'gd-head' }, el('a', { class: 'back', href: '/guides' }, icon('arrow-left', 16), el('span', { text: 'Guides' })),
       el('h1', { text: g.title }), el('p', { class: 'gd-byline', text: `PDFMoosie team · ${prettyDate(g.date)} · ${readMinutes(g)} min read` })),
     cover(g, 'gd-hero'),
     el('div', { class: 'gd-cols' }, toc, el('article', { class: 'gd-article' }, el('p', { class: 'gd-intro', text: g.intro }),

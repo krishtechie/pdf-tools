@@ -23,10 +23,17 @@ export function showProblem(c, text) {
   if (!host) { toast(text); return; } const m = document.createElement('span'); m.className = 'field-error'; m.id = 'fe' + ++n; m.setAttribute('role', 'alert'); m.textContent = say; if (host.matches('.check')) host.after(m); else host.append(m); c.errorNote = m; c.setAttribute('aria-describedby', [c.getAttribute('aria-describedby'), m.id].filter(Boolean).join(' '));
 }
 // Checks everything inside `box`, marks what is wrong, puts the cursor in the first one, and says whether all is well.
-export function checkAll(box) { let first = null; for (const c of box.querySelectorAll('input,textarea,select')) { const p = problem(c); if (p) { showProblem(c, p); first ||= c; } else if (c.errorNote) clearProblem(c); } if (first) { first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } return !first; }
+export function checkAll(box) { let first = null; for (const c of box.querySelectorAll('input,textarea,select')) { const p = problem(c); if (p) { showProblem(c, p); first ||= c; } else if (c.errorNote) clearProblem(c); } if (first) { first.focus({ preventScroll: true }); (first.errorNote || first).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } return !first; }
 export function watchFields(tools) {
   ({ toast, ranges } = tools); const isField = (c) => c?.matches?.('input,textarea,select');
-  document.addEventListener('focusout', (e) => { const c = e.target; if (!isField(c) || !hostOf(c) || !(c.value || '').trim()) return; setTimeout(() => { if (!c.isConnected) return; const p = problem(c); if (p) showProblem(c, p); else clearProblem(c); }, 120); });
+  // Leaving a field checks it, an empty one too when it has to be filled in. The message waits until the finger or mouse button is up,
+  // so nothing moves under a tap, and it stays away when the person is leaving for a link, another window or a way out of the form.
+  let press = false, went = null; document.addEventListener('pointerdown', (e) => { press = true; went = e.target; }, true); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { press = false; }, true); document.addEventListener('keydown', () => { went = null; }, true);
+  document.addEventListener('focusout', (e) => { const c = e.target; if (!isField(c) || !hostOf(c)) return; let tries = 0;
+    const look = () => { if (!c.isConnected || document.activeElement === c) return; if (press && tries++ < 40) { setTimeout(look, 80); return; }
+      if (!(c.value || '').trim() && (!document.hasFocus() || went?.closest?.('a,.btn:not(.primary),.linkbtn,[role=button],.gbtn') || !c.closest('.boxed,.acct-form,.modal'))) return;
+      const p = problem(c); if (p) showProblem(c, p); else clearProblem(c); };
+    setTimeout(look, 120); });
   const live = (e) => { const c = e.target; if (isField(c) && (c.errorNote || c.classList.contains('bad'))) { const p = problem(c); if (!p) clearProblem(c); else if (c.errorNote) showProblem(c, p); } }; document.addEventListener('input', live); document.addEventListener('change', live);
   const stop = (e, box) => { if (box && !checkAll(box)) { e.preventDefault(); e.stopImmediatePropagation(); } };
   document.addEventListener('click', (e) => { const b = e.target.closest?.('.btn.primary'); if (b && !b.disabled && b.type !== 'submit' && b.dataset.nocheck === undefined) stop(e, b.closest('.modal,form,.tool-body')); }, true);

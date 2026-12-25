@@ -2,12 +2,8 @@
 // and the finished files come out in order, named, and small enough for the place they are going. Packs stay on this device only.
 import { el, btn, icon, toast, modal, field, UserError, readPdf, libLoad, saveDoc, fmtSize, askName, progressView, resultsView, PDFLib, renderPage, t } from './core.js';
 import { fitUnder } from './tools.js';
+import { tx, packList } from './packstore.js';
 
-const DAYS = 30, DB = 'pdfmoosie-packs';
-const db = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('packs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const q = d.transaction('packs', mode), r = fn(q.objectStore('packs')); q.oncomplete = () => ok(r?.result); q.onerror = q.onabort = () => no(q.error); }); } finally { d.close(); } };
-export async function packList() { try { const all = await tx('readonly', (s) => s.getAll()), old = Date.now() - DAYS * 864e5; for (const p of all) if (p.when < old) await tx('readwrite', (s) => s.delete(p.id)); return all.filter((p) => p.when >= old).sort((a, b) => b.when - a.when); } catch { return []; } }
-export const packsClear = async () => { try { await tx('readwrite', (s) => s.clear()); } catch { /* nothing kept */ } };
 const code = () => Math.random().toString(36).slice(2, 10);
 // name, icon, limit in MB, one file for everything or one for each line, the lines (a * marks the optional ones), and a note
 export const KITS = {

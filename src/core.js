@@ -116,6 +116,15 @@ export function modal(title, content, actions, bind) {
   });
 }
 
+// A phone keyboard covers the bottom of the screen, where windows sit. While it is open, a window uses only the part that can still be seen, and the
+// field being typed in is scrolled to the middle of it, so the words, the message under them and the Send button all stay in reach.
+{ const vv = window.visualViewport; if (vv) {
+  const root = document.documentElement, fit = () => {
+    const f = document.activeElement, on = !!f?.closest?.('.modal') && f.matches('input,textarea') && vv.scale < 1.05 && window.innerHeight - vv.height > 120;
+    root.classList.toggle('kb-open', on); if (!on) return; root.style.setProperty('--vv-top', vv.offsetTop + 'px'); root.style.setProperty('--vv-h', vv.height + 'px');
+    const b = f.closest('.modal-body'); if (b) { const r = b.getBoundingClientRect(), q = f.getBoundingClientRect(), end = (f.errorNote || f).getBoundingClientRect().bottom, tall = end - q.top; b.scrollTop += tall > r.height ? (f.errorNote ? end - r.bottom + 4 : q.top - r.top - 4) : q.top - r.top - (r.height - tall) / 2; } };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); document.addEventListener('focusin', () => setTimeout(fit, 60)); document.addEventListener('focusout', () => setTimeout(fit, 60)); } }
+
 // Anything deleted for good asks first, everywhere in the same words.
 export const sureToDelete = (name) => modal('Delete this file?', el('p', { class: 'muted' }, document.createTextNode(`${name} ${t('is deleted from your account for good.')}`)), [{ label: 'Cancel' }, { label: 'Delete', danger: true, value: () => true }]);
 
@@ -476,6 +485,73 @@ let pending = null;
 export function setPending(file) { pending = file; }
 export const pendingFile = () => (pending && !Array.isArray(pending) ? pending : null);
 
+/* ----- finding words, shared by Read PDF and Search many PDFs ----- */
+// Text made easy to compare: small letters, no accents, joined letters such as "fi" taken apart, one kind of quote, dash and space. `at` says where each letter came from.
+const DASH = /[\u2010-\u2015\u2212]/, QUOTE = /[\u2018\u2019\u201a\u201b\u2032]/, DOUBLE = /[\u201c\u201d\u201e\u2033\u00ab\u00bb]/;
+export function easy(s) {
+  let text = ''; const at = []; for (let i = 0; i < s.length; i++) { const c = s[i]; let v = /\s|\u00a0/.test(c) ? ' ' : c === '\u00ad' || c === '\u200b' ? '' : DASH.test(c) ? '-' : QUOTE.test(c) ? '\'' : DOUBLE.test(c) ? '"' : c === '\u0153' || c === '\u0152' ? 'oe' : c === '\u00e6' || c === '\u00c6' ? 'ae' : c.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (v === ' ' && text.endsWith(' ')) v = ''; for (const k of v) { text += k; at.push(i); } }
+  return { text, at, size: s.length, src: s };
+}
+// Every place where q is found: [start, end] in the original text. Besides the plain match, it finds words written one letter per box ("S M I T H")
+// and numbers whatever way they are spaced (123 456 789, 123-456-789, 1,500), but only from the start of a letter group or number to its end.
+export function findIn(e, q) {
+  const w = easy(q.trim()).text, out = []; if (w.length < 2) return out; const span = (a, b) => [e.at[a], b < e.at.length ? Math.max(e.at[b - 1] + 1, e.at[a] + 1) : e.size];
+  for (let i = e.text.indexOf(w); i >= 0; i = e.text.indexOf(w, i + w.length)) out.push(span(i, i + w.length));
+  const digits = /^[\d\s().,/-]+$/.test(w) && w.replace(/\D/g, '').length >= 4, want = digits ? w.replace(/\D/g, '') : w.replace(/ /g, ''); if (want.length < 3) return out;
+  if (!e.tight) { const pack = (skip) => { let text = ''; const at = []; for (let i = 0; i < e.text.length; i++) if (!skip.test(e.text[i])) { text += e.text[i]; at.push(i); } return { text, at }; }; e.tight = { words: pack(/ /), digits: pack(/[\s().,/-]/) }; }
+  const T = digits ? e.tight.digits : e.tight.words, part = digits ? /\d/ : /[^ ]/; for (let i = T.text.indexOf(want); i >= 0; i = T.text.indexOf(want, i + 1)) {
+    const a = T.at[i], b = T.at[i + want.length - 1] + 1, bit = e.text.slice(a, b); if ((a && part.test(e.text[a - 1])) || (b < e.text.length && part.test(e.text[b]))) continue;
+    if (digits ? /[\s().,/-]{3,}/.test(bit) : !bit.includes(' ') || bit.split(' ').some((x) => x.length > 1)) continue; const s = span(a, b); if (!out.some(([x, y]) => x < s[1] && y > s[0])) out.push(s); }
+  return out.sort((x, y) => x[0] - y[0]);
+}
+// What was typed into the boxes of a form, and text notes. None of it is part of the page's own text. Boxes that hold one letter each are read as one word.
+export async function filledIn(page) {
+  const list = []; for (const a of await page.getAnnotations().catch(() => [])) {
+    if ((a.annotationFlags & 2) || a.password || !a.rect) continue; let v = a.subtype === 'Widget' && ['Tx', 'Ch'].includes(a.fieldType) ? a.fieldValue : a.subtype === 'FreeText' ? a.contentsObj?.str : null;
+    if (a.fieldType === 'Ch' && Array.isArray(a.options)) v = [].concat(v ?? []).map((x) => a.options.find((o) => o.exportValue === x)?.displayValue ?? x);
+    const s = [].concat(v ?? []).join(' ').trim(); if (s) list.push({ s, rects: [a.rect], label: (a.alternativeText || '').trim() }); }
+  const mid = (r) => (r[1] + r[3]) / 2; list.sort((a, b) => { const p = a.rects[0], q = b.rects[0]; return Math.abs(mid(p) - mid(q)) < Math.min(p[3] - p[1], q[3] - q[1]) / 2 ? p[0] - q[0] : mid(q) - mid(p); });
+  const out = []; for (const f of list) { const last = out[out.length - 1], r = f.rects[0], p = last?.rects[last.rects.length - 1]; if (last?.one && f.s.length === 1 && Math.abs(mid(p) - mid(r)) < (r[3] - r[1]) / 2 && r[0] > p[0] && r[0] - p[2] < (r[2] - r[0]) * 0.8) { last.s += f.s; last.rects.push(r); } else out.push({ ...f, one: f.s.length === 1 }); }
+  return out.map((f) => ({ ...f, e: easy(f.s) }));
+}
+
+/* ----- pinch to zoom, shared by Read PDF and Edit PDF -----
+   While two fingers are down nothing on the page is resized, redrawn or scrolled: the pages near the screen are only stretched as pictures, which a phone
+   does without effort. When the fingers lift, the real size is set and the screen moved once, so the same spot stays under the fingers. */
+export function pinchZoom(stage, { boxes, scale, limits, start, commit }) {
+  let g = null, raf = 0; const root = document.documentElement;
+  const read = (e) => { const [a, b] = e.touches; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) }; };
+  const begin = (m) => {
+    const from = scale(), [lo, hi] = limits(from), all = boxes().map((el) => ({ el, r: el.getBoundingClientRect() })); if (!all.length) return; let spot = null, gap = Infinity;
+    for (const q of all) { const d = Math.max(q.r.top - m.y, m.y - q.r.bottom, 0); if (d < gap) { gap = d; spot = q; } if (!d) break; }
+    const inside = (v) => Math.max(0, Math.min(1, v)), fx = inside((m.x - spot.r.left) / spot.r.width), fy = inside((m.y - spot.r.top) / spot.r.height), reach = window.innerHeight * Math.max(1.5, from / lo) + 200;
+    g = { ...m, now: m, k: 1, from, lo: lo / from, hi: hi / from, spot, first: all[0], fx, fy, ox: m.x - spot.r.left - fx * spot.r.width, oy: m.y - spot.r.top - fy * spot.r.height, sx: stage.scrollLeft, sy: window.scrollY, st: stage.getBoundingClientRect(), near: all.filter((q) => q.r.bottom > m.y - reach && q.r.top < m.y + reach) };
+    for (const q of g.near) { q.el.style.transformOrigin = `${m.x - q.r.left}px ${m.y - q.r.top}px`; q.el.style.willChange = 'transform'; }
+    root.classList.add('pinch-hold'); // stops a scroll the first finger may already have started, and its glide afterwards
+    stage.classList.add('pinching'); start();
+  };
+  // Where the pages go for this step. They stop at the same edges as they will after the fingers lift, so nothing jumps back at the end.
+  const shift = () => {
+    const { k, spot: { r }, first } = g, w = r.width * k, W = g.st.width; let dx = g.now.x - g.x, dy = g.now.y - g.y; const left = g.x + dx + k * (r.left - g.x);
+    const want = w <= W ? g.st.left + (W - w) / 2 : Math.min(g.st.left + 8, Math.max(g.st.right - 8 - w, left)); dx += want - left;
+    const top = g.y + dy + k * (first.r.top - g.y), rest = first.r.top + g.sy; if (top > rest) dy += rest - top; return [dx, dy];
+  };
+  const draw = () => { raf = 0; if (!g) return; const [dx, dy] = shift(), x = dx + stage.scrollLeft - g.sx, y = dy + window.scrollY - g.sy; for (const q of g.near) q.el.style.transform = `translate(${x}px,${y}px) scale(${g.k})`; };
+  const finish = () => {
+    if (!g) return; cancelAnimationFrame(raf); raf = 0; const p = g, [dx, dy] = shift(); g = null;
+    for (const q of p.near) { q.el.style.transform = q.el.style.transformOrigin = q.el.style.willChange = ''; } stage.classList.remove('pinching');
+    commit(p.from * p.k); const r = p.spot.el.getBoundingClientRect(); stage.scrollLeft += r.left + p.fx * r.width + p.ox - (p.x + dx); window.scrollBy({ top: r.top + p.fy * r.height + p.oy - (p.y + dy), behavior: 'instant' });
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!g) root.classList.remove('pinch-hold'); }));
+  };
+  stage.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); finish(); begin(read(e)); }, { passive: false });
+  stage.addEventListener('touchmove', (e) => { if (!g || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); g.now = read(e); g.k = Math.max(g.lo, Math.min(g.hi, g.now.d / g.d)); raf ||= requestAnimationFrame(draw); }, { passive: false });
+  for (const n of ['touchend', 'touchcancel']) stage.addEventListener(n, (e) => { if (g && e.touches.length < 2) finish(); });
+  for (const n of ['gesturestart', 'gesturechange']) stage.addEventListener(n, (e) => e.preventDefault(), { passive: false }); // iPhones would zoom the whole screen on top of ours
+  return { get active() { return !!g; } };
+}
+// Puts a freshly drawn picture of a page over the old one, and takes the old one away a moment later, so the page never flashes white. The old picture's memory is handed back.
+export function swapPicture(box, fresh, extra = []) { const old = [...box.querySelectorAll(':scope > canvas')]; for (const n of [...box.children]) if (!old.includes(n)) n.remove(); box.append(fresh, ...extra); if (old.length) setTimeout(() => { for (const c of old) { c.remove(); c.width = c.height = 0; } }, 90); }
+
 /* ----- opening a document without a blink -----
    The screen the person is on stays as it is, with a small spinner on what they tapped, while the document is read and its first page drawn
    out of sight. Then the screen changes once, straight to the document. */
@@ -485,6 +561,11 @@ export function showOpening(node = tapped) {
   if (here) { (here.querySelector('.dz-icon') || here).append(spin); here.classList.add('is-opening'); }
   const pill = el('div', { class: 'opening-pill' + (here ? ' quiet' : ''), role: 'status' }, el('span', { class: 'spin-s' }), el('span', { text: 'Opening…' })); document.body.append(pill);
   return () => { spin.remove(); here?.classList.remove('is-opening'); pill.remove(); };
+}
+// The same message while something comes from the server or goes to it, for actions that leave the screen as it is. It only shows if the wait is noticeable.
+export async function waitFor(text, job) {
+  const pill = el('div', { class: 'opening-pill', role: 'status' }, el('span', { class: 'spin-s' }), el('span', { text })); document.body.append(pill);
+  try { return await job; } finally { setTimeout(() => pill.remove(), 120); }
 }
 let ready = null, prep = 0;
 export const isReady = (file) => ready?.file === file;
@@ -668,6 +749,13 @@ export function fileTool(root, cfg) {
   }
   function reset() { st.files = []; st.options = null; forgetPdf(); render(); }
 
+  // Some tools show what they found in a file straight away, under its name. One file is read at a time, and each only once.
+  let reading = Promise.resolve();
+  function about(f) {
+    if (!cfg.details) return null; const spot = el('div', { class: 'file-about' }, el('p', { class: 'muted', text: 'Looking inside…' }));
+    f.about ||= (reading = reading.then(() => cfg.details(f)).catch(() => null)); f.about.then((node) => { if (node) spot.replaceChildren(node); else spot.remove(); }); return spot;
+  }
+
   function fileRow(f, i) {
     const thumb = el('div', { class: 'thumb' });
     if (kind === 'pdf') renderPage(f.pdf, 1, { width: 96 }).then((r) => thumb.append(r.canvas)).catch(() => {});
@@ -678,7 +766,7 @@ export function fileTool(root, cfg) {
       cfg.multiple ? el('div', { class: 'grip', title: 'Drag to reorder' }, icon('grip-vertical', 18)) : null,
       thumb,
       el('div', { class: 'file-meta' }, el('div', { class: 'file-name', text: f.name }),
-        el('div', { class: 'muted', text: fmtSize(f.size) + (f.pages ? ` · ${f.pages} page${f.pages === 1 ? '' : 's'}` : '') })),
+        el('div', { class: 'muted', text: fmtSize(f.size) + (f.pages ? ` · ${f.pages} page${f.pages === 1 ? '' : 's'}` : '') }), about(f)),
       btn('', { class: 'icon ghost', icon: 'x', title: 'Remove ' + f.name, onclick: () => { st.files.splice(st.files.indexOf(f), 1); if (!st.files.length) { st.options = null; forgetPdf(); } render(); } }));
   }
 

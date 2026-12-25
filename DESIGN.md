@@ -48,11 +48,13 @@ One main button on each screen. Everything else is a second button.
 | Kind | Class | When |
 |---|---|---|
 | Main | `btn primary` | The one thing to do next: Merge PDFs, Sign in, Send |
-| Main, large | `btn primary big` | At the end of a form or tool |
+| Main, large | `btn primary big` | The front page, sign in and sign up. Inside a tool it is the same size as every other button |
 | Second | `btn ghost` | Start over, Cancel, Add more files |
 | Icon only | `btn icon ghost` | Close, download. Always give it a `title` |
 | Delete for good | `danger: true` in a window | Red. Always asks first |
 | Public front page | `btn primary` inside `.v2` | Red, only there |
+
+Inside a tool every button is 44 px high with 14 px words. The main one stands out by its color, never by being bigger than the buttons beside it.
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|

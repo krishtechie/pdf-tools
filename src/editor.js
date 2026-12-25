@@ -1,7 +1,7 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
-import { PDFLib, UserError, el, btn, icon, field, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+import { pinchZoom, swapPicture, PDFLib, UserError, el, btn, icon, field, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
@@ -112,8 +112,9 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     }
     if (!redact) { await Promise.all(st.pages.map(buildForms)); if (st.form.size) { ui.lock = el('input', { type: 'checkbox' }); hint.after(el('label', { class: 'check ed-lock' }, ui.lock, el('span', { text: 'Lock the form answers when saving, so they can no longer be changed' }))); hint.textContent = 'Type straight into the form fields on the page. ' + hint.textContent; }
       else if (fill) toast('This PDF has no fillable fields. Use Check mark, Cross, Dot, Date and Add text to fill it in by hand.', 'info'); }
-    st.fit = () => Math.max(0.3, Math.min(1.6, (stage.clientWidth - 18) / maxW)); st.scale = st.fit();
-    io = new IntersectionObserver((es) => { for (const e of es) { e.target._p.visible = e.isIntersecting; if (e.isIntersecting) paint(e.target._p); } }, { rootMargin: '500px' });
+    // The label fits the widest page. Files joined together can hold one very large page, so opening starts with the first page filling the screen instead.
+    st.fit = () => Math.max(0.04, Math.min(1.6, (stage.clientWidth - 18) / maxW)); st.least = () => Math.min(0.3, st.fit()); st.scale = maxW > st.pages[0].vw * 1.5 ? Math.max(0.3, Math.min(1.6, (stage.clientWidth - 18) / st.pages[0].vw)) : Math.max(0.3, st.fit());
+    io = new IntersectionObserver((es) => { for (const e of es) { e.target._p.visible = e.isIntersecting; } paint(); }, { rootMargin: '500px' });
     layout();
     for (const { n, canvas } of st.pics || []) st.pages[n - 1]?.canvasBox.replaceChildren(canvas); st.pics = null;
     st.pages.forEach((p) => io.observe(p.wrap)); setTool(st.tool); bindPinch();
@@ -131,14 +132,32 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function layout(quick) {
     if (ui.zoom) ui.zoom.textContent = Math.round(st.scale * 100) + '%';
     stage.style.setProperty('--s', st.scale);
-    for (const p of st.pages) { p.wrap.style.width = p.vw * st.scale + 'px'; p.wrap.style.height = p.vh * st.scale + 'px'; if (p.visible && !quick) paint(p); } // while pinching the picture is stretched; it is redrawn sharp when the fingers lift
-    st.items.forEach(place);
+    for (const p of st.pages) { p.wrap.style.width = p.vw * st.scale + 'px'; p.wrap.style.height = p.vh * st.scale + 'px'; } // while pinching the picture is stretched; it is redrawn sharp when the fingers lift
+    st.items.forEach(place); if (!quick) paint();
   }
-  async function paint(p) {
-    if (p.rendered === st.scale || p.painting) return;
-    p.painting = true; const s = st.scale;
-    try { const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm }); p.canvasBox.replaceChildren(r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p); } catch { /* ignore */ }
-    p.painting = false; if (p.rendered !== st.scale) paint(p);
+  // Pages are drawn one at a time, the one nearest the middle of the screen first, and never while two fingers are on the page. Before, every page
+  // near the screen drew itself again for each small step of a pinch, and an iPhone ran out of memory and closed the file.
+  let drawing = false; const paint = () => { if (!drawing && !st.pinching) pump(); };
+  const fromMiddle = (p) => { const b = p.wrap.getBoundingClientRect(), m = window.innerHeight / 2; return b.top <= m && b.bottom >= m ? 0 : Math.min(Math.abs(b.top - m), Math.abs(b.bottom - m)); };
+  const giveBack = (c) => { if (c) c.width = c.height = 0; }; // hands the picture's memory back at once; phones are slow to do it themselves
+  async function pump() {
+    drawing = true;
+    try {
+      while (!st.pinching && stage.isConnected) {
+        const p = st.pages.filter((q) => q.visible && q.rendered !== st.scale && q.failed !== st.scale).map((q) => [fromMiddle(q), q]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (!p) break; const s = st.scale;
+        try {
+          const r = await renderPage(st.f.pdf, p.n, { scale: s * Math.min(2, window.devicePixelRatio || 1), maxPixels: 5e6, hideForms: p.hasForm });
+          if (st.pinching || !p.visible || s !== st.scale) { giveBack(r.canvas); continue; } // the zoom moved on while this was being drawn
+          swapPicture(p.canvasBox, r.canvas); p.rendered = s; if (st.tool === 'edittext') buildHits(p);
+        } catch { p.failed = s; }
+        trimPages();
+      }
+    } finally { drawing = false; }
+  }
+  // Pages far from the screen keep their place but give back their picture once too much memory is in use. They are drawn again on the way back.
+  function trimPages() {
+    const room = matchMedia('(pointer:coarse)').matches ? 12e6 : 6e7, held = st.pages.filter((p) => !p.visible).map((p) => ({ p, c: p.canvasBox.querySelector('canvas') })).filter((x) => x.c); let sum = held.reduce((n, x) => n + x.c.width * x.c.height, 0); if (sum <= room) return;
+    for (const x of held.map((x) => ({ ...x, d: fromMiddle(x.p) })).sort((a, b) => b.d - a.d)) { if (sum <= room) break; sum -= x.c.width * x.c.height; x.p.canvasBox.replaceChildren(); giveBack(x.c); x.p.rendered = 0; }
   }
   // Zooming keeps the same spot of the document in the middle of the screen (or under the fingers), and the page can then be moved in every direction.
   // Pressing a zoom control must not take the cursor out of the text being typed.
@@ -146,7 +165,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   // Scrolls just enough to show an item, both across the page and down the screen.
   function reveal(it, centre) { const n = it && (it.node || it.el); if (n && n.isConnected) n.scrollIntoView({ block: centre ? 'center' : 'nearest', inline: centre ? 'center' : 'nearest' }); }
   function zoomTo(scale, quick, cx, cy) {
-    const r = stage.getBoundingClientRect(), old = st.scale; scale = Math.max(0.3, Math.min(4, scale)); if (scale === old) return;
+    const r = stage.getBoundingClientRect(), old = st.scale; scale = Math.max(st.least(), Math.min(4, scale)); if (scale === old) return;
     // With an item selected, zoom around it, so the thing being worked on stays where it is.
     const selNode = cx == null && st.sel && (st.sel.node || st.sel.el); const sr = selNode && selNode.isConnected ? selNode.getBoundingClientRect() : null;
     if (sr && sr.bottom > 0 && sr.top < window.innerHeight) { cx = sr.left + Math.min(sr.width, 160) / 2; cy = sr.top + sr.height / 2; }
@@ -163,11 +182,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   // When the phone keyboard opens it covers part of the page; the line being typed is brought back into view.
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (st.sel && st.sel.editing && stage.isConnected) setTimeout(() => reveal(st.sel, true), 60); });
   function bindPinch() {
-    let p0 = null; const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
-    stage.addEventListener('touchstart', (e) => { if (e.touches.length >= 2) st.lastPinch = Date.now(); if (e.touches.length === 2) { p0 = { d: gap(e.touches), s: st.scale }; e.preventDefault(); } }, { passive: false });
-    stage.addEventListener('touchmove', (e) => { if (!p0 || e.touches.length !== 2) return; e.preventDefault(); st.lastPinch = Date.now(); const [x, y] = mid(e.touches); zoomTo(p0.s * gap(e.touches) / p0.d, true, x, y); }, { passive: false });
-    const end = (e) => { if (p0 && e.touches.length < 2) { p0 = null; layout(); } };
-    stage.addEventListener('touchend', end); stage.addEventListener('touchcancel', end);
+    // Once the finger lifts, the mark is finished and stays. If the finger turned out to be scrolling the page, a tick or a text box it began is not wanted.
+    stage.addEventListener('pointerup', (e) => { if (e.isPrimary) st.undoMark = null; }); stage.addEventListener('pointercancel', (e) => { if (e.isPrimary && st.undoTap) takeBack(); if (e.isPrimary) st.undoMark = null; });
+    let rest = 0; pinchZoom(stage, { boxes: () => st.pages.map((p) => p.wrap), scale: () => st.scale, limits: (now) => [Math.min(now, st.least()), 4], start: () => { takeBack(); clearTimeout(rest); st.pinching = true; st.lastPinch = Date.now(); },
+      commit: (s) => { st.lastPinch = Date.now(); st.scale = s; layout(true); clearTimeout(rest); rest = setTimeout(() => { st.pinching = false; layout(); }, 140); } }); // drawn sharp a moment later, unless another pinch follows
+    stage.addEventListener('touchmove', () => { if (st.pinching) st.lastPinch = Date.now(); }, { passive: true });
   }
   function setTool(t) {
     st.tool = t; for (const [id, b] of Object.entries(toolBtns)) b.classList.toggle('on', id === t);
@@ -294,7 +313,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       if (e.target.closest('.del')) { remove(it); return; }
       if (e.target.closest('.dup')) { e.preventDefault(); copyOf(it); return; }
       if (it.editing) return;
-      const was = st.sel === it; pick(it); e.preventDefault();
+      if (e.pointerType === 'touch' && !e.isPrimary) { takeBack(); return; }
+      const was = st.sel === it; pick(it); e.preventDefault(); const back = { x: it.x, y: it.y, w: it.w, h: it.h, page: it.page };
       let p = st.pages[it.page]; const resize = e.target.classList.contains('handle');
       const box = n.getBoundingClientRect(); const grab = [(e.clientX - box.left) / st.scale, (e.clientY - box.top) / st.scale];
       const o = { w: it.w, h: it.h, sx: e.clientX, sy: e.clientY }; let moved = false;
@@ -317,35 +337,43 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         }
         place(it);
       };
-      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (!moved && was && it.type === 'text') startEdit(it); };
+      const off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+      const up = () => { off(); if (st.undoMark === undo) st.undoMark = null; if (!moved && was && it.type === 'text') startEdit(it); };
+      const undo = () => { off(); if (back.page !== it.page) st.pages[back.page].ov.append(n); Object.assign(it, back); place(it); }; if (e.pointerType === 'touch') { st.undoMark = undo; st.undoTap = false; }
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
   }
+  // A second finger means a pinch: whatever the first finger had begun (a black box, a line, a tick, moving something) is undone.
+  function takeBack() { const fn = st.undoMark; st.undoMark = null; fn?.(); }
   function bindOverlay(p) {
     const pos = (e) => { const r = p.ov.getBoundingClientRect(); return [(e.clientX - r.left) / st.scale, (e.clientY - r.top) / st.scale]; };
     p.ov.addEventListener('pointerdown', (e) => {
-      if (e.target !== p.ov || e.button > 0) return;
+      // Two fingers zoom. The first one may already have started a mark, so that mark is taken back when the second one lands (see bindPinch).
+      if (e.target !== p.ov || e.button > 0) return; if (e.pointerType === 'touch' && !e.isPrimary) { takeBack(); return; }
+      st.undoMark = null; const finger = e.pointerType === 'touch', mark = (fn, tap) => { if (finger) { st.undoMark = fn; st.undoTap = !!tap; } };
       const [x, y] = pos(e); const t = st.tool; const page = st.pages.indexOf(p);
       if (st.sel) { const had = st.sel.editing; pick(null); if (had || t === 'select') return; }
       if (t === 'text' || t === 'note') {
         e.preventDefault();
         const it = t === 'note' ? addItem({ type: 'text', page, x: x - PADV, y: y - 8, text: '', font: 'Arimo', size: 11, bold: false, italic: false, color: '#1f2937', bg: '#fff3a3' })
           : addItem({ type: 'text', page, x: x - PADV, y: y - st.size * 0.6, text: '', font: st.font, size: st.size, bold: st.bold, italic: st.italic, color: st.color });
-        pick(it); startEdit(it); return;
+        mark(() => { if (it.editing) it.txt.blur(); remove(it); }, true); pick(it); startEdit(it); return;
       }
       if (t === 'check' || t === 'cross' || t === 'dot') { // stays active so several boxes can be ticked in a row
-        e.preventDefault(); const z = Math.max(9, st.size * 1.1); addItem({ type: 'stamp', kind: t, page, x: x - z / 2, y: y - z / 2, w: z, h: z, color: st.color }); return;
+        e.preventDefault(); const z = Math.max(9, st.size * 1.1); const it = addItem({ type: 'stamp', kind: t, page, x: x - z / 2, y: y - z / 2, w: z, h: z, color: st.color }); mark(() => remove(it), true); return;
       }
       if (t === 'date') {
         e.preventDefault(); const it = addItem({ type: 'text', page, x: x - PADV, y: y - st.size * 0.6, text: new Date().toLocaleDateString(), font: st.font, size: st.size, bold: st.bold, italic: st.italic, color: st.color });
-        setTool('select'); pick(it); return;
+        setTool('select'); pick(it); mark(() => { remove(it); setTool('date'); }, true); return;
       }
       if (['whiteout', 'redact', 'hl', 'rect', 'ellipse'].includes(t)) {
         e.preventDefault(); p.ov.setPointerCapture(e.pointerId);
         const it = addItem({ type: t, page, x, y, w: 1, h: 1, color: st.color, stroke: st.stroke });
         const move = (ev) => { const [mx, my] = pos(ev); it.x = Math.max(0, Math.min(x, mx)); it.y = Math.max(0, Math.min(y, my)); it.w = Math.min(p.vw, Math.max(x, mx)) - it.x; it.h = Math.min(p.vh, Math.max(y, my)) - it.y; place(it); };
-        const up = () => { p.ov.removeEventListener('pointermove', move); p.ov.removeEventListener('pointerup', up); if (it.w < 4 || it.h < 4) remove(it); };
-        p.ov.addEventListener('pointermove', move); p.ov.addEventListener('pointerup', up); return;
+        const off = () => { p.ov.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.removeEventListener(n, up); };
+        mark(() => { off(); remove(it); });
+        const up = () => { off(); if (it.w < 4 || it.h < 4) remove(it); };
+        p.ov.addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.addEventListener(n, up); return;
       }
       if (t === 'arrow') {
         e.preventDefault(); p.ov.setPointerCapture(e.pointerId);
@@ -353,8 +381,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         const it = { type: 'arrow', page, a: [x, y], b: [x, y], color: st.color, width: st.stroke, el: g };
         g.setAttribute('fill', 'none'); g.setAttribute('stroke', it.color); g.setAttribute('stroke-width', it.width); g.setAttribute('stroke-linecap', 'round'); g.setAttribute('stroke-linejoin', 'round'); p.svg.append(g);
         const move = (ev) => { it.b = pos(ev); g.setAttribute('points', arrowPoints(it).map((q) => q.join(',')).join(' ')); };
-        const up = () => { p.ov.removeEventListener('pointermove', move); p.ov.removeEventListener('pointerup', up); if (Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]) < 6) g.remove(); else addItem(it); };
-        p.ov.addEventListener('pointermove', move); p.ov.addEventListener('pointerup', up); return;
+        const off = () => { p.ov.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.removeEventListener(n, up); };
+        mark(() => { off(); g.remove(); });
+        const up = () => { off(); if (Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]) < 6) g.remove(); else addItem(it); };
+        p.ov.addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.addEventListener(n, up); return;
       }
       if (t === 'draw') {
         e.preventDefault(); p.ov.setPointerCapture(e.pointerId);
@@ -363,8 +393,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
         line.setAttribute('fill', 'none'); line.setAttribute('stroke', it.color); line.setAttribute('stroke-width', it.width); line.setAttribute('stroke-linecap', 'round'); line.setAttribute('stroke-linejoin', 'round');
         p.svg.append(line);
         const move = (ev) => { const q = pos(ev); const l = it.pts[it.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 0.8) return; it.pts.push(q); line.setAttribute('points', it.pts.map((a) => a.join(',')).join(' ')); };
-        const up = () => { p.ov.removeEventListener('pointermove', move); p.ov.removeEventListener('pointerup', up); if (it.pts.length < 2) line.remove(); else addItem(it); };
-        p.ov.addEventListener('pointermove', move); p.ov.addEventListener('pointerup', up);
+        const off = () => { p.ov.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.removeEventListener(n, up); };
+        mark(() => { off(); line.remove(); });
+        const up = () => { off(); if (it.pts.length < 2) line.remove(); else addItem(it); };
+        p.ov.addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel']) p.ov.addEventListener(n, up);
       }
     });
   }
@@ -462,7 +494,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   }
   // Some files carry text nobody can see (white on white, or left over from the program that made it), and lines made only of dashes. Those are not offered for editing.
   function inkUnder(p) {
-    let px = null, W = 0, H = 0; try { const cv = p.canvasBox.querySelector('canvas'), c = document.createElement('canvas'); W = c.width = Math.min(1000, cv.width); H = c.height = Math.round(cv.height * W / cv.width); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0, W, H); px = g.getImageData(0, 0, W, H).data; } catch { /* not drawn yet: offer every line */ }
+    let px = null, W = 0, H = 0; try { const cv = p.canvasBox.querySelector('canvas:last-of-type'), c = document.createElement('canvas'); W = c.width = Math.min(1000, cv.width); H = c.height = Math.round(cv.height * W / cv.width); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0, W, H); px = g.getImageData(0, 0, W, H).data; c.width = 0; } catch { /* not drawn yet: offer every line */ }
     return (ln) => {
       if (!/[\p{L}\p{N}\p{S}]/u.test(ln.str)) return false; if (!px) return true;
       const k = W / p.vw, x0 = Math.max(0, Math.floor(ln.x * k)), x1 = Math.min(W, Math.ceil((ln.x + ln.w) * k)), y0 = Math.max(0, Math.floor((ln.y - 0.85 * ln.fh) * k)), y1 = Math.min(H, Math.ceil((ln.y + 0.25 * ln.fh) * k)); if (x1 <= x0 || y1 <= y0) return true;
@@ -518,7 +550,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
   function sampleColours(p, x, y, w, h) {
     const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
     try {
-      const cv = p.canvasBox.querySelector('canvas'); const k = cv.width / p.vw;
+      const cv = p.canvasBox.querySelector('canvas:last-of-type'); const k = cv.width / p.vw;
       const X = Math.max(0, Math.floor(x * k)), Y = Math.max(0, Math.floor(y * k)), W = Math.max(1, Math.min(cv.width - X, Math.ceil(w * k))), H = Math.max(1, Math.min(cv.height - Y, Math.ceil(h * k)));
       const d = cv.getContext('2d').getImageData(X, Y, W, H).data; const bins = new Map();
       for (let i = 0; i < d.length; i += 4) { const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4); const b = bins.get(key) || [0, 0, 0, 0]; b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++; bins.set(key, b); }

@@ -42,5 +42,9 @@ export const listOf = (a) => { const out = []; for (let i = 0; i < a.length; i++
 export const csvCell = (v) => { v = String(v ?? ''); if (/^[=+@\t\r]/.test(v) || (/^-/.test(v) && !/^-?[\d.,]+$/.test(v))) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 export const csvBlob = (rows) => new Blob(['\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' });
 // A report made of lines with a tick or a warning, used by the checking tools.
+// What a file carries, as short lines under its name: [label, value]. Empty values are left out; `none` is said when nothing is there.
+// Some programs write "(unspecified)" for an empty detail. That says nothing, so it is left out.
+export const factList = (rows, none) => { const l = rows.map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\((unspecified|anonymous)\)(, )?/gi, '').replace(/, $/, '').trim() : v]).filter(([, v]) => v); return el('div', { class: 'ph-has', role: 'status' }, l.length ? el('dl', {}, l.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', {}, document.createTextNode(v))))) : el('p', { text: none })); };
+export const niceDate = (y, mo, d, h, mi) => new Date(+y, mo - 1, +d, +h || 0, +mi || 0).toLocaleString(document.documentElement.lang === 'fr' ? 'fr-CA' : 'en-CA', { dateStyle: 'long', timeStyle: 'short' });
 export const finding = (ok, title, detail) => el('li', { class: 'fd ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'info') }, icon(ok === true ? 'circle-check' : ok === false ? 'circle-alert' : 'info', 20), el('div', {}, el('b', { text: title }), detail ? el('p', { text: detail }) : null));
 export { UserError, el, btn, field, toast, t, icon, baseName, readPdf, libLoad, renderPage, canvasBlob, blobBytes, saveDoc, pageView, PDFLib };

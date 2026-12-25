@@ -2,13 +2,19 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v9.11, December 31, 2026
+**Latest:** v8.2, December 25, 2026
 
 ## December 2026
 
-### v9.11 · Dec 31
+### v8.2 · Dec 25
 
-- Test release.
+- Pinch to zoom in Edit, Sign, Redact and Read is smooth and no longer closes your file. Two fingers never leave a black box or a line behind.
+- See what is hidden as soon as you add a file: in photos, hidden data, comments, attached files, blank pages and repeated pages.
+- Delete all: free up space on this device from Your files or Settings. You choose what goes, and it always asks first.
+- Search many PDFs finds what is typed in form boxes, and a result opens the file on the right page.
+- Listen to a PDF plays when your iPhone is in Silent mode, and Signature picture leaves out the table and shadows around the paper.
+- Every page has a way back in the same place, windows stay above the phone keyboard, and sign-in tells you when a box is empty.
+- A new About page, and a clearer privacy policy and terms. The policy now says that a visit is linked to your account while you are signed in.
 
 ### v8.1 · Dec 25
 

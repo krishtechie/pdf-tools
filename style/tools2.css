@@ -22,3 +22,4 @@
 
 .file-about p,.ph-has dl,.ph-has p{margin:6px 0 0;font-size:14px}.ph-has dl{display:grid;gap:4px}.ph-has dl div{display:flex;flex-wrap:wrap;gap:0 8px}.ph-has dt{color:var(--muted)}.ph-has dd{margin:0;font-weight:600;overflow-wrap:anywhere}.ph-has.place dl div:first-child dd{color:var(--danger)}
 .file-row:has(.file-about){align-items:flex-start}.file-row:has(.file-about) .grip{margin-top:12px}
+.ls-credit[hidden]{display:none}

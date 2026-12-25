@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2, December 25, 2026
+**Latest:** v8.2.1, December 25, 2026
 
 ## December 2026
+
+### v8.2.1 · Dec 25
+
+- Enter works in every small window: type the password of a locked PDF and press Enter to open it.
+- The terms now say which law applies, and storage is shown in GB.
 
 ### v8.2 · Dec 25
 

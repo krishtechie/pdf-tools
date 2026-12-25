@@ -13,6 +13,8 @@
 - **Accounts are optional.** A file is sent to the server only when a signed-in person presses Save to my account.
 - **Saved files are encrypted** with AES-256-GCM. If a saved file is changed on the server, it is refused and the change is logged.
 - **Strict Content Security Policy.** The page may only talk to its own site.
+- **Every field is checked twice,** on the page and again on the server, and typed text is never run as code.
+- **Delete all, in Settings,** clears the files, packs and voices kept on a device.
 - **No secrets in this repository.** Keys and settings live outside the published code.
 
 ## Reporting a vulnerability

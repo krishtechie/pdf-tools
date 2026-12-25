@@ -55,7 +55,7 @@ export function termsPage(root) {
     ["Limit of liability", "To the extent the law allows, PDFMoosie and the people who run it are not liable for indirect losses, or for lost, altered, late or rejected documents, that result from using the service or from not being able to use it.", "Some places, Québec among them, do not allow certain limits for consumers. Nothing in these terms takes away a right that the law says cannot be given up."],
     ["Ending use", "You can stop using PDFMoosie or delete your account at any time. We may suspend or close an account that breaks these terms or puts the service or other people at risk. When we can, we will tell you first so you can download your files."],
     ["Changes", "We may update these terms. The date at the top shows the latest version, and we will announce important changes in the app. If you do not accept a change, stop using PDFMoosie and delete your account. Continuing to use it after the change means you accept the new terms."],
-    ["The law that applies", "These terms are governed by the laws of Canada. If one part of them cannot be enforced, the rest still applies.", "If something goes wrong, please write to us first. Most problems can be settled with a message."],
+    ["The law that applies", "These terms are governed by the laws of Ontario and the laws of Canada that apply there. If you are a consumer, you also keep the rights that the law gives you where you live. If one part of these terms cannot be enforced, the rest still applies.", "If something goes wrong, please write to us first. Most problems can be settled with a message."],
     ["Contact", contact()]
   ]);
 }

@@ -108,6 +108,8 @@ export function modal(title, content, actions, bind) {
     const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, el('div', { class: 'modal-body' }, content), foot);
     if (!foot.childNodes.length) foot.remove();
     const back = el('div', { class: 'modal-back', onpointerdown: (e) => { if (e.target === back) close(null); } }, box);
+    // Enter in a one-line box presses the main button. Never for deleting: that always takes a click.
+    box.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || !back.isConnected || !e.target.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button])') || e.target.closest('form')) return; const main = foot.querySelector('.btn.primary:not(.del)'); if (main) { e.preventDefault(); main.click(); } });
     document.body.append(back);
     document.addEventListener('keydown', onKey);
     if (bind) bind(close);
@@ -135,7 +137,6 @@ function askPassword(name, retry) {
     retry ? el('p', { class: 'pw-wrong', role: 'alert' }, icon('circle-alert', 18), el('span', { text: 'That password did not work. Check capital letters and try again.' })) : null);
   input.need = 'Type the password of this file.';
   if (retry) { input.classList.add('bad'); input.setAttribute('aria-invalid', 'true'); input.addEventListener('input', () => { input.classList.remove('bad'); input.removeAttribute('aria-invalid'); }); }
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.parentElement.querySelector('.btn.primary').click(); });
   return modal('Password required', body, [
     { label: 'Cancel', value: () => null },
     { label: 'Open', primary: true, value: () => input.value },
@@ -322,8 +323,10 @@ export function hexRgb(hex) {
 export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/(\.pdf)+$/i, '').replace(/(-(clean|compressed|cropped|filled|flattened|header-footer|numbered|organized|protected|rotated|unlocked|watermarked|edited|redacted|signed|searchable|text|merged))+$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'document';
 export function fmtSize(n) {
   if (n < 1024) return n + ' B';
-  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
-  return (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + ' MB';
+  const tidy = (v, d) => v.toFixed(d).replace(/\.0+$/, ''); // 2 GB, not 2048.0 MB or 2.00 GB
+  if (n < 1048576) return tidy(n / 1024, n < 10240 ? 1 : 0) + ' KB';
+  if (n < 1073741824) return tidy(n / 1048576, n < 10485760 ? 2 : 1) + ' MB';
+  return tidy(n / 1073741824, 2) + ' GB';
 }
 export const pad = (n, total) => String(n).padStart(String(total).length, '0');
 

@@ -10,11 +10,13 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     // On an iPhone's home screen the launch picture follows the phone, so our own launch screen does too: the two must look the same.
     document.documentElement.dataset.splash = (navigator.standalone === true ? mq.matches : dark) ? 'dark' : 'light';
-    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
+    warm(); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
     window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
   }
+  // From 8 in the evening until 6 the light theme is a little warmer. Only the app's own colours change, never a document's.
+  function warm() { var h = new Date().getHours(), on = true; try { on = localStorage.getItem('pdftools.warm') !== '0'; } catch (e) { /* storage unavailable */ } if (on && (h >= 20 || h < 6)) document.documentElement.dataset.warm = ''; else delete document.documentElement.dataset.warm; }
   // Light by day, dark by night: look again when the page comes back and every few minutes.
-  function tick() { if (choice() === 'day' && (document.documentElement.dataset.theme === 'dark') !== night()) apply(); }
+  function tick() { warm(); if (choice() === 'day' && (document.documentElement.dataset.theme === 'dark') !== night()) apply(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); setInterval(tick, 300000);
   var EASE = 'pdfmoosie.ease', calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   function ease() { try { var o = JSON.parse(localStorage.getItem(EASE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -26,7 +28,7 @@
   };
   applyEase();
   window.PDFMoosieTheme = {
-    choice: choice,
+    choice: choice, warm: warm,
     isDark: function () { return document.documentElement.dataset.theme === 'dark'; },
     set: function (v) { try { if (v === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) { /* storage unavailable */ } apply(); }
   };

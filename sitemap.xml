@@ -3,6 +3,11 @@
   <url><loc>https://pdfmoosie.com/</loc><lastmod>2026-12-15</lastmod><priority>1.0</priority></url>
   <url><loc>https://pdfmoosie.com/read-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/compare-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/listen-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/search-multiple-pdfs</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-word-count</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-print-check</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-accessibility-checker</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/merge-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/split-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/organize-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
@@ -11,18 +16,46 @@
   <url><loc>https://pdfmoosie.com/delete-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/extract-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/insert-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/paperwork-pack</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/reverse-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-pages-per-sheet</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-booklet</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/resize-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/add-margins-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/split-pdf-pages-in-half</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/mix-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/split-pdf-by-size</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/split-scanned-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/remove-blank-pages-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/remove-duplicate-pages-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/flip-pdf-pages</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-to-one-long-page</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/add-bookmarks-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/edit-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/sign-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
-  <url><loc>https://pdfmoosie.com/fill-pdf-form</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/add-watermark-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/add-page-numbers-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/add-header-and-footer-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/redact-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/bates-numbering</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/add-letterhead-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/watermark-id-copy</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/attach-files-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/edit-pdf-properties</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/remove-comments-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/fill-pdf-form</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/create-fillable-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/fill-pdf-from-excel</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-form-data-to-excel</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/copy-pdf-form-answers</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/compress-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
-  <url><loc>https://pdfmoosie.com/compress-image</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/compress-word-powerpoint-excel</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/ocr-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/flatten-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/convert-pdf-to-grayscale</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/straighten-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/clean-scanned-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/repair-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/jpg-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/scan-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/word-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
@@ -31,9 +64,32 @@
   <url><loc>https://pdfmoosie.com/pdf-to-jpg</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/pdf-to-text</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/pdf-to-powerpoint</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-to-word</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-to-excel</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-to-epub</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/pdf-to-markdown</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/extract-images-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/extract-attachments-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/eml-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/html-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/markdown-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/compress-image</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/convert-image</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/resize-image</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/id-photo-maker</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/blur-image</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/remove-photo-location</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/image-to-text</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/transparent-signature</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/qr-code-generator</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/protect-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/remove-pdf-metadata</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/unlock-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/digital-signature-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/verify-pdf-signature</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/check-pdf-before-sending</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/remove-hidden-data-from-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pdfmoosie.com/file-checksum</loc><lastmod>2026-12-15</lastmod><priority>0.9</priority></url>
   <url><loc>https://pdfmoosie.com/png-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.7</priority></url>
   <url><loc>https://pdfmoosie.com/webp-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.7</priority></url>
   <url><loc>https://pdfmoosie.com/gif-to-pdf</loc><lastmod>2026-12-15</lastmod><priority>0.7</priority></url>

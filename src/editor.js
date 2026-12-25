@@ -1,7 +1,7 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
-import { PDFLib, UserError, el, btn, icon, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+import { PDFLib, UserError, el, btn, icon, field, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
@@ -86,6 +86,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) })),
       (ui.zoom = keepFocus(el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }))),
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) })),
+      redact ? btn('Find private details', { class: 'ghost find-private', icon: 'search', onclick: findPrivate }) : null,
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
     // On a phone: one row with back, undo, redo, zoom, the three dots and Save, one sliding row of tools, and the text options only while they are needed.
     if (!redact) { bar.querySelector('.run').before(keepFocus(btn('', { class: 'icon ghost ed-more', icon: 'ellipsis', title: 'More options', 'aria-haspopup': 'dialog', onclick: () => moreSheet(another) })));
@@ -636,6 +637,23 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       }
     }
     return saveDoc(doc);
+  }
+  // Looks through the words of every page for numbers, addresses and names that should not be shared, and puts a box over each one the person keeps ticked.
+  async function findPrivate() {
+    const own = el('input', { class: 'input', type: 'text', placeholder: t('For example: Sam Lee, 12 Pine Road'), autocomplete: 'off' }), P = await import('./private.js');
+    const asked = await modal('Find private details', el('div', {}, el('p', { class: 'muted', text: 'Social Insurance Numbers, bank cards, emails, phone numbers, postal codes and dates are found for you. Add your own words too, if you like.' }), field('Your own words (separate with commas)', own)), [{ label: 'Cancel' }, { label: 'Look for them', primary: true, value: () => own.value }]); if (asked == null) return;
+    const words = asked.split(/[,;\n]/).map((w) => w.trim()).filter(Boolean), view = [...body.childNodes], prog = progressView('Looking through the pages…'), all = []; body.replaceChildren(prog.node); let reader = null, pictures = 0;
+    try { for (let n = 1; n <= st.f.pages; n++) { prog.set((n - 1) / st.f.pages, `Page ${n} of ${st.f.pages}`); const page = await st.f.pdf.getPage(n), vp = page.getViewport({ scale: 1 }); let lines = P.linesOf(await page.getTextContent(), vp);
+        if (lines.reduce((k, l) => k + l.text.trim().length, 0) < 12) { pictures++; reader = reader || await ocrWorker('eng+fra'); const r = await renderPage(st.f.pdf, n, { scale: 200 / 72, maxPixels: 7e6 }), { data } = await reader.recognize(await canvasBlob(r.canvas, 'image/png'), {}, { text: true, blocks: true }); lines = [];
+          for (const b of data.blocks || []) for (const q of b.paragraphs || []) for (const l of q.lines || []) { let text = ''; const at = []; for (const w of l.words || []) { if (text) { text += ' '; at.push(null); } const x0 = w.bbox.x0 / r.scale, x1 = w.bbox.x1 / r.scale, y = w.bbox.y1 / r.scale, box = { size: (w.bbox.y1 - w.bbox.y0) / r.scale, y, yb: y }; for (let k = 0; k < w.text.length; k++) at.push({ x0: x0 + (x1 - x0) * k / w.text.length, x1: x0 + (x1 - x0) * (k + 1) / w.text.length, w: box }); text += w.text; } lines.push({ text, at }); } r.canvas.width = 0; }
+        for (const h of P.matchIn(lines, P.KINDS.map((k) => k[0]), words)) all.push({ ...h, page: n - 1 }); }
+    } catch (e) { body.replaceChildren(...view); layout(); reader?.terminate(); return toast(e); }
+    reader?.terminate(); body.replaceChildren(...view); layout(); const fresh = all.filter((h) => !st.items.some((i) => i.page === h.page && Math.abs(i.x - h.x) < 3 && Math.abs(i.y - h.y) < 3));
+    if (!fresh.length) return toast(all.length ? 'Everything found is already covered.' : pictures ? 'Nothing found. Some pages are pictures, so look over them yourself too.' : 'Nothing found. Look over the pages yourself too, names and addresses are not found by themselves.', 'info');
+    const names = Object.fromEntries([...P.KINDS.map((k) => [k[0], k[1]]), ['own', 'Your own words']]), groups = [...new Set(fresh.map((h) => h.kind))].map((k) => { const list = fresh.filter((h) => h.kind === k), rows = list.map((h) => ({ h, c: el('input', { type: 'checkbox', checked: k !== 'date' && k !== 'postal' }) })), top = el('input', { type: 'checkbox', checked: rows[0].c.checked, onchange: () => { rows.forEach((q) => { q.c.checked = top.checked; }); } });
+      rows.forEach((q) => q.c.addEventListener('change', () => { top.checked = rows.every((z) => z.c.checked); })); return { rows, node: el('div', { class: 'pv-group' }, el('label', { class: 'check pv-top' }, top, el('span', {}, document.createTextNode(`${t(names[k])} (${list.length})`))), rows.map(({ h, c }) => el('label', { class: 'check pv-row' }, c, el('span', {}, document.createTextNode(h.text)), el('small', { class: 'muted' }, document.createTextNode(`${t('Page')} ${h.page + 1}`))))) }; });
+    const go = await modal('Choose what to cover', el('div', { class: 'pv-list' }, el('p', { class: 'muted', text: 'Untick anything you want to keep. Names and addresses are not found by themselves, so look over the pages too.' }), groups.map((g) => g.node)), [{ label: 'Cancel' }, { label: 'Cover these', primary: true, value: () => true }]); if (!go) return;
+    const chosen = groups.flatMap((g) => g.rows.filter((q) => q.c.checked).map((q) => q.h)); for (const h of chosen) addItem({ type: 'redact', page: h.page, x: Math.max(0, h.x), y: Math.max(0, h.y), w: h.w, h: h.h, color: '#000' }); if (chosen.length) toast(chosen.length === 1 ? '1 detail is covered. Check it, then press Redact and save.' : `${chosen.length} details are covered. Check them, then press Redact and save.`, 'ok');
   }
   async function exportRedacted(prog) {
     const src = await libLoad(st.f); const out = await PDFLib.PDFDocument.create();

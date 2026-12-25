@@ -10,7 +10,10 @@ export { t, lang };
 export const licensed = () => { const h = location.hostname; return LICENSED_HOSTS.some((d) => h === d || h.endsWith('.' + d)); };
 document.documentElement.dataset.build = BUILD_MARK;
 
-export const PDFLib = window.PDFLib;
+export let PDFLib = window.PDFLib;
+// The PDF engine is fetched when the first tool opens, not with every page, so pages show quickly. Asking twice costs nothing.
+let engineOn = null;
+export const engine = () => (engineOn ||= Promise.all(['pdf-lib.min.js', 'jszip.min.js', 'Sortable.min.js'].map((f) => loadScript(vendorUrl(f)))).then(() => { PDFLib = window.PDFLib; }, (e) => { engineOn = null; throw e; }));
 const VENDOR = new URL('../vendor/', import.meta.url).href;
 export const vendorUrl = (p) => VENDOR + p;
 
@@ -320,6 +323,7 @@ export function pagesFromInput(str, n) {
 }
 
 export async function zipFiles(files) {
+  await loadScript(vendorUrl('jszip.min.js'));
   const zip = new window.JSZip();
   for (const f of files) zip.file(f.name, f.blob);
   return zip.generateAsync({ type: 'blob' });
@@ -339,13 +343,13 @@ const scripts = {};
 // Text recognition on this device, shared by OCR PDF and by Edit PDF for scanned pages.
 export async function ocrWorker(langs) {
   await loadScript(vendorUrl('tesseract/tesseract.min.js'));
+  const files = ['worker.min.js', ...langs.split('+').map((l) => `lang/${l}.traineddata.gz`)]; for (const f of files) { const r = await fetch(vendorUrl('tesseract/' + f), { method: 'HEAD' }).catch(() => null); if (!r?.ok) throw new UserError('Text recognition could not be loaded. Check your connection and try again.'); } // without this the reader would wait forever when there is no connection
   return window.Tesseract.createWorker(langs.split('+'), 1, { workerPath: vendorUrl('tesseract/worker.min.js'), corePath: vendorUrl('tesseract/core'), langPath: vendorUrl('tesseract/lang'), workerBlobURL: false, gzip: true });
 }
 export function loadScript(src) {
-  return (scripts[src] ||= new Promise((res, rej) => {
-    const s = el('script', { src, onload: res, onerror: () => rej(new Error('Could not load ' + src)) });
-    document.head.append(s);
-  }));
+  // A part that did not arrive is asked for once more, and a failure is not remembered, so trying again later can work.
+  const go = () => new Promise((res, rej) => { const s = el('script', { src, onload: res, onerror: () => { s.remove(); rej(new UserError('A part of this tool could not be loaded. Check your connection and try again.')); } }); document.head.append(s); });
+  return (scripts[src] ||= go().catch(() => new Promise((r) => setTimeout(r, 900)).then(go)).catch((e) => { delete scripts[src]; throw e; }));
 }
 
 /* ---------- Settings and recent files (kept only in this browser) ---------- */
@@ -594,7 +598,22 @@ export function resultsView(results, { note, onReset, zipName }) {
     foot.append(pick);
   }
   foot.append(btn('Start over', { class: 'ghost reset', onclick: onReset }));
-  return el('div', { class: 'done' }, head, list, foot);
+  const facts = el('ul', { class: 'done-facts' }), fact = (ok, text) => el('li', { class: ok ? '' : 'warn' }, icon(ok ? 'circle-check' : 'circle-alert', 18), el('span', { text })), node = el('div', { class: 'done' }, head, list, results.length ? facts : null, foot);
+  // The new files are opened once more, so a damaged file is noticed here and not by the person who receives it.
+  if (pdfs.length) { const row = fact(true, 'Checking your file…'); facts.append(row); (async () => { let pages = 0, locked = 0, bad = 0, big = 0; for (const r of pdfs.slice(0, 40)) { if (r.blob.size > 8e7) { big++; continue; } try { const d = await openPdfjs(new Uint8Array(await r.blob.arrayBuffer())); if (d.numPages) { await d.getPage(d.numPages); pages += d.numPages; } else bad++; d.loadingTask?.destroy?.(); } catch (e) { if (e?.name === 'PasswordException') locked++; else bad++; } }
+    row.replaceWith(bad ? fact(false, 'Something looks wrong with this file. Open it and check it before you send it.') : big === pdfs.length ? fact(true, 'This file is too big to check here. Open it once before you send it.') : locked ? fact(true, 'Checked: it opens with the password you set.') : fact(true, pdfs.length > 1 ? `Checked: all ${pdfs.length} files open, ${pages} pages in total.` : pages === 1 ? 'Checked: it opens, 1 page.' : `Checked: it opens, all ${pages} pages are there.`)); })().catch(() => row.remove()); }
+  { const most = Math.max(0, ...results.map((r) => r.blob.size)); if (results.length === 1) facts.append(most <= 18e6 ? fact(true, 'Small enough to email.') : fact(false, 'Too big for most email. Compress PDF can make it smaller.')); if (results.length) facts.append(fact(true, 'Nothing was uploaded, and your original is unchanged.')); }
+  window.dispatchEvent(new CustomEvent('pdfmoosie:finish', { detail: node }));
+  return node;
+}
+
+const isPicture = (f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name);
+// One picture as a one-page PDF, at a size that prints well.
+async function pictureToPdf(file) {
+  const { decodeImage } = await import('./tools.js'); let im; try { im = await decodeImage(file); } catch { throw new UserError(`"${file.name}" could not be read as a picture.`); }
+  const k = Math.min(1, 3000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  const doc = await PDFLib.PDFDocument.create(), pic = await doc.embedJpg(await blobBytes(await canvasBlob(c, 'image/jpeg', 0.92))), land = c.width > c.height, W = land ? 792 : 612, H = land ? 612 : 792, z = Math.min((W - 48) / c.width, (H - 48) / c.height), p = doc.addPage([c.width * z, c.height * z]);
+  p.drawImage(pic, { x: 0, y: 0, width: c.width * z, height: c.height * z }); return new File([await doc.save()], baseName(file.name) + '.pdf', { type: 'application/pdf' });
 }
 
 // Generic "pick files, set options, run, download" workspace used by most tools.
@@ -603,7 +622,7 @@ export function fileTool(root, cfg) {
   const body = el('div', { class: 'tool-body' });
   root.append(body);
   const kind = cfg.kind || 'pdf';
-  const accept = cfg.accept || 'application/pdf,.pdf,.docx,.xlsx,.xls';
+  const accept = cfg.accept || 'application/pdf,.pdf,.docx,.xlsx,.xls' + (cfg.pictures ? ',image/*,.heic,.heif' : '');
   const morePicker = el('input', { type: 'file', accept, multiple: true, hidden: true, onchange: () => { const f = [...morePicker.files]; morePicker.value = ''; add(f); } });
 
   const sameFile = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
@@ -619,7 +638,8 @@ export function fileTool(root, cfg) {
     body.replaceChildren(prog.node);
     const loaded = [];
     for (const f of list) { try { // one file that cannot be opened does not take the others with it
-        if (kind === 'pdf') { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
+        if (kind === 'any') { loaded.push({ file: f, name: f.name, size: f.size }); continue; }
+        if (kind === 'pdf') { const d = await readPdf(cfg.pictures && isPicture(f) ? await pictureToPdf(f) : f); if (d.xfa && !cfg.adobe) throw new UserError(XFA_ONLY(d.name)); loaded.push(d); }
         else if (kind === 'office') { if (!/\.(docx|pptx|xlsx|docm|pptm|xlsm)$/i.test(f.name)) throw new UserError(`"${f.name}" is not a Word, PowerPoint or Excel file.`); loaded.push({ file: f, name: f.name, size: f.size }); }
         else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name)) loaded.push({ file: f, name: f.name, size: f.size });
         else throw new UserError(`"${f.name}" is not an image.`);
@@ -635,6 +655,7 @@ export function fileTool(root, cfg) {
   function fileRow(f, i) {
     const thumb = el('div', { class: 'thumb' });
     if (kind === 'pdf') renderPage(f.pdf, 1, { width: 96 }).then((r) => thumb.append(r.canvas)).catch(() => {});
+    else if (kind === 'any') thumb.append(icon('file', 28));
     else if (kind === 'office') thumb.append(icon(/\.xls/i.test(f.name) ? 'sheet' : /\.ppt/i.test(f.name) ? 'presentation' : 'file-type', 28));
     else { const img = el('img', { alt: '' }); img.src = URL.createObjectURL(f.file); img.onload = () => URL.revokeObjectURL(img.src); img.onerror = () => { URL.revokeObjectURL(img.src); img.replaceWith(icon('image', 28)); }; thumb.append(img); }
     return el('div', { class: 'file-row', 'data-i': i },

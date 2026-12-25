@@ -1,11 +1,11 @@
 // Languages. English is the source text; other languages are lookups from the English wording.
 // Anything without a translation is shown in English, so a missing line never breaks a page.
-import FR from './fr.js';
 const KEY = 'pdftools.lang';
 export const LANGS = [['en', 'English'], ['fr', 'Français']];
-const TABLES = { fr: FR };
+const TABLES = { fr: true };
 let cur = null; try { cur = localStorage.getItem(KEY); } catch { /* storage unavailable */ }
 if (!TABLES[cur] && cur !== 'en') cur = TABLES[(navigator.language || 'en').slice(0, 2).toLowerCase()] ? (navigator.language || 'en').slice(0, 2).toLowerCase() : 'en';
+if (cur === 'fr') TABLES.fr = (await import('./fr.js')).default; // only fetched by people who read French
 document.documentElement.lang = cur;
 export const lang = () => cur;
 export function setLang(v) { try { localStorage.setItem(KEY, v); } catch { /* storage unavailable */ } location.reload(); }

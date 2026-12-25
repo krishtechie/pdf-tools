@@ -240,7 +240,7 @@ window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' +
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
 // Counts which tool produced a result. No name, no account, no file: just the tool and the day.
 export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
-export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
+export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { await (await import('./packs.js')).packsClear(); } catch { /* none here */ } try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
 export function userMenu() {

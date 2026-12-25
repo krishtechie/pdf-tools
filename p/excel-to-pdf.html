@@ -73,31 +73,26 @@
 <link rel="apple-touch-startup-image" href="assets/splash/launch-1640x2360-dark.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <link rel="apple-touch-startup-image" href="assets/splash/launch-1536x2048-light.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
 <link rel="apple-touch-startup-image" href="assets/splash/launch-1536x2048-dark.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
-<link rel="modulepreload" href="r/7.6.10/src/app.js">
-<link rel="modulepreload" href="r/7.6.10/src/config.js">
-<link rel="modulepreload" href="r/7.6.10/src/core.js">
-<link rel="modulepreload" href="r/7.6.10/src/icons.js">
-<link rel="modulepreload" href="r/7.6.10/src/i18n.js">
-<link rel="modulepreload" href="r/7.6.10/src/fr.js">
-<link rel="modulepreload" href="r/7.6.10/src/tools.js">
-<link rel="modulepreload" href="r/7.6.10/src/organize.js">
-<link rel="modulepreload" href="r/7.6.10/src/editor.js">
-<link rel="modulepreload" href="r/7.6.10/src/reader.js">
-<link rel="modulepreload" href="r/7.6.10/src/account.js">
-<link rel="modulepreload" href="r/7.6.10/src/pages.js">
-<link rel="modulepreload" href="r/7.6.10/src/trail.js">
-<link rel="modulepreload" href="r/7.6.10/src/stats.js">
-<link rel="modulepreload" href="r/7.6.10/src/version.js">
-<link rel="modulepreload" href="r/7.6.10/src/notify.js">
-<link rel="modulepreload" href="r/7.6.10/src/routes.js">
-<link rel="modulepreload" href="r/7.6.10/src/seo.js">
-<link rel="modulepreload" href="r/7.6.10/src/pagetools.js">
-<link rel="modulepreload" href="r/7.6.10/src/compare.js">
-<link rel="modulepreload" href="r/7.6.10/src/word.js">
-<link rel="modulepreload" href="r/7.6.10/src/excel.js">
-<link rel="stylesheet" href="r/7.6.10/style/app.css">
-<link rel="stylesheet" href="r/7.6.10/style/fonts.css">
-<script src="r/7.6.10/src/theme.js"></script>
+<link rel="modulepreload" href="r/8.0/src/app.js">
+<link rel="modulepreload" href="r/8.0/src/config.js">
+<link rel="modulepreload" href="r/8.0/src/core.js">
+<link rel="modulepreload" href="r/8.0/src/icons.js">
+<link rel="modulepreload" href="r/8.0/src/i18n.js">
+<link rel="modulepreload" href="r/8.0/src/account.js">
+<link rel="modulepreload" href="r/8.0/src/pages.js">
+<link rel="modulepreload" href="r/8.0/src/trail.js">
+<link rel="modulepreload" href="r/8.0/src/stats.js">
+<link rel="modulepreload" href="r/8.0/src/version.js">
+<link rel="modulepreload" href="r/8.0/src/feel.js">
+<link rel="modulepreload" href="r/8.0/src/sky.js">
+<link rel="modulepreload" href="r/8.0/src/says.js">
+<link rel="modulepreload" href="r/8.0/src/guides-data.js">
+<link rel="modulepreload" href="r/8.0/src/guides.js">
+<link rel="modulepreload" href="r/8.0/src/notify.js">
+<link rel="modulepreload" href="r/8.0/src/routes.js">
+<link rel="stylesheet" href="r/8.0/style/app.css">
+<link rel="stylesheet" href="r/8.0/style/fonts.css">
+<script src="r/8.0/src/theme.js"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><i class="sp-sun"></i><i class="sp-far"></i><i class="sp-near"></i><div class="sp-logo"></div></div>
@@ -144,6 +139,11 @@
 <ul class="seo-tools">
 <li><a href="/read-pdf">Read PDF</a>: A clean reader with search, thumbnails, bookmarks, night mode and print.</li>
 <li><a href="/compare-pdf">Compare PDFs</a>: See what changed between two versions of a document.</li>
+<li><a href="/listen-to-pdf">Listen to a PDF</a>: Have a PDF read aloud. Tap a sentence to start there.</li>
+<li><a href="/search-multiple-pdfs">Search many PDFs</a>: Find a word, a name or an amount in all your files at once.</li>
+<li><a href="/pdf-word-count">Word count</a>: Count the words, characters and reading time.</li>
+<li><a href="/pdf-print-check">Print check</a>: Sizes, fonts, blurry pictures and edges, before you print.</li>
+<li><a href="/pdf-accessibility-checker">Accessibility check</a>: See if a screen reader can read your PDF, and what to fix.</li>
 <li><a href="/merge-pdf">Merge PDF</a>: Combine several PDFs into one, in the order you want.</li>
 <li><a href="/split-pdf">Split PDF</a>: Pull out page ranges or break a PDF into separate files.</li>
 <li><a href="/organize-pdf">Organize pages</a>: Reorder, rotate, duplicate and delete pages. Add blank pages.</li>
@@ -152,37 +152,85 @@
 <li><a href="/delete-pdf-pages">Delete pages</a>: Remove the pages you do not need by tapping them.</li>
 <li><a href="/extract-pdf-pages">Extract pages</a>: Save just the pages you pick as a new PDF.</li>
 <li><a href="/insert-pdf-pages">Insert pages</a>: Add blank pages or pages from another PDF anywhere.</li>
+<li><a href="/paperwork-pack">Paperwork pack</a>: A checklist for a rental, an upload or an application. Scan or add each paper, get files that fit.</li>
+<li><a href="/reverse-pdf-pages">Reverse pages</a>: Put the last page first.</li>
+<li><a href="/pdf-pages-per-sheet">Pages per sheet</a>: Put 2, 4, 6 or more pages on one sheet of paper.</li>
+<li><a href="/pdf-booklet">Make a booklet</a>: Print on both sides, fold, and read it like a book.</li>
+<li><a href="/resize-pdf-pages">Resize pages</a>: Change the page size to Letter, A4, Legal and more.</li>
+<li><a href="/add-margins-to-pdf">Add margins</a>: More white space for notes, binding or printing.</li>
+<li><a href="/split-pdf-pages-in-half">Split pages in half</a>: Turn a scan of two book pages into two pages.</li>
+<li><a href="/mix-pdf-pages">Mix two PDFs</a>: Fronts from one file, backs from the other, in the right order.</li>
+<li><a href="/split-pdf-by-size">Split by size</a>: Break a large PDF into files under the size you need.</li>
+<li><a href="/split-scanned-pdf">Split a scanned stack</a>: Scan many papers at once with a blank sheet between them.</li>
+<li><a href="/remove-blank-pages-from-pdf">Remove blank pages</a>: Find the empty pages and take them out.</li>
+<li><a href="/remove-duplicate-pages-from-pdf">Remove repeated pages</a>: Find pages that appear twice and keep one.</li>
+<li><a href="/flip-pdf-pages">Flip pages</a>: Mirror pages left to right or top to bottom.</li>
+<li><a href="/pdf-to-one-long-page">One long page</a>: Join all pages into one tall page for easy scrolling.</li>
+<li><a href="/add-bookmarks-to-pdf">Bookmarks</a>: Add a clickable list of chapters. Headings are found for you.</li>
 <li><a href="/edit-pdf">Edit PDF</a>: Change existing text, add notes, highlights, shapes and images.</li>
 <li><a href="/sign-pdf">Sign PDF</a>: Draw, type or upload your signature and place it.</li>
-<li><a href="/fill-pdf-form">Fill and sign</a>: Type into form fields on the page, tick boxes, add dates and sign.</li>
 <li><a href="/add-watermark-to-pdf">Watermark</a>: Stamp text or a logo across your pages.</li>
 <li><a href="/add-page-numbers-to-pdf">Page numbers</a>: Add page numbers in the position and style you pick.</li>
 <li><a href="/add-header-and-footer-to-pdf">Header and footer</a>: Add text, dates and page counts to the top or bottom of pages.</li>
 <li><a href="/redact-pdf">Redact PDF</a>: Black out sensitive content so it is gone for good.</li>
+<li><a href="/bates-numbering">Bates numbering</a>: Stamp a number on every page, across many files.</li>
+<li><a href="/add-letterhead-to-pdf">Add a letterhead</a>: Put your document on your company paper.</li>
+<li><a href="/watermark-id-copy">Mark an ID copy</a>: Write what a copy is for right across it, so it cannot be reused.</li>
+<li><a href="/attach-files-to-pdf">Attach files</a>: Put a spreadsheet or any other file inside a PDF.</li>
+<li><a href="/edit-pdf-properties">Edit details</a>: Change the title, author, subject and keywords.</li>
+<li><a href="/remove-comments-from-pdf">Remove comments</a>: Take out notes, highlights and review marks.</li>
+<li><a href="/fill-pdf-form">Fill and sign</a>: Type into form fields on the page, tick boxes, add dates and sign.</li>
+<li><a href="/create-fillable-pdf">Form maker</a>: Turn any PDF into a form people can fill in.</li>
+<li><a href="/fill-pdf-from-excel">Fill for many people</a>: One form and one spreadsheet make a filled PDF for each person.</li>
+<li><a href="/pdf-form-data-to-excel">Form answers to Excel</a>: Collect the answers from many filled forms in one table.</li>
+<li><a href="/copy-pdf-form-answers">Copy old answers</a>: Move your answers from an old form to the new one.</li>
 <li><a href="/compress-pdf">Compress PDF</a>: Make PDFs smaller for email and uploads.</li>
-<li><a href="/compress-image">Compress image</a>: Make JPG, PNG and WebP pictures smaller.</li>
 <li><a href="/compress-word-powerpoint-excel">Compress Office files</a>: Make Word, PowerPoint and Excel files smaller.</li>
 <li><a href="/ocr-pdf">OCR PDF</a>: Turn scans into searchable, selectable text.</li>
 <li><a href="/flatten-pdf">Flatten PDF</a>: Lock form answers, or turn pages into uneditable images.</li>
+<li><a href="/convert-pdf-to-grayscale">Remove colour</a>: Grey or black and white, for cheaper printing.</li>
+<li><a href="/straighten-pdf">Straighten scans</a>: Turn crooked scanned pages back to straight.</li>
+<li><a href="/clean-scanned-pdf">Clean up a scan</a>: White paper again: no shadows, no yellow, no grey.</li>
+<li><a href="/repair-pdf">Repair PDF</a>: Save what can be saved from a damaged file.</li>
 <li><a href="/jpg-to-pdf">Image to PDF</a>: Turn JPG, PNG and other images into a PDF.</li>
-<li><a href="/scan-to-pdf">Scan to PDF</a>: Photograph paper pages with your phone and save a PDF.</li>
+<li><a href="/scan-to-pdf">Scan to PDF</a>: Point your camera at a page. It is found, straightened and cleaned.</li>
 <li><a href="/word-to-pdf">Word to PDF</a>: Turn a Word document into a PDF, ready to fill and sign.</li>
 <li><a href="/excel-to-pdf">Excel to PDF</a>: Turn an Excel workbook into a clean PDF, one sheet after another.</li>
 <li><a href="/text-to-pdf">Text to PDF</a>: Turn typed or pasted text, or a .txt file, into a neat PDF.</li>
 <li><a href="/pdf-to-jpg">PDF to image</a>: Save each page as a JPG or PNG.</li>
 <li><a href="/pdf-to-text">PDF to text</a>: Extract all the text into a plain text file.</li>
 <li><a href="/pdf-to-powerpoint">PDF to PowerPoint</a>: Turn each page into a slide in a .pptx presentation.</li>
+<li><a href="/pdf-to-word">PDF to Word</a>: Turn a PDF into a Word document you can edit.</li>
+<li><a href="/pdf-to-excel">PDF to Excel</a>: Pull the tables out of a PDF into a spreadsheet.</li>
+<li><a href="/pdf-to-epub">PDF to e-book</a>: An EPUB that fits your phone or e-reader screen.</li>
+<li><a href="/pdf-to-markdown">PDF to Markdown</a>: Clean text with headings and tables, for notes and AI chats.</li>
+<li><a href="/extract-images-from-pdf">Get the pictures</a>: Save the photos and logos inside a PDF at full size.</li>
+<li><a href="/extract-attachments-from-pdf">Get attached files</a>: Take out the files that travel inside a PDF.</li>
+<li><a href="/eml-to-pdf">Email to PDF</a>: Turn a saved email and its attachments into one PDF.</li>
+<li><a href="/html-to-pdf">Web page to PDF</a>: Turn a saved web page (.html) into a PDF.</li>
+<li><a href="/markdown-to-pdf">Markdown to PDF</a>: Headings, lists, tables and code, neatly laid out.</li>
+<li><a href="/compress-image">Compress image</a>: Make JPG, PNG and WebP pictures smaller.</li>
+<li><a href="/convert-image">Convert image</a>: HEIC, PNG, WebP and TIFF to JPG, PNG or WebP.</li>
+<li><a href="/resize-image">Resize image</a>: Make pictures smaller by pixels or percent.</li>
+<li><a href="/id-photo-maker">ID photo</a>: Crop to the right size with a head guide, and print a sheet.</li>
+<li><a href="/blur-image">Hide part of a picture</a>: Cover a face, a plate or a number before you share it.</li>
+<li><a href="/remove-photo-location">Remove photo location</a>: Take out where and when a photo was taken.</li>
+<li><a href="/image-to-text">Image to text</a>: Copy the words from a photo or a screenshot.</li>
+<li><a href="/transparent-signature">Signature picture</a>: Draw or photograph your signature and remove the background.</li>
+<li><a href="/qr-code-generator">QR code</a>: For a link, your Wi-Fi or a phone number. It never expires.</li>
 <li><a href="/protect-pdf">Protect PDF</a>: Add a password with AES-256 encryption.</li>
 <li><a href="/remove-pdf-metadata">Remove metadata</a>: Strip author, software, dates and other hidden details.</li>
 <li><a href="/unlock-pdf">Unlock PDF</a>: Remove the password from a PDF you can open.</li>
+<li><a href="/digital-signature-pdf">Digital signature</a>: Seal a PDF with a certificate, so any change shows.</li>
+<li><a href="/verify-pdf-signature">Check signatures</a>: See who signed a PDF and if it was changed after.</li>
+<li><a href="/check-pdf-before-sending">Safe to send?</a>: Check a PDF for private numbers and hidden data before you send it.</li>
+<li><a href="/remove-hidden-data-from-pdf">Remove hidden data</a>: Take out scripts, attached files, notes and other hidden parts.</li>
+<li><a href="/file-checksum">File fingerprint</a>: Prove two files are exactly the same, or see that one changed.</li>
 </ul>
 </div>
 <!-- seo:end -->
 </main>
 <noscript><p style="padding:2rem">This site needs JavaScript, because all the PDF work happens in your browser.</p></noscript>
-<script src="r/7.6.10/vendor/pdf-lib.min.js?v=2"></script>
-<script src="r/7.6.10/vendor/jszip.min.js"></script>
-<script src="r/7.6.10/vendor/Sortable.min.js"></script>
-<script type="module" src="r/7.6.10/src/app.js"></script>
+<script type="module" src="r/8.0/src/app.js"></script>
 </body>
 </html>

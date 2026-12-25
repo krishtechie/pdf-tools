@@ -2,9 +2,19 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v7.6.10, December 24, 2026
+**Latest:** v8.0, December 24, 2026
 
 ## December 2026
+
+### v8.0 · Dec 24
+
+- 89 tools, up from 33. All of them are free, with no daily limit and nothing uploaded.
+- Digital signature: seal a PDF with a certificate, and check who signed a PDF and if it was changed after.
+- Moosie Scanner: point your camera at a page and it is found, straightened and cleaned by itself. ID cards get both sides on one page.
+- Paperwork packs: a checklist for a rental, an upload, a job or a school. Scan or add each paper and get files that fit the size limit.
+- PDF to Word, Excel, e-book and Markdown. Form maker, and one form filled in for many people from a spreadsheet.
+- Safe to send? finds words left under black boxes, private numbers and hidden data. Redact PDF can find them for you too.
+- Compress PDF can fit under an exact size, pages open faster, and Moosie checks every finished file.
 
 ### v7.6.10 · Dec 24
 

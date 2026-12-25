@@ -1,16 +1,6 @@
 import { SITE, HOME_URL } from './config.js';
 import { NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
-import * as T from './tools.js';
-import * as PT from './pagetools.js';
-import { comparePdf } from './compare.js';
-import { wordToPdf } from './word.js';
-import { compressImage, compressOffice } from './shrink.js';
-import { excelToPdf } from './excel.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
-import { PAGES as SEO, INFO_PAGES, commonFaq, RELATED } from './seo.js';
-import { organize } from './organize.js';
-import { editor } from './editor.js';
-import { reader } from './reader.js';
 import { keepAccountPage } from './account.js';
 import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
 import { privacyPage, termsPage, aboutPage } from './pages.js';
@@ -20,52 +10,121 @@ import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
-import { openPdfjs, renderPage, picGet, picPut, picKeep } from './core.js';
+import { openPdfjs, renderPage, picGet, picPut, picKeep, engine } from './core.js';
+import { finish } from './feel.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 import { VERSION as APP_VERSION } from './version.js';
 
+// A tool's code and the PDF engine are fetched when the tool is opened, with one more try if the connection dropped for a moment.
+// Once fetched, the tool is drawn straight away.
+const later = (get, fn, ...more) => {
+  let mod = null; const load = () => (mod ? Promise.resolve(mod) : engine().then(() => get().catch(() => new Promise((r) => setTimeout(r, 900)).then(get))).then((m) => (mod = m)));
+  const mount = (root) => { const draw = (m) => { m[fn](root, ...more); }; if (mod) { draw(mod); return null; }
+    const wait = el('div', { class: 'spinner late', role: 'status', 'aria-label': 'Loading…' }); root.append(wait);
+    return load().then((m) => { wait.remove(); if (root.isConnected) draw(m); }, (e) => { wait.remove(); if (root.isConnected) root.append(el('p', { class: 'notice', text: 'This tool could not be loaded. Check your connection and open it again.' })); console.warn(e); }); };
+  mount.load = load; return mount;
+};
+const S = { tools: () => import('./tools.js'), page: () => import('./pagetools.js'), editor: () => import('./editor.js'), shrink: () => import('./shrink.js') };
 const TOOLS = [
-  { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: reader },
-  { id: 'compare', group: 'Read', name: 'Compare PDFs', icon: 'columns', blurb: 'See what changed between two versions of a document.', mount: comparePdf },
-  { id: 'merge', group: 'Organize', name: 'Merge PDF', icon: 'combine', blurb: 'Combine several PDFs into one, in the order you want.', mount: T.merge },
-  { id: 'split', group: 'Organize', name: 'Split PDF', icon: 'scissors', blurb: 'Pull out page ranges or break a PDF into separate files.', mount: T.split },
-  { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate, duplicate and delete pages. Add blank pages.', mount: organize },
-  { id: 'rotate', group: 'Organize', name: 'Rotate PDF', icon: 'rotate-cw', blurb: 'Turn all pages, or just the ones you choose.', mount: T.rotate },
-  { id: 'crop', group: 'Organize', name: 'Crop PDF', icon: 'crop', blurb: 'Trim margins or keep just one area of each page.', mount: T.crop },
-  { id: 'delete-pages', group: 'Organize', name: 'Delete pages', icon: 'file-minus', blurb: 'Remove the pages you do not need by tapping them.', mount: PT.deletePages },
-  { id: 'extract-pages', group: 'Organize', name: 'Extract pages', icon: 'file-up', blurb: 'Save just the pages you pick as a new PDF.', mount: PT.extractPages },
-  { id: 'insert-pages', group: 'Organize', name: 'Insert pages', icon: 'file-plus', blurb: 'Add blank pages or pages from another PDF anywhere.', mount: PT.insertPages },
-  { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Change existing text, add notes, highlights, shapes and images.', mount: (r) => editor(r) },
-  { id: 'sign', group: 'Edit', name: 'Sign PDF', icon: 'signature', blurb: 'Draw, type or upload your signature and place it.', mount: (r) => editor(r, { startSign: true }) },
-  { id: 'forms', group: 'Edit', name: 'Fill and sign', icon: 'text-cursor-input', blurb: 'Type into form fields on the page, tick boxes, add dates and sign.', mount: (r) => editor(r, { mode: 'fill' }) },
-  { id: 'watermark', group: 'Edit', name: 'Watermark', icon: 'stamp', blurb: 'Stamp text or a logo across your pages.', mount: T.watermark },
-  { id: 'numbers', group: 'Edit', name: 'Page numbers', icon: 'hash', blurb: 'Add page numbers in the position and style you pick.', mount: T.pageNumbers },
-  { id: 'header-footer', group: 'Edit', name: 'Header and footer', icon: 'panel-top', blurb: 'Add text, dates and page counts to the top or bottom of pages.', mount: T.headerFooter },
-  { id: 'redact', group: 'Edit', name: 'Redact PDF', icon: 'eye-off', blurb: 'Black out sensitive content so it is gone for good.', mount: (r) => editor(r, { mode: 'redact' }) },
-  { id: 'compress', group: 'Optimize', name: 'Compress PDF', icon: 'minimize-2', blurb: 'Make PDFs smaller for email and uploads.', mount: T.compress },
-  { id: 'compress-image', group: 'Optimize', name: 'Compress image', icon: 'image-down', blurb: 'Make JPG, PNG and WebP pictures smaller.', mount: compressImage },
-  { id: 'compress-office', group: 'Optimize', name: 'Compress Office files', icon: 'file-down', blurb: 'Make Word, PowerPoint and Excel files smaller.', mount: compressOffice },
-  { id: 'ocr', group: 'Optimize', name: 'OCR PDF', icon: 'scan-text', blurb: 'Turn scans into searchable, selectable text.', mount: T.ocr },
-  { id: 'flatten', group: 'Optimize', name: 'Flatten PDF', icon: 'layers', blurb: 'Lock form answers, or turn pages into uneditable images.', mount: T.flatten },
-  { id: 'jpg-to-pdf', group: 'Convert', name: 'Image to PDF', icon: 'image-plus', blurb: 'Turn JPG, PNG and other images into a PDF.', mount: (r) => T.imagesToPdf(r) },
-  { id: 'scan', group: 'Convert', name: 'Scan to PDF', icon: 'camera', blurb: 'Photograph paper pages with your phone and save a PDF.', mount: (r) => T.imagesToPdf(r, { scan: true }) },
-  { id: 'word-to-pdf', group: 'Convert', name: 'Word to PDF', icon: 'file-type', blurb: 'Turn a Word document into a PDF, ready to fill and sign.', mount: wordToPdf },
-  { id: 'excel-to-pdf', group: 'Convert', name: 'Excel to PDF', icon: 'sheet', blurb: 'Turn an Excel workbook into a clean PDF, one sheet after another.', mount: excelToPdf },
-  { id: 'text-to-pdf', group: 'Convert', name: 'Text to PDF', icon: 'file-text', blurb: 'Turn typed or pasted text, or a .txt file, into a neat PDF.', mount: PT.textToPdf },
-  { id: 'pdf-to-jpg', group: 'Convert', name: 'PDF to image', icon: 'images', blurb: 'Save each page as a JPG or PNG.', mount: T.pdfToImages },
-  { id: 'pdf-to-text', group: 'Convert', name: 'PDF to text', icon: 'file-text', blurb: 'Extract all the text into a plain text file.', mount: T.pdfToText },
-  { id: 'pdf-to-ppt', group: 'Convert', name: 'PDF to PowerPoint', icon: 'presentation', blurb: 'Turn each page into a slide in a .pptx presentation.', mount: PT.pdfToPpt },
-  { id: 'protect', group: 'Security', name: 'Protect PDF', icon: 'lock', blurb: 'Add a password with AES-256 encryption.', mount: T.protect },
-  { id: 'metadata', group: 'Security', name: 'Remove metadata', icon: 'file-x', blurb: 'Strip author, software, dates and other hidden details.', mount: T.metadata },
-  { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: T.unlock },
+  { id: 'read', group: 'Read', name: 'Read PDF', icon: 'book-open', blurb: 'A clean reader with search, thumbnails, bookmarks, night mode and print.', mount: later(() => import('./reader.js'), 'reader') },
+  { id: 'compare', group: 'Read', name: 'Compare PDFs', icon: 'columns', blurb: 'See what changed between two versions of a document.', mount: later(() => import('./compare.js'), 'comparePdf') },
+  { id: 'listen', group: 'Read', name: 'Listen to a PDF', icon: 'volume-2', blurb: 'Have a PDF read aloud. Tap a sentence to start there.', mount: later(() => import('./docs2.js'), 'listen') },
+  { id: 'search-many', group: 'Read', name: 'Search many PDFs', icon: 'search', blurb: 'Find a word, a name or an amount in all your files at once.', mount: later(() => import('./docs2.js'), 'searchMany') },
+  { id: 'word-count', group: 'Read', name: 'Word count', icon: 'hash', blurb: 'Count the words, characters and reading time.', mount: later(() => import('./docs2.js'), 'wordCount') },
+  { id: 'print-check', group: 'Read', name: 'Print check', icon: 'printer', blurb: 'Sizes, fonts, blurry pictures and edges, before you print.', mount: later(() => import('./docs2.js'), 'printCheck') },
+  { id: 'access-check', group: 'Read', name: 'Accessibility check', icon: 'accessibility', blurb: 'See if a screen reader can read your PDF, and what to fix.', mount: later(() => import('./docs2.js'), 'accessCheck') },
+  { id: 'merge', group: 'Organize', name: 'Merge PDF', icon: 'combine', blurb: 'Combine several PDFs into one, in the order you want.', mount: later(S.tools, 'merge') },
+  { id: 'split', group: 'Organize', name: 'Split PDF', icon: 'scissors', blurb: 'Pull out page ranges or break a PDF into separate files.', mount: later(S.tools, 'split') },
+  { id: 'organize', group: 'Organize', name: 'Organize pages', icon: 'layout-grid', blurb: 'Reorder, rotate, duplicate and delete pages. Add blank pages.', mount: later(() => import('./organize.js'), 'organize') },
+  { id: 'rotate', group: 'Organize', name: 'Rotate PDF', icon: 'rotate-cw', blurb: 'Turn all pages, or just the ones you choose.', mount: later(S.tools, 'rotate') },
+  { id: 'crop', group: 'Organize', name: 'Crop PDF', icon: 'crop', blurb: 'Trim margins or keep just one area of each page.', mount: later(S.tools, 'crop') },
+  { id: 'delete-pages', group: 'Organize', name: 'Delete pages', icon: 'file-minus', blurb: 'Remove the pages you do not need by tapping them.', mount: later(S.page, 'deletePages') },
+  { id: 'extract-pages', group: 'Organize', name: 'Extract pages', icon: 'file-up', blurb: 'Save just the pages you pick as a new PDF.', mount: later(S.page, 'extractPages') },
+  { id: 'insert-pages', group: 'Organize', name: 'Insert pages', icon: 'file-plus', blurb: 'Add blank pages or pages from another PDF anywhere.', mount: later(S.page, 'insertPages') },
+  { id: 'pack', group: 'Organize', name: 'Paperwork pack', icon: 'list', blurb: 'A checklist for a rental, an upload or an application. Scan or add each paper, get files that fit.', mount: later(() => import('./packs.js'), 'packTool') },
+  { id: 'reverse', group: 'Organize', name: 'Reverse pages', icon: 'arrow-down-up', blurb: 'Put the last page first.', mount: later(() => import('./pages2.js'), 'reverse') },
+  { id: 'nup', group: 'Organize', name: 'Pages per sheet', icon: 'grid-2x2', blurb: 'Put 2, 4, 6 or more pages on one sheet of paper.', mount: later(() => import('./pages2.js'), 'nup') },
+  { id: 'booklet', group: 'Organize', name: 'Make a booklet', icon: 'book-open', blurb: 'Print on both sides, fold, and read it like a book.', mount: later(() => import('./pages2.js'), 'booklet') },
+  { id: 'resize-pages', group: 'Organize', name: 'Resize pages', icon: 'scaling', blurb: 'Change the page size to Letter, A4, Legal and more.', mount: later(() => import('./pages2.js'), 'resize') },
+  { id: 'margins', group: 'Organize', name: 'Add margins', icon: 'frame', blurb: 'More white space for notes, binding or printing.', mount: later(() => import('./pages2.js'), 'margins') },
+  { id: 'split-half', group: 'Organize', name: 'Split pages in half', icon: 'columns-2', blurb: 'Turn a scan of two book pages into two pages.', mount: later(() => import('./pages2.js'), 'splitHalf') },
+  { id: 'mix', group: 'Organize', name: 'Mix two PDFs', icon: 'shuffle', blurb: 'Fronts from one file, backs from the other, in the right order.', mount: later(() => import('./pages2.js'), 'mix') },
+  { id: 'split-size', group: 'Organize', name: 'Split by size', icon: 'file-stack', blurb: 'Break a large PDF into files under the size you need.', mount: later(() => import('./pages2.js'), 'splitSize') },
+  { id: 'split-stack', group: 'Organize', name: 'Split a scanned stack', icon: 'layers', blurb: 'Scan many papers at once with a blank sheet between them.', mount: later(() => import('./pages2.js'), 'splitStack') },
+  { id: 'remove-blank', group: 'Organize', name: 'Remove blank pages', icon: 'file-x', blurb: 'Find the empty pages and take them out.', mount: later(() => import('./pages2.js'), 'removeBlank') },
+  { id: 'remove-repeats', group: 'Organize', name: 'Remove repeated pages', icon: 'copy', blurb: 'Find pages that appear twice and keep one.', mount: later(() => import('./pages2.js'), 'removeRepeats') },
+  { id: 'flip', group: 'Organize', name: 'Flip pages', icon: 'flip-horizontal-2', blurb: 'Mirror pages left to right or top to bottom.', mount: later(() => import('./pages2.js'), 'flip') },
+  { id: 'long-page', group: 'Organize', name: 'One long page', icon: 'scroll-text', blurb: 'Join all pages into one tall page for easy scrolling.', mount: later(() => import('./pages2.js'), 'longPage') },
+  { id: 'bookmarks', group: 'Organize', name: 'Bookmarks', icon: 'bookmark', blurb: 'Add a clickable list of chapters. Headings are found for you.', mount: later(() => import('./pages2.js'), 'bookmarks') },
+  { id: 'edit', group: 'Edit', name: 'Edit PDF', icon: 'square-pen', blurb: 'Change existing text, add notes, highlights, shapes and images.', mount: later(S.editor, 'editor') },
+  { id: 'sign', group: 'Edit', name: 'Sign PDF', icon: 'signature', blurb: 'Draw, type or upload your signature and place it.', mount: later(S.editor, 'editor', { startSign: true }) },
+  { id: 'watermark', group: 'Edit', name: 'Watermark', icon: 'stamp', blurb: 'Stamp text or a logo across your pages.', mount: later(S.tools, 'watermark') },
+  { id: 'numbers', group: 'Edit', name: 'Page numbers', icon: 'hash', blurb: 'Add page numbers in the position and style you pick.', mount: later(S.tools, 'pageNumbers') },
+  { id: 'header-footer', group: 'Edit', name: 'Header and footer', icon: 'panel-top', blurb: 'Add text, dates and page counts to the top or bottom of pages.', mount: later(S.tools, 'headerFooter') },
+  { id: 'redact', group: 'Edit', name: 'Redact PDF', icon: 'eye-off', blurb: 'Black out sensitive content so it is gone for good.', mount: later(S.editor, 'editor', { mode: 'redact' }) },
+  { id: 'bates', group: 'Edit', name: 'Bates numbering', icon: 'list-ordered', blurb: 'Stamp a number on every page, across many files.', mount: later(() => import('./pages2.js'), 'bates') },
+  { id: 'letterhead', group: 'Edit', name: 'Add a letterhead', icon: 'panel-top', blurb: 'Put your document on your company paper.', mount: later(() => import('./pages2.js'), 'letterhead') },
+  { id: 'id-copy', group: 'Edit', name: 'Mark an ID copy', icon: 'badge-check', blurb: 'Write what a copy is for right across it, so it cannot be reused.', mount: later(() => import('./pages2.js'), 'idCopy') },
+  { id: 'attach', group: 'Edit', name: 'Attach files', icon: 'paperclip', blurb: 'Put a spreadsheet or any other file inside a PDF.', mount: later(() => import('./docs2.js'), 'attachFiles') },
+  { id: 'properties', group: 'Edit', name: 'Edit details', icon: 'info', blurb: 'Change the title, author, subject and keywords.', mount: later(() => import('./docs2.js'), 'properties') },
+  { id: 'remove-comments', group: 'Edit', name: 'Remove comments', icon: 'message-square-x', blurb: 'Take out notes, highlights and review marks.', mount: later(() => import('./docs2.js'), 'removeComments') },
+  { id: 'forms', group: 'Forms', name: 'Fill and sign', icon: 'text-cursor-input', blurb: 'Type into form fields on the page, tick boxes, add dates and sign.', mount: later(S.editor, 'editor', { mode: 'fill' }) },
+  { id: 'form-maker', group: 'Forms', name: 'Form maker', icon: 'layout-list', blurb: 'Turn any PDF into a form people can fill in.', mount: later(() => import('./forms2.js'), 'formMaker') },
+  { id: 'fill-many', group: 'Forms', name: 'Fill for many people', icon: 'users', blurb: 'One form and one spreadsheet make a filled PDF for each person.', mount: later(() => import('./forms2.js'), 'fillMany') },
+  { id: 'form-answers', group: 'Forms', name: 'Form answers to Excel', icon: 'table-2', blurb: 'Collect the answers from many filled forms in one table.', mount: later(() => import('./forms2.js'), 'formAnswers') },
+  { id: 'copy-answers', group: 'Forms', name: 'Copy old answers', icon: 'history', blurb: 'Move your answers from an old form to the new one.', mount: later(() => import('./forms2.js'), 'copyAnswers') },
+  { id: 'compress', group: 'Optimize', name: 'Compress PDF', icon: 'minimize-2', blurb: 'Make PDFs smaller for email and uploads.', mount: later(S.tools, 'compress') },
+  { id: 'compress-office', group: 'Optimize', name: 'Compress Office files', icon: 'file-down', blurb: 'Make Word, PowerPoint and Excel files smaller.', mount: later(S.shrink, 'compressOffice') },
+  { id: 'ocr', group: 'Optimize', name: 'OCR PDF', icon: 'scan-text', blurb: 'Turn scans into searchable, selectable text.', mount: later(S.tools, 'ocr') },
+  { id: 'flatten', group: 'Optimize', name: 'Flatten PDF', icon: 'layers', blurb: 'Lock form answers, or turn pages into uneditable images.', mount: later(S.tools, 'flatten') },
+  { id: 'grayscale', group: 'Optimize', name: 'Remove colour', icon: 'contrast', blurb: 'Grey or black and white, for cheaper printing.', mount: later(() => import('./pages2.js'), 'grayscale') },
+  { id: 'straighten', group: 'Optimize', name: 'Straighten scans', icon: 'ruler', blurb: 'Turn crooked scanned pages back to straight.', mount: later(() => import('./pages2.js'), 'straighten') },
+  { id: 'clean-scan', group: 'Optimize', name: 'Clean up a scan', icon: 'sparkles', blurb: 'White paper again: no shadows, no yellow, no grey.', mount: later(() => import('./pages2.js'), 'cleanScan') },
+  { id: 'repair', group: 'Optimize', name: 'Repair PDF', icon: 'wrench', blurb: 'Save what can be saved from a damaged file.', mount: later(() => import('./pages2.js'), 'repair') },
+  { id: 'jpg-to-pdf', group: 'Convert', name: 'Image to PDF', icon: 'image-plus', blurb: 'Turn JPG, PNG and other images into a PDF.', mount: later(S.tools, 'imagesToPdf') },
+  { id: 'scan', group: 'Convert', name: 'Scan to PDF', icon: 'camera', blurb: 'Point your camera at a page. It is found, straightened and cleaned.', mount: later(() => import('./scan.js'), 'scanTool') },
+  { id: 'word-to-pdf', group: 'Convert', name: 'Word to PDF', icon: 'file-type', blurb: 'Turn a Word document into a PDF, ready to fill and sign.', mount: later(() => import('./word.js'), 'wordToPdf') },
+  { id: 'excel-to-pdf', group: 'Convert', name: 'Excel to PDF', icon: 'sheet', blurb: 'Turn an Excel workbook into a clean PDF, one sheet after another.', mount: later(() => import('./excel.js'), 'excelToPdf') },
+  { id: 'text-to-pdf', group: 'Convert', name: 'Text to PDF', icon: 'file-text', blurb: 'Turn typed or pasted text, or a .txt file, into a neat PDF.', mount: later(S.page, 'textToPdf') },
+  { id: 'pdf-to-jpg', group: 'Convert', name: 'PDF to image', icon: 'images', blurb: 'Save each page as a JPG or PNG.', mount: later(S.tools, 'pdfToImages') },
+  { id: 'pdf-to-text', group: 'Convert', name: 'PDF to text', icon: 'file-text', blurb: 'Extract all the text into a plain text file.', mount: later(S.tools, 'pdfToText') },
+  { id: 'pdf-to-ppt', group: 'Convert', name: 'PDF to PowerPoint', icon: 'presentation', blurb: 'Turn each page into a slide in a .pptx presentation.', mount: later(S.page, 'pdfToPpt') },
+  { id: 'pdf-to-word', group: 'Convert', name: 'PDF to Word', icon: 'file-type', blurb: 'Turn a PDF into a Word document you can edit.', mount: later(() => import('./convert2.js'), 'toWord') },
+  { id: 'pdf-to-excel', group: 'Convert', name: 'PDF to Excel', icon: 'sheet', blurb: 'Pull the tables out of a PDF into a spreadsheet.', mount: later(() => import('./convert2.js'), 'toExcel') },
+  { id: 'pdf-to-epub', group: 'Convert', name: 'PDF to e-book', icon: 'book', blurb: 'An EPUB that fits your phone or e-reader screen.', mount: later(() => import('./convert2.js'), 'toEpub') },
+  { id: 'pdf-to-markdown', group: 'Convert', name: 'PDF to Markdown', icon: 'file-code', blurb: 'Clean text with headings and tables, for notes and AI chats.', mount: later(() => import('./convert2.js'), 'toMarkdown') },
+  { id: 'extract-images', group: 'Convert', name: 'Get the pictures', icon: 'images', blurb: 'Save the photos and logos inside a PDF at full size.', mount: later(() => import('./convert2.js'), 'extractImages') },
+  { id: 'extract-files', group: 'Convert', name: 'Get attached files', icon: 'paperclip', blurb: 'Take out the files that travel inside a PDF.', mount: later(() => import('./docs2.js'), 'detachFiles') },
+  { id: 'email-to-pdf', group: 'Convert', name: 'Email to PDF', icon: 'mail', blurb: 'Turn a saved email and its attachments into one PDF.', mount: later(() => import('./convert2.js'), 'emailToPdf') },
+  { id: 'html-to-pdf', group: 'Convert', name: 'Web page to PDF', icon: 'globe', blurb: 'Turn a saved web page (.html) into a PDF.', mount: later(() => import('./convert2.js'), 'htmlFileToPdf') },
+  { id: 'markdown-to-pdf', group: 'Convert', name: 'Markdown to PDF', icon: 'file-code', blurb: 'Headings, lists, tables and code, neatly laid out.', mount: later(() => import('./convert2.js'), 'markdownToPdf') },
+  { id: 'compress-image', group: 'Images', name: 'Compress image', icon: 'image-down', blurb: 'Make JPG, PNG and WebP pictures smaller.', mount: later(S.shrink, 'compressImage') },
+  { id: 'convert-image', group: 'Images', name: 'Convert image', icon: 'refresh-cw', blurb: 'HEIC, PNG, WebP and TIFF to JPG, PNG or WebP.', mount: later(() => import('./images2.js'), 'convertImage') },
+  { id: 'resize-image', group: 'Images', name: 'Resize image', icon: 'scaling', blurb: 'Make pictures smaller by pixels or percent.', mount: later(() => import('./images2.js'), 'resizeImage') },
+  { id: 'id-photo', group: 'Images', name: 'ID photo', icon: 'scan-face', blurb: 'Crop to the right size with a head guide, and print a sheet.', mount: later(() => import('./images2.js'), 'idPhoto') },
+  { id: 'hide-in-photo', group: 'Images', name: 'Hide part of a picture', icon: 'eye-off', blurb: 'Cover a face, a plate or a number before you share it.', mount: later(() => import('./images2.js'), 'hideInPhoto') },
+  { id: 'photo-details', group: 'Images', name: 'Remove photo location', icon: 'map-pin-off', blurb: 'Take out where and when a photo was taken.', mount: later(() => import('./images2.js'), 'photoDetails') },
+  { id: 'image-to-text', group: 'Images', name: 'Image to text', icon: 'scan-text', blurb: 'Copy the words from a photo or a screenshot.', mount: later(() => import('./images2.js'), 'imageToText') },
+  { id: 'signature-maker', group: 'Images', name: 'Signature picture', icon: 'signature', blurb: 'Draw or photograph your signature and remove the background.', mount: later(() => import('./images2.js'), 'signatureMaker') },
+  { id: 'qr-code', group: 'Images', name: 'QR code', icon: 'qr-code', blurb: 'For a link, your Wi-Fi or a phone number. It never expires.', mount: later(() => import('./images2.js'), 'qrCode') },
+  { id: 'protect', group: 'Security', name: 'Protect PDF', icon: 'lock', blurb: 'Add a password with AES-256 encryption.', mount: later(S.tools, 'protect') },
+  { id: 'metadata', group: 'Security', name: 'Remove metadata', icon: 'file-x', blurb: 'Strip author, software, dates and other hidden details.', mount: later(S.tools, 'metadata') },
+  { id: 'unlock', group: 'Security', name: 'Unlock PDF', icon: 'lock-open', blurb: 'Remove the password from a PDF you can open.', mount: later(S.tools, 'unlock') },
+  { id: 'digital-sign', group: 'Security', name: 'Digital signature', icon: 'file-badge', blurb: 'Seal a PDF with a certificate, so any change shows.', mount: later(() => import('./digisign.js'), 'digitalSign') },
+  { id: 'check-signatures', group: 'Security', name: 'Check signatures', icon: 'shield-check', blurb: 'See who signed a PDF and if it was changed after.', mount: later(() => import('./digisign.js'), 'checkSignatures') },
+  { id: 'safe-to-send', group: 'Security', name: 'Safe to send?', icon: 'send', blurb: 'Check a PDF for private numbers and hidden data before you send it.', mount: later(() => import('./docs2.js'), 'safeToSend') },
+  { id: 'remove-hidden', group: 'Security', name: 'Remove hidden data', icon: 'brush-cleaning', blurb: 'Take out scripts, attached files, notes and other hidden parts.', mount: later(() => import('./docs2.js'), 'removeHidden') },
+  { id: 'fingerprint', group: 'Security', name: 'File fingerprint', icon: 'fingerprint', blurb: 'Prove two files are exactly the same, or see that one changed.', mount: later(() => import('./docs2.js'), 'fingerprint') },
 ];
 // Pages that are not tools: accounts and the legal pages.
 const PAGES = { login: ['Sign in', loginPage, 'user'], signup: ['Create your account', signupPage, 'user'], forgot: ['Forgot password', forgotPage, 'key-round'], 'keep-account': ['Keep your account', keepAccountPage, 'shield-check'], reset: ['Choose a new password', resetPage, 'key-round'], verify: ['Confirming your email', verifyPage, 'check'],
   account: ['My account', accountPage, 'user'], files: ['Your files', (root) => root.append(filesPage()), 'folder'], tools: ['All tools', toolsPage, 'layout-grid'], settings: ['Settings', settingsPage, 'settings'], me: ['Me', mePage, 'user'], admin: ['Administrator', adminPage, 'users'], about: ['About PDFMoosie', aboutPage, 'book-open'], privacy: ['Privacy policy', privacyPage, 'shield-check'], terms: ['Terms of use', termsPage, 'file-text'],
   guides: ['PDF guides', guidesPage, 'book-open'], ...Object.fromEntries(GUIDES.map((g) => ['guide-' + g.key, [g.title, (r) => guidePage(r, g.key), 'book-open']])) };
-const GROUPS = ['Read', 'Organize', 'Edit', 'Optimize', 'Convert', 'Security'];
+const GROUPS = ['Read', 'Organize', 'Edit', 'Forms', 'Optimize', 'Convert', 'Images', 'Security'];
+// Tools that do not start from a PDF, so they are not offered for one.
+const NOT_PDF = ['pack', 'jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare', 'compress-image', 'compress-office', 'email-to-pdf', 'html-to-pdf', 'markdown-to-pdf', 'convert-image', 'resize-image', 'id-photo', 'hide-in-photo', 'photo-details', 'image-to-text', 'signature-maker', 'qr-code', 'fingerprint'];
 Object.assign(NAMES, { home: 'Home' }, Object.fromEntries(TOOLS.map((x) => [x.id, x.name])), Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v[0]])));
-setNextTools(TOOLS.filter((t) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare', 'compress-image', 'compress-office'].includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
+setNextTools(TOOLS.filter((t) => !NOT_PDF.includes(t.id)).map((t) => ({ id: t.id, name: t.name })));
 const main = document.getElementById('main'), nav = document.getElementById('nav'), side = document.getElementById('side');
 
 const NAVKEY = 'pdftools.navopen';
@@ -95,7 +154,7 @@ const canAddExtension = () => { const ua = navigator.userAgent; const brands = (
 const extLink = (text, cls) => el('a', { class: cls, href: EXT_URL, target: '_blank', rel: 'noopener', 'data-ext': '1', text });
 // The "Open with" picker: every tool that can take the file.
 function chooseTool(name, isPdf) {
-  const list = isPdf ? TOOLS.filter((y) => !['jpg-to-pdf', 'scan', 'text-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'compare', 'compress-image', 'compress-office'].includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf' || y.id === 'compress-image');
+  const list = isPdf ? TOOLS.filter((y) => !NOT_PDF.includes(y.id)) : TOOLS.filter((y) => y.id === 'jpg-to-pdf' || y.group === 'Images' && !['signature-maker', 'qr-code'].includes(y.id));
   return modal('Open with', el('div', { class: 'ow-box' }, el('p', { class: 'muted' }, document.createTextNode(name)),
     GROUPS.filter((g) => list.some((y) => y.group === g)).map((g) => el('div', { class: 'ow-group' }, el('h4', { text: g }), el('div', { class: 'ow-grid' }, list.filter((y) => y.group === g).map((y) => el('button', { type: 'button', class: 'ow-tool', 'data-tool': y.id, 'data-group': y.group }, el('span', { class: 'f-ic', 'data-group': y.group }, icon(y.icon, 18)), el('span', { text: y.name }))))))),
     [{ label: 'Cancel' }], (close) => queueMicrotask(() => document.querySelectorAll('.modal .ow-tool').forEach((b) => b.addEventListener('click', () => close(b.dataset.tool)))));
@@ -186,6 +245,10 @@ function settingsPage(root) {
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
+    toggle('sounds', true, 'Sounds', 'A soft wooden chime when a document is ready, and a click when a page is scanned.'),
+    navigator.vibrate ? toggle('buzz', true, 'Taps', 'A light buzz when a document is ready.') : null,
+    toggle('sparkle', true, 'Moosie and falling leaves', 'A small celebration when a document is ready.'),
+    toggle('warm', true, 'Warmer evenings', 'After 8 pm the light theme turns a little warmer. Your documents keep their own colours.', () => window.PDFMoosieTheme?.warm()),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organization.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
     el('section', { class: 'panel set-card ease-card' }, el('h2', { class: 'set-h', text: 'Accessibility' }),
@@ -343,7 +406,7 @@ function filesPage() {
 }
 
 // Words people type in "Type what you want", matched to a tool. The first match wins, so the more specific ones come first.
-const ASK = [[/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf'], [/\bpdf (to|en) (jpe?g|png|image|picture|photo)/, 'pdf-to-jpg'], [/\b(delete|remove|supprimer|retirer)\b.*\bpages?\b/, 'delete-pages'], [/\bpage numbers?\b|\bnum[eé]ros? de page/, 'numbers'], [/\bunlock|d[eé]verrouill/, 'unlock'],
+const ASK = [[/\bpdf (to|en) (word|docx?)\b\b/, 'pdf-to-word'], [/\bpdf (to|en) (excel|xlsx?|csv)\b/, 'pdf-to-excel'], [/(e-?book|epub|kindle)/, 'pdf-to-epub'], [/(digital(ly)? sign|certificate|signature num[eé]rique)/, 'digital-sign'], [/(check|verify|validate|v[eé]rifier).*signatures?/, 'check-signatures'], [/(blank|empty|vides?) pages?|pages vides/, 'remove-blank'], [/(repair|corrupt|damaged|r[eé]parer|ab[iî]m)/, 'repair'], [/(read aloud|listen|[eé]couter)/, 'listen'], [/(passport|id|visa) photos?|photo d.identit/, 'id-photo'], [/\bqr\b/, 'qr-code'], [/(booklet|livret)/, 'booklet'], [/(create|make|build|cr[eé]er).*(form|formulaire)/, 'form-maker'], [/\bsafe to send\b/, 'safe-to-send'], [/\bheic\b/, 'convert-image'], [/\bbates\b/, 'bates'], [/\b(rent(al)?|apartment|ircc|immigration|visa|application|checklist|package|location|logement|demande|candidature)\b(?!.*\bform)/, 'pack'], [/\b(jpe?g|png|image|picture|photo)s? (to|en) pdf\b/, 'jpg-to-pdf'], [/\bpdf (to|en) (jpe?g|png|image|picture|photo)/, 'pdf-to-jpg'], [/\b(delete|remove|supprimer|retirer)\b.*\bpages?\b/, 'delete-pages'], [/\bpage numbers?\b|\bnum[eé]ros? de page/, 'numbers'], [/\bunlock|d[eé]verrouill/, 'unlock'],
   [/\b(fill|forms?|formulaire|remplir)\b/, 'forms'], [/\bsign/, 'forms'], [/\b(smaller|shrink|compress|reduce|size|r[eé]duire|all[eé]ger)/, 'compress'], [/\b(merge|combine|join|fusionner|combiner)\b/, 'merge'], [/\b(split|diviser|s[eé]parer)\b/, 'split'], [/\b(rotat|pivoter|tourner)/, 'rotate'],
   [/\b(edit|change|fix|modifier|corriger)\b/, 'edit'], [/\b(read|view|open|look|lire|ouvrir)\b/, 'read'], [/\b(scan|num[eé]riser)/, 'scan'], [/\b(password|protect|lock|prot[eé]ger|mot de passe)\b/, 'protect'], [/\b(watermark|stamp)\b/, 'watermark'],
   [/\b(redact|black out|hide)\b/, 'redact'], [/\b(ocr|searchable)\b/, 'ocr'], [/\bcrop\b/, 'crop'],
@@ -374,8 +437,8 @@ function makePreview(x, box, fileOf, key, put, picture) {
 // The page someone stopped on in the reader, when this browser knows it.
 function readAt(x) { try { const k = x.name + '.' + x.size, at = +localStorage.getItem('pdftools.read.' + k) || 0, of = +localStorage.getItem('pdftools.readof.' + k) || 0; return at > 0 && of > 1 && at <= of ? { at, of } : null; } catch { return null; } }
 
-const SHORT = { scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
-const QUICK = { 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
+const SHORT = { pack: 'Paperwork', scan: 'Scan', split: 'Split', protect: 'Protect', compress: 'Compress', merge: 'Merge', edit: 'Edit' };
+const QUICK = { pack: 'A checklist that fills itself', 'jpg-to-pdf': 'Photos into one PDF', scan: 'Paper to PDF', split: 'Take a PDF apart', protect: 'Add a password', forms: 'Complete and sign a form', compress: 'Smaller for email', merge: 'Several files into one', edit: 'Change text and images' };
 
 let lastSay = null; // the line on screen: a quick redraw of the same visit keeps it
 // Signed-in home: a greeting, "Type what you want", one card for what matters most right now, a few recent files and quick tools.
@@ -427,7 +490,7 @@ function dashHome() {
   };
   const drawQuick = () => {
     const seen = []; for (const x of st.items) if (x.tool && !seen.includes(x.tool) && TOOLS.some((y) => y.id === x.tool)) seen.push(x.tool);
-    const ids = [...seen.slice(0, 4), 'edit', 'forms', 'compress', ...(matchMedia('(max-width:860px)').matches ? ['scan', 'merge'] : ['merge', 'scan']), 'jpg-to-pdf', 'split', 'protect'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
+    const ids = [...seen.slice(0, 4), 'edit', 'forms', 'compress', ...(matchMedia('(max-width:860px)').matches ? ['scan', 'merge'] : ['merge', 'scan']), 'pack', 'jpg-to-pdf', 'split', 'protect'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
     quick.replaceChildren(el('div', { class: 'hm-head' }, el('h2', { text: 'Quick tools' }), el('a', { href: '#/tools', class: 'hm-all' }, document.createTextNode(`${t('All tools')} (${TOOLS.length})`))),
       el('div', { class: 'hm-tools' }, ids.map((id) => { const x = TOOLS.find((y) => y.id === id); return el('a', { class: 'hm-tool', href: '#/' + id, 'data-tool': id, 'data-group': x.group }, el('span', { class: 'hm-tic' }, icon(x.icon, 24)), el('span', { class: 'hm-tx' }, el('span', { class: 'hm-tn', text: SHORT[id] || x.name }), el('span', { class: 'hm-tb', text: QUICK[id] || x.blurb }))); })));
   };
@@ -480,11 +543,11 @@ function dashHome() {
 }
 
 // The Tools page: every tool, with chips to narrow by kind.
-const SHELF = { Read: 'Read and compare', Organize: 'Pages: merge, split, reorder', Edit: 'Write, sign and mark up', Optimize: 'Smaller and searchable', Convert: 'To and from PDF', Security: 'Lock and private' };
+const SHELF = { Read: 'Read and compare', Organize: 'Pages: merge, split, reorder', Edit: 'Write, sign and mark up', Forms: 'Make and fill forms', Optimize: 'Smaller and searchable', Convert: 'To and from PDF', Images: 'Pictures and photos', Security: 'Lock, sign and stay private' };
 const USES = 'pdfmoosie.uses';
 const uses = () => { try { const o = JSON.parse(localStorage.getItem(USES) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 // Everyday words people type that are not in a tool's name.
-const ALSO = { 'jpg-to-pdf': 'photo picture jpg jpeg png heic', scan: 'photo picture paper camera', 'compress-image': 'photo picture', 'pdf-to-jpg': 'photo picture jpg png', compress: 'reduce shrink email', protect: 'encrypt lock', metadata: 'author private details', redact: 'hide black out', edit: 'change text', forms: 'fill form tick', 'word-to-pdf': 'docx', 'excel-to-pdf': 'xlsx spreadsheet', 'pdf-to-ppt': 'slides', ocr: 'searchable copy text', organize: 'reorder move' };
+const ALSO = { 'jpg-to-pdf': 'photo picture jpg jpeg png heic', scan: 'photo picture paper camera id card receipt', pack: 'rental immigration ircc visa job school application checklist upload', 'compress-image': 'photo picture', 'pdf-to-jpg': 'photo picture jpg png', compress: 'reduce shrink email', protect: 'encrypt lock', metadata: 'author private details', redact: 'hide black out', edit: 'change text', forms: 'fill form tick', 'word-to-pdf': 'docx', 'excel-to-pdf': 'xlsx spreadsheet', 'pdf-to-ppt': 'slides', ocr: 'searchable copy text', organize: 'reorder move', 'listen': 'read aloud voice speak audio', 'search-many': 'find word all files', 'word-count': 'count characters pages', 'print-check': 'preflight dpi fonts', 'access-check': 'aoda wcag tagged screen reader', 'reverse': 'backwards order', 'nup': 'n-up 2 up save paper handout', 'booklet': 'fold brochure print', 'resize-pages': 'letter a4 paper size scale', 'margins': 'border space notes binding', 'split-half': 'book scan a3 spread', 'mix': 'alternate interleave duplex fronts backs', 'split-size': 'mb limit email parts', 'split-stack': 'separator batch scan blank', 'remove-blank': 'empty delete', 'remove-repeats': 'duplicate same', 'flip': 'mirror transfer', 'long-page': 'single continuous', 'bookmarks': 'outline contents chapters', 'bates': 'legal stamp case evidence', 'letterhead': 'background logo overlay', 'id-copy': 'passport licence copy for watermark fraud', 'attach': 'embed attachment', 'properties': 'title author metadata', 'remove-comments': 'annotations notes highlights', 'form-maker': 'fillable fields create', 'fill-many': 'mail merge excel batch certificates', 'form-answers': 'export data collect csv', 'copy-answers': 'carry forward yearly', 'grayscale': 'grayscale black white ink', 'straighten': 'deskew crooked tilt', 'clean-scan': 'shadow background whiten', 'repair': 'broken corrupt damaged fix', 'pdf-to-word': 'docx editable', 'pdf-to-excel': 'xlsx csv table statement', 'pdf-to-epub': 'epub kindle kobo ebook', 'pdf-to-markdown': 'md ai chatgpt notes', 'extract-images': 'photos logos save', 'extract-files': 'attachment embedded', 'email-to-pdf': 'eml message proof', 'html-to-pdf': 'html website', 'markdown-to-pdf': 'md readme', 'convert-image': 'heic to jpg png webp iphone', 'resize-image': 'pixels dimensions', 'id-photo': 'passport visa 2x2 35x45', 'hide-in-photo': 'blur pixelate censor face', 'photo-details': 'exif gps metadata', 'image-to-text': 'ocr screenshot copy', 'signature-maker': 'transparent png sign', 'qr-code': 'wifi link barcode', 'digital-sign': 'certificate p12 pfx sign seal', 'check-signatures': 'validate verify signed', 'safe-to-send': 'leak check sin private hidden', 'remove-hidden': 'sanitize scripts clean', 'fingerprint': 'sha-256 hash checksum compare' };
 const brief = (x) => lang() === 'fr' || x.group === 'Convert' ? x.name : x.name.replace(/ PDFs?$/, '');
 // Tools on shelves by what they are for, the ones used most first, and a box that understands plain words such as "smaller".
 function toolsPage(root) {
@@ -690,7 +753,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ho
 let turn = 0, holding = null; const DOC_TOOLS = ['read', 'edit', 'sign', 'forms', 'redact'];
 async function openThen(f, id) {
   const mine = turn, done = showOpening(); holding = f;
-  try { await prepareDoc(f, id); } catch (e) { done(); if (mine === turn) { setPending(null); route(); toast(e); } return; }
+  try { await Promise.all([prepareDoc(f, id), TOOLS.find((x) => x.id === id).mount.load()]); } catch (e) { done(); if (mine === turn) { setPending(null); route(); toast(e); } return; }
   if (mine !== turn) { done(); if (holding !== f && pendingFile() === f) setPending(null); return; }
   done(); route();
 }
@@ -722,8 +785,9 @@ function route() {
   delete document.body.dataset.page;
   if (dash) { setHead(`${t('Home')} · ${SITE.name}`); main.append(dashHome()); return; }
   if (!tool) { setHead(t('PDFMoosie: free PDF editor, sign, merge and compress online'), HOME_DESC, '/'); main.append(home()); return; }
-  const seo = SEO[r.slug] || null, info = INFO_PAGES[id] || guideHead(id);
-  setHead(seo && lang() === 'en' ? seo.title : info && lang() === 'en' ? info.title : `${t(tool.name)} · ${SITE.name}`, seo?.desc || info?.desc, r.slug ? '/' + r.slug : null);
+  const me = turn, at = r.slug ? '/' + r.slug : null, words = slugWords(r.slug); { const g = guideHead(id); setHead(g && lang() === 'en' ? g.title : `${t(tool.name)} · ${SITE.name}`, g?.desc, at); }
+  // The title, description and help text of each address are fetched on their own, after the tool.
+  const about = r.slug && !id.startsWith('guide') ? import('./seo.js').catch(() => null).then((S2) => { if (!S2 || me !== turn) return null; const p = S2.PAGES[r.slug] || null, info = S2.INFO_PAGES[id]; if (p || info) setHead(lang() === 'en' ? (p || info).title : `${t(tool.name)} · ${SITE.name}`, (p || info).desc, at); return p && { p, S2 }; }) : null;
   if (id === 'guides' || id.startsWith('guide-')) {
     document.body.classList.add('landing'); const body = el('div', { class: 'gd-main' });
     const bar = el('header', { class: 'sitebar gd-bar' }, el('div', { class: 'wrap' }, el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src: 'assets/brand/logo.webp', alt: SITE.name })),
@@ -733,18 +797,18 @@ function route() {
   document.body.dataset.page = id;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && !['admin', 'files', 'tools'].includes(tool.id) ? ' narrow' : '') + (['files', 'tools'].includes(tool.id) ? ' roomy' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: signedIn() ? 'Home' : 'All tools' })),
-    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && seo && lang() === 'en' ? seo.h1 : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
+    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && lang() === 'en' ? words : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();
   main.append(host);
-  try { tool.mount(host); } catch (e) { console.error(e); }
-  if (seo && lang() === 'en') main.append(seoSection(r.slug, seo));
-  openTool = host; openTool.isPage = !!tool.page; dressTool();
+  let drawn = null; try { drawn = tool.mount(host); } catch (e) { console.error(e); }
+  openTool = host; openTool.isPage = !!tool.page; if (!drawn?.then) dressTool(); else { host.waiting = true; drawn.then(() => { host.waiting = false; if (me === turn) dressTool(); }); }
+  if (about && lang() === 'en') Promise.all([about, drawn]).then(([x]) => { if (!x || me !== turn) return; main.append(seoSection(r.slug, x.p, x.S2)); if (host.classList.contains('pick-page')) { const h = main.querySelector(':scope > .seo-help'); foldHelp(h); host.append(h); } });
 }
 
 // A tool page is drawn before the server has said who is signed in, so its signed-in layout can also be put on a moment later.
 let openTool = null;
 function dressTool() {
-  const host = openTool; if (!host?.isConnected || !signedIn() || host.classList.contains('pick-page')) return;
+  const host = openTool; if (!host?.isConnected || host.waiting || !signedIn() || host.classList.contains('pick-page')) return;
   const back = host.querySelector('.back span'), up = UNDER_ME.includes(routeOf().id) && document.body.classList.contains('has-tabbar') && matchMedia('(max-width:720px)').matches; if (back) { back.textContent = t(up ? 'Me' : 'Home'); back.parentElement.setAttribute('href', up ? '#/me' : '#/'); }
   if (host.isPage) return;
   host.classList.add('pick-page');
@@ -785,7 +849,8 @@ function setHead(title, desc, path) {
   const c = document.querySelector('link[rel=canonical]'); if (c && path) c.href = 'https://pdfmoosie.com' + path;
 }
 // Help under each tool: how to use it, why, questions and answers, and related tools. Same text as the plain page search engines read (tools/seo-pages.mjs).
-function seoSection(slug, p) {
+const slugWords = (slug) => { const w = String(slug || '').replace(/-/g, ' ').replace(/\b(pdf|png|gif|bmp|heic|tiff)\b/g, (x) => x.toUpperCase()).replace('webp', 'WebP'); return w.charAt(0).toUpperCase() + w.slice(1); };
+function seoSection(slug, p, { PAGES: SEO, RELATED, commonFaq }) {
   const related = (RELATED[slug] || []).map((s) => { const hit = slugInfo(s); const tl = hit && TOOLS.find((x) => x.id === hit.id); return { s, name: SEO[s]?.h1 || tl?.name || s }; });
   return el('section', { class: 'seo-help', 'aria-label': 'About this tool' },
     el('p', { class: 'seo-intro', text: p.intro }),
@@ -805,6 +870,7 @@ window.addEventListener('pdfmoosie:used', () => {
   if (!getSetting('trail', true) || now === before) return;
   // One note for the step itself (or the new level when it tips over), then one for each badge earned.
   const notes = [lv !== was ? ['New level reached', lv, 'arrow-up-right'] : ['Trail progress', `${now} of ${TOOLS.length} tools used`, 'check'], ...fresh.map((b) => ['Badge earned', b.name, b.icon])];
+  if (matchMedia('(max-width:720px)').matches) notes.length = 1; // on a phone a second note would cover the Download button
   notes.forEach(([label, strong, ic], n) => setTimeout(() => {
     const card = el('div', { class: 'badge-pop', role: 'status' }, el('img', { src: 'assets/brand/moosie.webp', alt: '' }), el('div', {}, el('span', { text: label }), el('strong', { text: strong })), el('span', { class: 'badge-ic' }, icon(ic, 20)));
     card.style.bottom = (24 + (document.querySelectorAll('.badge-pop').length) * 84) + 'px';
@@ -812,6 +878,8 @@ window.addEventListener('pdfmoosie:used', () => {
   }, 600 + n * 900));
 });
 initAccount();
+// Once the page is up and quiet, the parts most people need next are fetched, unless the connection is slow or data is being saved.
+{ const net = navigator.connection || {}, soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 6000 }) : (fn) => setTimeout(fn, 2500); if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) addEventListener('load', () => setTimeout(() => soon(() => { engine().then(() => Promise.all([S.tools(), S.editor(), import('./reader.js')])).catch(() => {}); }), 1500)); }
 // iPhones zoom the whole page when a small text box is tapped, which blows the editor up. This stops that; pinch to zoom still works there.
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1'); }
 // The logo and Home link always do something: on the home page they scroll back to the top.
@@ -858,6 +926,7 @@ document.addEventListener('click', (e) => {
 window.pdfmoosieRestart = () => { const u = new URL(location.href); u.searchParams.set('fresh', Date.now().toString(36)); location.replace(u.href); };
 if (new URLSearchParams(location.search).has('fresh')) { const u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
 route(); takeShared(); jumpToTools();
+window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => { if (e.detail?.isConnected) finish(e.detail); }));
 // The launch screen slides up and settles as the sky at the top of Home. Anywhere else it simply fades.
 { const sp = document.getElementById('splash'); if (sp) {
   const off = () => sp.remove(), phone = getComputedStyle(sp.querySelector('.sp-far')).display !== 'none', sky = document.querySelector('.hm-top .sky'), low = sky?.offsetHeight ? sky.getBoundingClientRect().bottom : 0;

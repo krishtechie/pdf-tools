@@ -1,7 +1,7 @@
 // "Your trail": a light bit of fun that remembers which tools you have used and awards badges.
 // Everything here stays in this browser. Nothing about it is sent anywhere.
 const KEY = 'pdftools.trailmap'; // not 'pdftools.trail': that name holds the on/off setting
-export const LEVELS = [[0, 'New on the trail'], [1, 'Explorer'], [5, 'Pathfinder'], [10, 'Trail guide'], [18, 'Wilderness expert'], [23, 'Full Moose']];
+export const LEVELS = [[0, 'New on the trail'], [1, 'Explorer'], [5, 'Pathfinder'], [10, 'Trail guide'], [20, 'Wilderness expert'], [40, 'Full Moose']];
 // Each badge: id, name, how to earn it, icon, and a test over the set of tool ids used.
 export const BADGES = [
   ['first', 'First steps', 'Finish a job with any tool.', 'check', (s) => s.size >= 1],
@@ -10,7 +10,8 @@ export const BADGES = [
   ['keeper', 'Privacy keeper', 'Protect, redact or clean a PDF.', 'shield-check', (s) => ['protect', 'redact', 'metadata', 'unlock'].some((x) => s.has(x))],
   ['five', 'Pathfinder', 'Use five different tools.', 'layers', (s) => s.size >= 5],
   ['ten', 'Trail guide', 'Use ten different tools.', 'book-open', (s) => s.size >= 10],
-  ['all', 'Full Moose', 'Use every tool at least once.', 'stamp', (s, total) => s.size >= total],
+  ['sealed', 'Red seal', 'Sign a PDF with a certificate.', 'shield-check', (s) => s.has('digital-sign')],
+  ['all', 'Full Moose', 'Use forty different tools.', 'stamp', (s) => s.size >= 40],
 ].map(([id, name, hint, icon, test]) => ({ id, name, hint, icon, test }));
 
 export function used() { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); } catch { return new Set(); } }

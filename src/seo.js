@@ -4,6 +4,7 @@
 // Write for people first: what the tool does, how to use it, and honest answers. Keep titles under 60 characters
 // and descriptions under 155, with the main search phrase near the start.
 
+import { PAGES2, RELATED2 } from './seo2.js';
 const SITE = 'PDFMoosie';
 const t = (title) => `${title} | ${SITE}`;
 
@@ -156,19 +157,19 @@ export const PAGES = {
   'redact-pdf': {
     kw: 'redact a PDF', title: t('Redact PDF online free: black out text'), h1: 'Redact PDF',
     desc: 'Black out names, numbers and other sensitive content in a PDF so it is removed, not just covered. Free and private: nothing is uploaded.',
-    intro: 'Redact PDF permanently removes the parts you mark. Draw boxes over names, account numbers, addresses or signatures. Pages with redactions are rebuilt as images, so nothing under the black boxes survives to be copied or uncovered later.',
-    steps: ['Select a PDF.', 'Draw over the text or areas you want removed.', 'Apply the redactions and download the safe copy.'],
-    why: ['Removes the content, not just a black box on top.', 'Done on your device, so the sensitive original is never uploaded.', 'Check every page before you save.'],
+    intro: 'Redact PDF permanently removes the parts you mark. It can find Social Insurance Numbers, bank cards, emails and phone numbers for you, and you can draw boxes over anything else. Pages with redactions are rebuilt as images, so nothing under the black boxes survives to be copied or uncovered later.',
+    steps: ['Select a PDF.', 'Press Find private details, or draw over the areas you want removed.', 'Apply the redactions and download the safe copy.'],
+    why: ['Finds SIN, card, account and phone numbers, emails and postal codes.', 'Removes the content, not just a black box on top.', 'Done on your device, so the sensitive original is never uploaded.', 'Check every page before you save.'],
     faq: [['Is redacted text really removed?', 'Yes. Each page with a redaction is rebuilt as an image, so the hidden text is gone from the saved file and cannot be selected, searched or copied. Pages without redactions are left as they were.'],
       ['Why not just draw a black box?', 'A drawn box can be moved or deleted, revealing the text under it. Redaction removes the content itself.']],
   },
   'compress-pdf': {
     kw: 'compress a PDF', title: t('Compress PDF online free: reduce file size'), h1: 'Compress PDF',
-    desc: 'Reduce PDF file size for email and uploads while keeping it readable. Choose the quality level. Free, with no upload or sign-up.',
-    intro: 'Compress PDF makes large files smaller so they fit email limits and upload forms. Choose how strongly to compress, see the new size and download. Text stays sharp while images are made lighter.',
-    steps: ['Select a PDF.', 'Choose a compression level.', 'Press Compress and download the smaller PDF.'],
-    why: ['Shows the size before and after.', 'Several levels, from light to strong.', 'Your file is compressed on your own device.'],
-    faq: [['How can I make a PDF smaller?', 'Open it in Compress PDF, choose a level and download. Stronger levels shrink images more.'],
+    desc: 'Make a PDF fit under 1, 2, 4 or 5 MB, or any size you type, while keeping it readable. Free, with no upload or sign-up.',
+    intro: 'Compress PDF makes large files smaller so they fit email limits and upload forms. Pick the size it must fit under, or choose how strongly to compress. The quality is lowered only as much as needed, and text stays sharp while images are made lighter.',
+    steps: ['Select a PDF.', 'Choose the size it must fit under, or a compression level.', 'Press Compress and download the smaller PDF.'],
+    why: ['Shows the size before and after.', 'Fits under an exact size, such as 2 MB.', 'Your file is compressed on your own device.'],
+    faq: [['How do I get a PDF under 2 MB?', 'Open it in Compress PDF, press 2 MB and then Compress. If a very long scan cannot get that small, you are told so.'], ['How can I make a PDF smaller?', 'Open it in Compress PDF, choose a level and download. Stronger levels shrink images more.'],
       ['Will compression lower the quality?', 'Images may lose a little detail at stronger levels. Text and vector drawings stay sharp.']],
   },
   'compress-image': {
@@ -271,13 +272,25 @@ export const PAGES = {
       ['Can I convert several HEIC photos at once?', 'Yes. Add them all and each photo becomes a page of the same PDF.']],
   },
   'scan-to-pdf': {
-    kw: 'scan documents to PDF', title: t('Scan to PDF with your phone camera, free'), h1: 'Scan to PDF',
-    desc: 'Photograph paper documents with your phone and save them as one PDF. Free mobile scanner in your browser, no app to install.',
-    intro: 'Scan to PDF turns your phone into a document scanner. Take photos of receipts, forms or letters, put the pages in order and save them as a single PDF, all in the browser.',
-    steps: ['Tap Use camera and photograph each page.', 'Check the order of the pages.', 'Press Create PDF and download or share it.'],
-    why: ['No scanner app to install.', 'Several pages into one PDF.', 'Run OCR PDF afterwards to make it searchable.'],
-    faq: [['How do I scan a document with my phone?', 'Open Scan to PDF in your phone\'s browser, tap Use camera, photograph each page and create the PDF.'],
-      ['Can I make the scan searchable?', 'Yes. Open the scanned PDF in OCR PDF to add searchable text.']],
+    kw: 'scan documents to PDF', title: t('Scan to PDF free: finds the page by itself'), h1: 'Scan to PDF',
+    desc: 'Free phone scanner in your browser. It finds the page, straightens it, removes shadows and puts both sides of an ID on one page. No app, no upload.',
+    intro: 'Scan to PDF turns your phone into a real document scanner. Point the camera at a page: the edges are found by themselves, the picture is taken when you hold still, and the page comes out flat, white and free of shadows. Everything happens on your phone.',
+    steps: ['Press Open the camera and point it at the page.', 'Hold still. The picture is taken for you, then turn to the next page.', 'Check the corners and the look, then press Save PDF.'],
+    why: ['Finds the page and straightens it, even at an angle.', 'Takes shadows away and makes the paper white.', 'ID card mode: front and back on one page, at real size.', 'Can make the words searchable in English and French.'],
+    faq: [['How do I scan a document with my phone?', 'Open Scan to PDF in your phone\'s browser, press Open the camera and point it at the page. The edges are found and the picture is taken by itself. There is no app to install.'],
+      ['How do I scan both sides of an ID card on one page?', 'Press Scan an ID card, scan the front, turn the card over and scan the back. Both sides are placed on one page.'],
+      ['Are my scans uploaded?', 'No. The page is found, straightened and cleaned on your own device.'],
+      ['Can I use photos I already took?', 'Yes. Press Add photos. The page is found in each photo in the same way.']],
+  },
+  'paperwork-pack': {
+    kw: 'put application documents in one PDF', title: t('Paperwork pack for rental, visa and job papers'), h1: 'Paperwork pack',
+    desc: 'A free checklist for rental, immigration, job and school papers. Scan or add each document and get files that fit the upload limit. Nothing is uploaded.',
+    intro: 'Paperwork pack helps you get all the papers for an application together. Pick a checklist, then scan or add each document, over several days if you need to. When everything is there, you get neatly named files in the right order, each one small enough for the site you are sending them to.',
+    steps: ['Choose a checklist: rental, immigration, job, school, claim or your own.', 'Scan or add the document for each line.', 'Set the size limit and press Make my files.'],
+    why: ['Shows what is ready and what is missing.', 'Shrinks the files to fit limits such as 2, 4 or 5 MB.', 'One file for everything, or a separate file for each line.', 'Stays on your device, and you can carry on later.'],
+    faq: [['Is my paperwork uploaded?', 'No. The pack stays in this browser on your own device. It is deleted if you do not touch it for 30 days, or when you delete it yourself.'],
+      ['What size do immigration uploads need to be?', 'Limits depend on the account you use and can change, so go by the number on your upload page. The pack starts at 4 MB for each file and you can change it. PDFMoosie is not connected to the Government of Canada.'],
+      ['Can I add photos?', 'Yes. The page in each photo is found, straightened and cleaned, then added as a PDF page.']],
   },
   'word-to-pdf': {
     kw: 'convert Word to PDF', title: t('Word to PDF converter online free, no upload'), h1: 'Word to PDF',
@@ -402,7 +415,7 @@ export const RELATED = {
   'add-page-numbers-to-pdf': ['add-header-and-footer-to-pdf', 'add-watermark-to-pdf', 'merge-pdf', 'organize-pdf'], 'add-header-and-footer-to-pdf': ['add-page-numbers-to-pdf', 'add-watermark-to-pdf', 'edit-pdf', 'merge-pdf'],
   'redact-pdf': ['remove-pdf-metadata', 'protect-pdf', 'flatten-pdf', 'edit-pdf'], 'compress-pdf': ['compress-image', 'compress-word-powerpoint-excel', 'merge-pdf', 'split-pdf'],
   'ocr-pdf': ['pdf-to-text', 'scan-to-pdf', 'compress-pdf', 'edit-pdf'], 'flatten-pdf': ['fill-pdf-form', 'sign-pdf', 'protect-pdf', 'compress-pdf'],
-  'jpg-to-pdf': ['scan-to-pdf', 'merge-pdf', 'compress-pdf', 'pdf-to-jpg'], 'scan-to-pdf': ['ocr-pdf', 'jpg-to-pdf', 'compress-pdf', 'merge-pdf'],
+  'jpg-to-pdf': ['scan-to-pdf', 'merge-pdf', 'compress-pdf', 'pdf-to-jpg'], 'scan-to-pdf': ['paperwork-pack', 'ocr-pdf', 'jpg-to-pdf', 'compress-pdf'], 'paperwork-pack': ['scan-to-pdf', 'compress-pdf', 'redact-pdf', 'merge-pdf'],
   'text-to-pdf': ['jpg-to-pdf', 'merge-pdf', 'add-page-numbers-to-pdf', 'pdf-to-text'], 'pdf-to-jpg': ['pdf-to-png', 'jpg-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'],
   'pdf-to-text': ['ocr-pdf', 'pdf-to-jpg', 'pdf-to-powerpoint', 'text-to-pdf'], 'pdf-to-powerpoint': ['pdf-to-jpg', 'pdf-to-text', 'compress-pdf', 'merge-pdf'],
   'protect-pdf': ['unlock-pdf', 'redact-pdf', 'remove-pdf-metadata', 'sign-pdf'], 'remove-pdf-metadata': ['redact-pdf', 'protect-pdf', 'flatten-pdf', 'compress-pdf'],
@@ -411,3 +424,4 @@ export const RELATED = {
 };
 for (const s of ['png-to-pdf', 'webp-to-pdf', 'gif-to-pdf', 'bmp-to-pdf', 'tiff-to-pdf', 'heic-to-pdf']) RELATED[s] = ['jpg-to-pdf', 'scan-to-pdf', 'merge-pdf', 'compress-pdf'];
 RELATED['pdf-to-png'] = ['pdf-to-jpg', 'png-to-pdf', 'pdf-to-powerpoint', 'compress-pdf'];
+Object.assign(PAGES, PAGES2); Object.assign(RELATED, RELATED2);

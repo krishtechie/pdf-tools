@@ -1,6 +1,6 @@
 // The file-in, file-out tools. Each export mounts itself into a container.
 import { PDFLib, UserError, el, btn, field, select, fileTool, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
-  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows, openPdfjs, ocrWorker } from './core.js';
+  pageView, viewToPdf, hexRgb, canEncode, stripMetadata, baseName, pad, parseRanges, pagesFromInput, fmtSize, loadScript, vendorUrl, icon, toast, signDoc, savingRows, openPdfjs, ocrWorker, t } from './core.js';
 
 import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
@@ -305,39 +305,46 @@ async function recompressImages(doc, { q, max }, prog) {
     try { const d = o.dict.clone(); d.delete(N('Length')); const z = window.pako ? window.pako.deflate(o.contents) : null; if (z && z.length < o.contents.length * 0.9) { d.set(N('Filter'), N('FlateDecode')); ctx.assign(ref, PDFRawStream.of(d, z)); } } catch { /* leave it */ }
   }
 }
+async function asPictures(f, dpi, q, sub) { // every page becomes one picture: the last resort, because the words can no longer be selected
+  const out = await PDFDocument.create();
+  for (let n = 1; n <= f.pages; n++) { sub(n / f.pages, `Page ${n} of ${f.pages}`); const r = await renderPage(f.pdf, n, { scale: dpi / 72, maxPixels: 9e6 }), img = await out.embedJpg(await blobBytes(await canvasBlob(r.canvas, 'image/jpeg', q))); out.addPage([r.vw, r.vh]).drawImage(img, { x: 0, y: 0, width: r.vw, height: r.vh }); r.canvas.width = 0; }
+  return saveDoc(out);
+}
+async function lighter(f, level, sub) { const doc = await libLoad(f); await loadScript(vendorUrl('pako.min.js')); await recompressImages(doc, level, sub); return saveDoc(doc); }
+// Makes a PDF fit under a size in bytes, giving up as little quality as it can: pictures first, whole pages as pictures only if that is not enough.
+export async function fitUnder(f, limit, sub = () => {}) {
+  if (f.size <= limit) return { blob: new Blob([f.bytes], { type: 'application/pdf' }), fits: true, how: 'same' };
+  let best = null; const keep = (blob, how) => { if (!best || blob.size < best.blob.size) best = { blob, how }; return blob.size <= limit; };
+  const soft = [{ q: 0.82, max: 2600 }, { q: 0.7, max: 1900 }, { q: 0.58, max: 1500 }, { q: 0.46, max: 1150 }, { q: 0.36, max: 900 }];
+  for (const [i, l] of soft.entries()) { const blob = await lighter(f, l, (fr, m) => sub((i + (fr || 0)) / 9, m)); if (keep(blob, 'pictures')) return { ...best, fits: true }; if (i === 1 && blob.size > limit * 6) break; if (i && blob.size > f.size * 0.97) break; }
+  for (const [i, [dpi, q]] of [[150, 0.62], [120, 0.5], [100, 0.42], [80, 0.34]].entries()) if (keep(await asPictures(f, dpi, q, (fr, m) => sub((5 + i + fr) / 9, m)), 'pages')) return { ...best, fits: true };
+  return { ...best, fits: false };
+}
 export function compress(root) {
-  let level;
+  let level, limit = 0, own;
   fileTool(root, {
     multiple: true, action: 'Compress',
     options() {
       level = select([['low', 'Light: best quality'], ['medium', 'Recommended: good quality, smaller file'], ['high', 'Strong: lower image quality'], ['flat', 'Maximum: pages become images (text no longer selectable)']], 'medium');
-      return grid(field('Compression level', level, 'Works best on scans and image-heavy PDFs. Text-only PDFs are already small.'));
+      const lvl = field('Compression level', level, 'Works best on scans and image-heavy PDFs. Text-only PDFs are already small.'); own = number('', 0.05, 500, 'any'); own.placeholder = 'MB'; own.setAttribute('aria-label', 'Your own size in MB');
+      const chips = [[0, 'Any size'], [1, '1 MB'], [2, '2 MB'], [4, '4 MB'], [5, '5 MB'], [10, '10 MB'], [-1, 'Other']].map(([v, n]) => el('button', { type: 'button', class: 'size-chip', 'aria-pressed': String(v === 0), text: n, onclick: () => set(v) }));
+      const set = (v) => { limit = v; chips.forEach((c, i) => c.setAttribute('aria-pressed', String([0, 1, 2, 4, 5, 10, -1][i] === v))); lvl.hidden = v !== 0; own.hidden = v !== -1; if (v === -1) own.focus(); }; const box = el('div', { class: 'size-row' }, chips, own); set(limit);
+      return el('div', {}, el('div', { class: 'field', role: 'group', 'aria-label': t('Must be smaller than') }, el('span', { class: 'field-label', text: 'Must be smaller than' }), box, el('span', { class: 'field-hint', text: 'Pick the limit of the site you are uploading to. The quality is lowered only as much as needed.' })), grid(lvl));
     },
     async run(files, prog) {
-      const results = []; let before = 0, after = 0;
+      const mb = limit === -1 ? parseFloat(String(own.value).replace(',', '.')) : limit; if (limit === -1 && !(mb > 0)) throw new UserError('Type the size in MB, for example 3.');
+      const results = [], missed = []; let before = 0, after = 0, flat = 0;
       for (const [i, f] of files.entries()) {
-        const sub = (fr, msg) => prog((i + (fr || 0)) / files.length, msg);
-        let blob;
-        if (level.value === 'flat') {
-          const out = await PDFDocument.create();
-          for (let n = 1; n <= f.pages; n++) {
-            sub(n / f.pages, `Page ${n} of ${f.pages}`);
-            const r = await renderPage(f.pdf, n, { scale: 110 / 72, maxPixels: 9e6 });
-            const img = await out.embedJpg(await blobBytes(await canvasBlob(r.canvas, 'image/jpeg', 0.6)));
-            out.addPage([r.vw, r.vh]).drawImage(img, { x: 0, y: 0, width: r.vw, height: r.vh });
-          }
-          blob = await saveDoc(out);
-        } else {
-          const doc = await libLoad(f);
-          await loadScript(vendorUrl('pako.min.js')); await recompressImages(doc, LEVELS[level.value], sub);
-          blob = await saveDoc(doc);
-        }
+        const sub = (fr, msg) => prog((i + (fr || 0)) / files.length, msg); let blob;
+        if (mb) { const r = await fitUnder(f, mb * 1e6, sub); blob = r.blob; if (!r.fits) missed.push(f.name); if (r.how === 'pages') flat++; }
+        else blob = level.value === 'flat' ? await asPictures(f, 110, 0.6, sub) : await lighter(f, LEVELS[level.value], sub);
         if (blob.size >= f.size) blob = new Blob([f.bytes], { type: 'application/pdf' });
         before += f.size; after += blob.size;
         results.push({ name: baseName(f.name) + '-compressed.pdf', blob, src: f });
       }
-      const saved = Math.round((1 - after / before) * 100);
-      return { results, zipName: 'compressed.zip', decorate: (view) => savingRows(view, results), note: saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : 'This file is already well optimized, so it could not be made smaller at this level.' };
+      const saved = Math.round((1 - after / before) * 100), note = [saved > 0 ? `${saved}% smaller: ${fmtSize(before)} down to ${fmtSize(after)}.` : mb ? 'It was already small enough.' : 'This file is already well optimized, so it could not be made smaller at this level.'];
+      if (mb && !missed.length) note.push(files.length > 1 ? `Every file fits under ${mb} MB.` : `It fits under ${mb} MB.`); if (missed.length) note.push(`This is as small as it goes, and still over ${mb} MB. Try splitting it into two files.`); if (flat) note.push('To fit, the pages were turned into pictures, so the words can no longer be selected.');
+      return { results, zipName: 'compressed.zip', decorate: (view) => savingRows(view, results), note: note.map((n) => t(n)).join(' ') };
     },
   });
 }

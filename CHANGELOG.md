@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.1, December 25, 2026
+**Latest:** v8.2.2, December 25, 2026
 
 ## December 2026
+
+### v8.2.2 · Dec 25
+
+- A hidden check page runs all the tools with sample files, so every release can be tested on a real phone.
 
 ### v8.2.1 · Dec 25
 

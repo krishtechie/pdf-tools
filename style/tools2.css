@@ -23,3 +23,6 @@
 .file-about p,.ph-has dl,.ph-has p{margin:6px 0 0;font-size:14px}.ph-has dl{display:grid;gap:4px}.ph-has dl div{display:flex;flex-wrap:wrap;gap:0 8px}.ph-has dt{color:var(--muted)}.ph-has dd{margin:0;font-weight:600;overflow-wrap:anywhere}.ph-has.place dl div:first-child dd{color:var(--danger)}
 .file-row:has(.file-about){align-items:flex-start}.file-row:has(.file-about) .grip{margin-top:12px}
 .ls-credit[hidden]{display:none}
+/* The device check (#/check): a strip that stays on top while the tools run behind it, and the list of results. */
+.ck-strip{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--sab,0px));z-index:400;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:var(--r,14px);background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 34px rgba(8,18,44,.35)}.ck-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.ck-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:6px;font-size:14px}.ck-list li{display:flex;gap:8px;align-items:flex-start;color:var(--ink)}.ck-list li svg{flex:none;margin-top:2px}.ck-list .bad{color:var(--bad-t);font-weight:600}

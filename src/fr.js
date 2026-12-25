@@ -1,7 +1,10 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "A hidden check page runs all the tools with sample files, so every release can be tested on a real phone.": "Une page de vérification cachée essaie tous les outils avec des fichiers d'exemple, pour tester chaque version sur un vrai téléphone.",
+  "Check this device": "Vérifier cet appareil",
   "Enter works in every small window: type the password of a locked PDF and press Enter to open it.": "La touche Entrée fonctionne dans toutes les petites fenêtres : tapez le mot de passe d'un PDF verrouillé et appuyez sur Entrée pour l'ouvrir.",
   "The terms now say which law applies, and storage is shown in GB.": "Les conditions précisent maintenant la loi applicable, et l'espace est affiché en Go.",
+  "Tested on real devices": "Testé sur de vrais appareils",
   "Small fixes": "Petites corrections",
   "Listen to a PDF has four natural voices, in English and French. Download them once, then they work offline and nothing you read leaves your device.": "Écouter un PDF offre quatre voix naturelles, en français et en anglais. Téléchargez-les une fois, puis elles fonctionnent hors ligne et ce que vous lisez ne quitte jamais votre appareil.",
   "Deleting a saved file always asks first, from every menu.": "La suppression d'un fichier enregistré demande toujours une confirmation, dans tous les menus.",

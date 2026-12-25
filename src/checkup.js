@@ -32,7 +32,7 @@ export async function runCheck(samples, { only = null, onStep = () => {}, stoppe
   const run = async (ms) => { (await until(() => $$('.run').find((x) => seen(x) && !x.disabled), 'the main button')).click(); return finish(ms); };
   // ---- eyes
   const open = async (b, pw) => core.openPdfjs(new Uint8Array(await b.arrayBuffer()), pw), count = async (b, pw) => (await open(b, pw)).numPages;
-  const text = async (b, pw) => { const d = await open(b, pw); let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ') + '\n'; return s; };
+  const text = async (b, pw) => { const d = await open(b, pw); let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ').replace(/\s+/g, ' ') + '\n'; return s; };
   const zip = async (b) => Object.keys((await window.JSZip.loadAsync(b)).files).join(' '), pic = async (b) => { const i = await createImageBitmap(b); return [i.width, i.height]; };
   const pdfOf = (n) => async ([r]) => { const c = await count(r.blob); ok(c === n, `${c} pages, not ${n}`); return `${c} page${c > 1 ? 's' : ''}`; }, says = (re) => async ([r]) => { const t = await text(r.blob); ok(re.test(t), 'words missing in the new file'); return 'words are there'; };
   const go = (f, check, steps) => ({ f, check, steps }), made = new Map(), screen = (sel, re) => async () => { const n = await until(() => $$(sel).find((x) => re.test(x.innerText)), 'the answer', 40000); return n.innerText.trim().split('\n')[0].slice(0, 60); };
@@ -101,7 +101,7 @@ async function go(from = null) {
     if (from) { const all = from.all, done = new Set(before.map((r) => r.id)), todo = all.filter((x) => !done.has(x)); only = [...new Set([...todo.map((x) => NEEDS[x]).filter(Boolean), ...todo])]; }
     const rows = await runCheck(m, { only, stopped: () => stop, note: (now, out) => { try { keep(KEY, JSON.stringify({ now, all: from?.all || ALL, rows: [...before, ...out], falls, t0 })); } catch { /* storage full or off */ } },
       onStep: (id, row, i, n) => { if (row && !row.ok) bad++; const had = 89 - n > 0 && from ? 89 - n : 0; say.textContent = `${had + i} of ${had + n}${bad ? `, ${bad} with a problem` : ''}: ${id}`; fill.style.width = Math.round((had + i) / (had + n) * 100) + '%'; } });
-    const seen = new Map([...before, ...rows].map((r) => [r.id, r])); last = { rows: [...seen.values()], falls, secs: Math.round((Date.now() - t0) / 1000) };
+    const seen = new Map([...before, ...rows].map((r) => [r.id, r])); last = { jpg: (await core.jpgQuality(0.7)).toFixed(2), rows: [...seen.values()], falls, secs: Math.round((Date.now() - t0) / 1000) };
   } catch (e) { core.toast(e); location.hash = '#/check'; }
   try { sessionStorage.removeItem(KEY); } catch { /* storage off */ } strip.remove(); busy = false; dispatchEvent(new Event('pdfmoosie:checked'));
 }
@@ -114,7 +114,7 @@ export function checkPage(root) {
   const draw = () => { const bad = last ? last.rows.filter((r) => !r.ok) : [];
     body.replaceChildren(el('div', { class: 'panel ck' }, lang() === 'en' ? null : el('p', { class: 'notice', text: 'This check works in English only. Switch the language first.' }),
       last ? el('h2', { text: `${last.rows.length - bad.length} of ${last.rows.length} tools work here` }) : null, last?.falls.length ? el('p', { class: 'notice', text: `The page reloaded by itself ${last.falls.length === 1 ? 'once' : last.falls.length + ' times'}, at: ${last.falls.join(', ')}` }) : null,
-      el('p', { class: 'muted', text: last ? `${last.secs} seconds, ${innerWidth} x ${innerHeight}, version ${RELEASES[0].v}` : 'Runs every tool on this device with small made-up files and checks what comes out. It takes one to three minutes. Keep this page open. Nothing is saved or sent, and your own files are not touched.' }),
+      el('p', { class: 'muted', text: last ? `${last.secs} seconds, ${innerWidth} x ${innerHeight}, version ${RELEASES[0].v}, picture quality 0.70 saved as ${last.jpg}` : 'Runs every tool on this device with small made-up files and checks what comes out. It takes one to three minutes. Keep this page open. Nothing is saved or sent, and your own files are not touched.' }),
       el('div', { class: 'row' }, btn(last ? 'Run again' : 'Start', { class: 'primary big', onclick: () => go() })),
       last ? el('ul', { class: 'ck-list' }, [...bad, ...last.rows.filter((r) => r.ok)].map((r) => el('li', { class: r.ok ? '' : 'bad' }, core.icon(r.ok ? 'circle-check' : 'circle-alert', 16), el('span', {}, el('b', { text: r.id }), document.createTextNode(` ${r.note} (${(r.ms / 1000).toFixed(1)} s)`))))) : null)); };
   draw(); const on = () => { if (body.isConnected) draw(); else removeEventListener('pdfmoosie:checked', on); }; addEventListener('pdfmoosie:checked', on);

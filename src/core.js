@@ -247,8 +247,10 @@ export async function libLoad(d) {
   }
 }
 
-export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6, hideForms = false } = {}) {
-  const page = await pdf.getPage(n);
+// Drawing a page clears its pictures from memory when it is done. Anything that wants to read those pictures itself waits for drawing to finish first,
+// or a quick tap right after choosing a file finds none.
+const drawing = new WeakMap(); export const drawn = (page) => Promise.race([drawing.get(page) || null, new Promise((r) => setTimeout(r, 5000))]);
+async function drawPage(page, { scale, width, maxPixels = 6e6, hideForms = false } = {}) {
   const base = page.getViewport({ scale: 1 });
   let s = scale ?? width / base.width;
   if (base.width * base.height * s * s > maxPixels) s = Math.sqrt(maxPixels / (base.width * base.height));
@@ -263,9 +265,29 @@ export async function renderPage(pdf, n, { scale, width, maxPixels = 6e6, hideFo
   page.cleanup();
   return { canvas: c, scale: s, vw: base.width, vh: base.height };
 }
+export async function renderPage(pdf, n, how) {
+  const page = await pdf.getPage(n), job = drawPage(page, how); drawing.set(page, Promise.allSettled([drawing.get(page), job])); return job;
+}
 
-export const canvasBlob = (c, type = 'image/jpeg', q = 0.9) =>
-  new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Image export failed'))), type, q));
+const toBlob = (c, type, q) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Image export failed'))), type, q));
+// "Quality 0.7" does not mean the same everywhere: Safari on iPhone and Mac saves far bigger JPGs than Chrome and Firefox at the same number, so compressing hardly
+// made anything smaller there. A small test picture, the same on every device, is saved once and compared with the size it should have; the number is then corrected.
+const JPG_SIZE = [[0.2, 2540], [0.3, 3679], [0.4, 4847], [0.45, 5468], [0.5, 5956], [0.6, 7151], [0.66, 8162], [0.7, 9125], [0.75, 10643], [0.8, 13091], [0.82, 14378], [0.85, 16700], [0.88, 19833], [0.9, 22555], [0.92, 25236], [0.95, 32080]];
+let testPicture = null; const jpgFixed = new Map();
+function drawTest() {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), d = g.createImageData(n, n), p = d.data; let r = 7;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { r = (r * 16807) % 2147483647; const s = (r % 25) - 12, i = (y * n + x) * 4, e = ((x >> 5) + (y >> 6)) % 3 * 22; p[i] = 120 + 70 * Math.sin(x / 23 + y / 61) + e + s; p[i + 1] = 118 + 60 * Math.sin(x / 41 - y / 29) + e + s; p[i + 2] = 110 + 64 * Math.cos(x / 57 + y / 19) - e + s; p[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+}
+export function jpgQuality(q) {
+  if (!(q >= 0.2 && q <= 0.95)) return q; const key = Math.round(q * 100); if (jpgFixed.has(key)) return jpgFixed.get(key);
+  const job = (async () => { try {
+    const k = JPG_SIZE.findIndex(([a]) => a >= q), [q1, s1] = JPG_SIZE[k], [q0, s0] = JPG_SIZE[Math.max(0, k - 1)], want = q1 === q0 ? s1 : s0 + (s1 - s0) * (q - q0) / (q1 - q0); testPicture ||= drawTest();
+    const size = async (v) => (await toBlob(testPicture, 'image/jpeg', v)).size, now = await size(q); if (now > want * 0.85 && now < want * 1.15) return q;
+    let lo = 0.02, hi = 1; for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if ((await size(mid)) > want) hi = mid; else lo = mid; } return (lo + hi) / 2;
+  } catch { return q; } })(); jpgFixed.set(key, job); return job;
+}
+export const canvasBlob = async (c, type = 'image/jpeg', q = 0.9) => toBlob(c, type, type === 'image/jpeg' ? await jpgQuality(q) : q);
 
 export async function blobBytes(blob) { return new Uint8Array(await blob.arrayBuffer()); }
 

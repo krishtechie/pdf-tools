@@ -1,6 +1,6 @@
 // Reads a PDF page the way a person does: lines, paragraphs, headings, lists, tables, columns and pictures.
 // Word, Excel, EPUB, Markdown, listening and bookmarks are all built on this.
-import { pdfjs, renderPage, canvasBlob, ocrWorker } from './core.js';
+import { drawn, pdfjs, renderPage, canvasBlob, ocrWorker } from './core.js';
 
 // How much of a page is covered with anything at all, leaving out its outer edge.
 export const inkOf = (c) => { const { width: w, height: h } = c, d = c.getContext('2d').getImageData(0, 0, w, h).data, x0 = Math.round(w * 0.04), y0 = Math.round(h * 0.04), g = []; for (let y = y0; y < h - y0; y++) for (let x = x0; x < w - x0; x++) { const i = (y * w + x) * 4; g.push(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11); } const s = [...g].sort((a, b) => a - b), paper = s[s.length >> 1]; return g.filter((v) => Math.abs(v - paper) > 45).length / g.length; };
@@ -10,7 +10,7 @@ export const mult = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b
 export async function pictureBlob(c) { const d = c.getContext('2d').getImageData(0, 0, Math.min(200, c.width), Math.min(200, c.height)).data, seen = new Set(); let clear = false; for (let i = 0; i < d.length; i += 16) { if (d[i + 3] < 250) clear = true; seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); } const b = await canvasBlob(c, clear || seen.size < 300 ? 'image/png' : 'image/jpeg', 0.9); c.width = c.height = 0; return b; }
 // The pictures on a page with where they sit, as canvases.
 export async function picturesOn(pdf, n, { min = 24 } = {}) {
-  const { OPS } = await pdfjs(), page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 }), { fnArray: fn, argsArray: ar } = await page.getOperatorList(), out = []; let m = vp.transform.slice(); const st = [];
+  const { OPS } = await pdfjs(), page = await pdf.getPage(n); await drawn(page); const vp = page.getViewport({ scale: 1 }), { fnArray: fn, argsArray: ar } = await page.getOperatorList(), out = []; let m = vp.transform.slice(); const st = [];
   const get = (id) => new Promise((ok) => { const store = String(id).startsWith('g_') ? page.commonObjs : page.objs; const to = setTimeout(() => ok(null), 4000); try { store.get(id, (v) => { clearTimeout(to); ok(v); }); } catch { clearTimeout(to); ok(null); } });
   for (let i = 0; i < fn.length; i++) {
     if (fn[i] === OPS.save) st.push(m); else if (fn[i] === OPS.restore) m = st.pop() || m; else if (fn[i] === OPS.transform) m = mult(m, ar[i]);

@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.4, December 25, 2026
+**Latest:** v8.2.5, December 25, 2026
 
 ## December 2026
+
+### v8.2.5 · Dec 25
+
+- On iPhone, iPad and Safari, compressing makes files properly smaller now. Scans and photos saved as PDF are smaller too.
 
 ### v8.2.4 · Dec 25
 

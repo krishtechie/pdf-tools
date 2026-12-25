@@ -2,9 +2,19 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.0.2, December 25, 2026
+**Latest:** v9.11, December 31, 2026
 
 ## December 2026
+
+### v9.11 · Dec 31
+
+- Test release.
+
+### v8.1 · Dec 25
+
+- Listen to a PDF has four natural voices, in English and French. Download them once, then they work offline and nothing you read leaves your device.
+- Deleting a saved file always asks first, from every menu.
+- The phone menu is easy to read in dark mode, and buttons share one look everywhere.
 
 ### v8.0.2 · Dec 25
 

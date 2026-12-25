@@ -11,7 +11,7 @@ import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
 import { watchFields } from './check.js';
-import { parseRanges, openPdfjs, renderPage, picGet, picPut, picKeep, engine, canTick } from './core.js';
+import { sureToDelete, parseRanges, openPdfjs, renderPage, picGet, picPut, picKeep, engine, canTick } from './core.js';
 import { finish, decorate } from './feel.js';
 import { when } from './season-dates.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
@@ -346,7 +346,7 @@ function filesPage() {
     bulk.hidden = !chosen.length;
     bulk.replaceChildren(el('strong', {}, document.createTextNode(chosen.length === 1 ? t('1 file selected') : t(`${chosen.length} files selected`))),
       btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { if (chosen.length === 1) download(await getFile(chosen[0]), chosen[0].name); else { const files = [], seen = new Map(); for (const x of chosen) { const k = seen.get(x.name) || 0; seen.set(x.name, k + 1); files.push({ name: k ? x.name.replace(/(\.[^.]+)?$/, ` (${k + 1})$1`) : x.name, blob: await getFile(x) }); } download(await zipFiles(files), 'pdfmoosie-files.zip'); } } catch (e) { toast(e); } } }),
-      btn('Delete', { class: 'ghost danger', icon: 'trash-2', onclick: async () => { const ok = await modal(chosen.length === 1 ? 'Delete 1 file?' : `Delete ${chosen.length} files?`, el('p', { class: 'muted', text: 'Files in your account are deleted for good. Files on this device are removed from the list.' }), [{ label: 'Cancel' }, { label: 'Delete', primary: true, value: () => true }]); if (!ok) return;
+      btn('Delete', { class: 'ghost danger', icon: 'trash-2', onclick: async () => { const ok = await modal(chosen.length === 1 ? 'Delete 1 file?' : `Delete ${chosen.length} files?`, el('p', { class: 'muted', text: 'Files in your account are deleted for good. Files on this device are removed from the list.' }), [{ label: 'Cancel' }, { label: 'Delete', danger: true, value: () => true }]); if (!ok) return;
         let n = 0; for (const x of chosen) { try { await x.del(); st.items = st.items.filter((y) => y !== x); n++; } catch (e) { toast(e); } } st.sel.clear(); draw(); if (n) toast(n === 1 ? '1 file deleted.' : `${n} files deleted.`, 'ok'); } }),
       el('button', { type: 'button', class: 'linkbtn', text: 'Clear selection', onclick: () => { st.sel.clear(); draw(); } }));
     const empty = !st.ready ? 'Loading your files…' : st.items.length ? 'No files match.' : 'No files yet. Use any tool and the result shows up here. Press the cloud button on a result to keep it in your account.';
@@ -369,7 +369,7 @@ function filesPage() {
               item('Rename', 'pencil', async () => { const n = await askName(x.name); if (!n) return; x.name = await x.rename(n); draw(); toast('File renamed.', 'ok'); }, 'rename'),
               x.kind === 'cloud' ? item('Keep for…', 'clock', () => keepFor(x), 'keep') : item('Save to my account', 'cloud-upload', async () => { const j = await uploadDoc(await getFile(x)); toast(j.duplicate ? 'This file is already in your saved documents.' : 'Uploaded to your account.', j.duplicate ? 'info' : 'ok'); load(); }, 'to-cloud'),
               el('div', { class: 'umenu-sep' }),
-              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null))); rowEl._item = x; return rowEl;
+              item(x.kind === 'cloud' ? 'Delete' : 'Remove', 'trash-2', async () => { if (x.kind === 'cloud' && !(await sureToDelete(x.name))) return; await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); }, 'umenu-out danger')) : null))); rowEl._item = x; return rowEl;
     }) : [el('p', { class: 'muted f-empty', text: empty })]),
       list.length > st.shown ? el('button', { type: 'button', class: 'linkbtn more', text: `Show ${Math.min(8, list.length - st.shown)} more`, onclick: () => { st.shown += 8; draw(); } }) : null].filter(Boolean));
     swipeable();
@@ -383,7 +383,7 @@ function filesPage() {
       row.append(el('div', { class: 'f-swipe', 'aria-hidden': 'true' },
         el('button', { type: 'button', class: 'sw-share', tabindex: '-1', onclick: (e) => { e.stopPropagation(); share(x).catch((er) => toast(er)); } }, icon('share-2', 18), el('span', { text: 'Share' })),
         el('button', { type: 'button', class: 'sw-del', tabindex: '-1', onclick: async (e) => { e.stopPropagation();
-          if (x.kind === 'cloud' && !(await modal('Delete this file?', el('p', { class: 'muted' }, document.createTextNode(x.name + ' is deleted from your account for good.')), [{ label: 'Cancel' }, { label: 'Delete', primary: true, value: () => true }]))) { row.style.transform = ''; return; }
+          if (x.kind === 'cloud' && !(await sureToDelete(x.name))) { row.style.transform = ''; return; }
           try { await x.del(); st.items = st.items.filter((y) => y !== x); draw(); toast(x.kind === 'cloud' ? 'Deleted from your account.' : 'Removed from this device.', 'ok'); } catch (er) { toast(er); } } }, icon('trash-2', 18), el('span', { text: x.kind === 'cloud' ? 'Delete' : 'Remove' }))));
       let sx = 0, sy = 0, dx = 0, on = false;
       row.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; on = null; rows.querySelectorAll('.frow.swiped').forEach((r) => { if (r !== row) { r.classList.remove('swiped'); r.style.transform = ''; } }); }, { passive: true });

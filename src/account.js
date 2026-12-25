@@ -1,6 +1,6 @@
 // Accounts: sign up, sign in, saved documents, synced settings and signatures, sign-in history, admin.
 // Files only reach the server when the person presses "Save to my account".
-import { el, btn, icon, field, toast, modal, UserError, fmtSize, download, recentClear, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
+import { sureToDelete, el, btn, icon, field, toast, modal, UserError, fmtSize, download, recentClear, setPending, setSaver, getSetting, themeButton, t, lang, langButton } from './core.js';
 import * as trail from './trail.js';
 import { SITE } from './config.js';
 import { privacyPage, termsPage } from './pages.js';
@@ -300,7 +300,7 @@ export async function accountPage(root) {
         btn('Download', { class: 'ghost', icon: 'download', onclick: async () => { try { download(await fetchFile(d), d.name); } catch (e) { toast(e); } } }),
         isPdf ? btn('Read', { class: 'ghost', icon: 'book-open', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/read'; } catch (e) { toast(e); } } }) : null,
         isPdf ? btn('Edit', { class: 'ghost', icon: 'square-pen', onclick: async () => { try { setPending(await fetchFile(d)); location.hash = '#/edit'; } catch (e) { toast(e); } } }) : null,
-        btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Delete ' + d.name, onclick: async () => { try { const r = await api('doc_delete', { method: 'POST', body: { id: d.id } }); row.remove(); drawUsage(r.usage); if (!docsBox.children.length) drawDocs([]); } catch (e) { toast(e); } } })));
+        btn('', { class: 'icon ghost danger', icon: 'trash-2', title: 'Delete ' + d.name, onclick: async () => { if (!(await sureToDelete(d.name))) return; try { const r = await api('doc_delete', { method: 'POST', body: { id: d.id } }); row.remove(); drawUsage(r.usage); if (!docsBox.children.length) drawDocs([]); } catch (e) { toast(e); } } })));
     return row;
   }) : [el('p', { class: 'muted', text: 'Nothing saved yet. After using any tool, press the cloud button next to Download to keep a copy here.' })]));
   drawDocs(j.docs); drawUsage(j.usage);
@@ -318,7 +318,7 @@ export async function accountPage(root) {
     card('Your data', el('p', { class: 'muted', text: 'Download everything PDFMoosie holds about your account, or delete the account and all of its saved documents.' }),
       el('div', { class: 'row gap' }, btn('Download my data', { class: 'ghost', icon: 'download', onclick: async () => { try { const r = await fetch('api/?a=export', { credentials: 'same-origin', cache: 'no-store' }); download(await r.blob(), 'pdfmoosie-account-data.json'); } catch { toast(new UserError('Your data could not be downloaded right now.')); } } }),
         btn('Delete my account', { class: 'ghost danger-btn', icon: 'trash-2', onclick: async () => {
-          const pw = u.has_password ? input('password', 'current-password') : input('email', 'off', u.email); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field(u.has_password ? 'Enter your password to confirm' : 'Type your email address to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', primary: true, value: () => pw.value || undefined }]);
+          const pw = u.has_password ? input('password', 'current-password') : input('email', 'off', u.email); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field(u.has_password ? 'Enter your password to confirm' : 'Type your email address to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', danger: true, value: () => pw.value || undefined }]);
           if (!ok) return; try { await api('delete_account', { method: 'POST', body: u.has_password ? { password: ok } : { confirm: ok } }); auth.user = null; announce(); toast('Your account and everything in it have been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
         } }))));
 }
@@ -334,7 +334,7 @@ export async function adminPage(root) {
       u.review_until > Date.now() / 1000 ? btn('Cancel', { class: 'ghost small', onclick: async () => { try { await api('admin_user_review', { method: 'POST', body: { id: u.id, cancel: 1 } }); u.review_until = 0; draw(); toast(`Review cancelled for ${u.email}.`, 'info'); } catch (e) { toast(e); } } })
         : btn('Ask to confirm', { class: 'ghost small', onclick: async () => { const ok = await modal('Ask this person to confirm?', el('p', { class: 'muted', text: `We'll email ${u.email} and ask them to press Keep my account within 48 hours. If nobody does, the account and its saved files are deleted automatically.` }), [{ label: 'Cancel' }, { label: 'Send the email', primary: true, value: () => true }]); if (!ok) return;
           try { const r = await api('admin_user_review', { method: 'POST', body: { id: u.id } }); u.review_until = r.review_until; draw(); toast(r.sent ? `Email sent to ${u.email}. Deletes in 48 hours unless they confirm.` : `Review started, but the email could not be sent to ${u.email}.`, r.sent ? 'ok' : 'info'); } catch (e) { toast(e); } } }),
-      btn('Delete', { class: 'ghost small danger', onclick: async () => { const ok = await modal('Delete this account now?', el('p', { class: 'muted', text: `${u.email} and its ${u.docs} saved file${u.docs === 1 ? '' : 's'} will be deleted. This cannot be undone.` }), [{ label: 'Cancel' }, { label: 'Delete account', primary: true, value: () => true }]); if (!ok) return;
+      btn('Delete', { class: 'ghost small danger', onclick: async () => { const ok = await modal('Delete this account now?', el('p', { class: 'muted', text: `${u.email} and its ${u.docs} saved file${u.docs === 1 ? '' : 's'} will be deleted. This cannot be undone.` }), [{ label: 'Cancel' }, { label: 'Delete account', danger: true, value: () => true }]); if (!ok) return;
         try { await api('admin_user_delete', { method: 'POST', body: { id: u.id } }); j.users = j.users.filter((x) => x !== u); box.closest('tr')?.remove(); toast(`${u.email} was deleted.`, 'ok'); } catch (e) { toast(e); } } })); };
     draw(); return box; };
   let j; const load = async () => { j = await api('admin_overview'); };

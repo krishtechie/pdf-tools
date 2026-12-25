@@ -41,6 +41,12 @@
   AddType application/wasm .wasm
   AddType font/woff2 .woff2
 </IfModule>
+# The natural voices live in a numbered folder that never changes, so browsers and the delivery network may keep them for good.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(bin|mp3)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
 # The OCR data file is already gzipped; serve it as-is.
 <FilesMatch "\.traineddata\.gz$">
   <IfModule mod_headers.c>
@@ -59,5 +65,5 @@ RedirectMatch 404 ^/extension/
 # Release markers are for the server's own use.
 RedirectMatch 404 ^/zz-release/
 # Files for the GitHub page only.
-RedirectMatch 404 ^/(\.github/|CHANGELOG\.md|CONTRIBUTING\.md|SECURITY\.md|README\.md|LICENSE)
+RedirectMatch 404 ^/(\.github/|CHANGELOG\.md|CONTRIBUTING\.md|SECURITY\.md|DESIGN\.md|README\.md|LICENSE)
 Options -Indexes

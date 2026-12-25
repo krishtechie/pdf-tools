@@ -27,6 +27,7 @@ switch ("$method $a") {
 
     case 'POST signup':
         $in = body(); $email = clean_email($in['email'] ?? ''); $pass = clean_password($in['password'] ?? '');
+        if (clean_name($in['first_name'] ?? '') === '' || clean_name($in['last_name'] ?? '') === '') fail('Please type your first and last name.', 400, 'no_name');
         limit('signup', client_ip(), 8, 3600);
         if (throwaway_email($email)) { sec_log('warn', 'Sign-up refused: throwaway or automated email', null, $email); fail('Please use your regular email address. Temporary and automated mailboxes cannot be used for an account.', 400, 'throwaway_email'); }
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();

@@ -6,7 +6,7 @@ import { routeOf } from './routes.js';
 const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
 const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
 const num = (input, def, min, max) => { const v = parseFloat(input.value); return Math.min(max, Math.max(min, Number.isFinite(v) ? v : def)); };
-const text = (ph, val = '') => el('input', { class: 'input', type: 'text', placeholder: ph, value: val });
+const text = (ph, val = '') => el('input', { class: 'input', type: 'text', placeholder: ph, value: val, ...(/^All pages$|^e\.g\. 1-3/.test(ph) ? { 'data-pages': '' } : {}) });
 const number = (val, min, max, step = 1) => el('input', { class: 'input', type: 'number', value: val, min, max, step, inputMode: 'decimal' });
 const color = (val) => el('input', { class: 'input color', type: 'color', value: val });
 const check = (label, on) => { const c = el('input', { type: 'checkbox', checked: on }); return { node: el('label', { class: 'check' }, c, el('span', { text: label })), input: c }; };
@@ -154,7 +154,7 @@ export function watermark(root) {
     action: 'Add watermark',
     options() {
       kind = select([['text', 'Text'], ['image', 'Image']], 'text');
-      txt = text('Watermark text', 'CONFIDENTIAL'); size = number(54, 6, 300); col = color('#c81e1e');
+      txt = text('Watermark text', 'CONFIDENTIAL'); txt.need = 'Type the words for the watermark.'; size = number(54, 6, 300); col = color('#c81e1e');
       opacity = number(25, 5, 100, 5); angle = select([['45', 'Diagonal'], ['0', 'Horizontal'], ['90', 'Vertical']], '45');
       layout = select([['center', 'Centre of page'], ['tile', 'Repeated across page']], 'center'); range = text('All pages');
       imgPick = el('input', { class: 'input', type: 'file', accept: 'image/png,image/jpeg', onchange: () => { imgFile = imgPick.files[0] || null; } });
@@ -206,7 +206,7 @@ export function pageNumbers(root) {
     options() {
       pos = select([['bc', 'Bottom centre'], ['br', 'Bottom right'], ['bl', 'Bottom left'], ['tc', 'Top centre'], ['tr', 'Top right'], ['tl', 'Top left']], 'bc');
       fmt = select([['{n}', '1'], ['Page {n}', 'Page 1'], ['{n} / {t}', '1 / 10'], ['Page {n} of {t}', 'Page 1 of 10']], '{n}');
-      start = number(1, 0, 99999); size = number(11, 6, 48); margin = number(28, 6, 150); col = color('#1f2937'); range = text('All pages');
+      start = number(1, 0, 99999); start.inputMode = 'numeric'; size = number(11, 6, 48); margin = number(28, 6, 150); col = color('#1f2937'); range = text('All pages');
       return grid(field('Position', pos), field('Format', fmt), field('First number', start), field('Font size', size), field('Margin from edge (pt)', margin), field('Colour', col),
         field('Pages to number', range, 'Leave empty for all. Use 2- to skip a cover page.'));
     },
@@ -356,7 +356,7 @@ export function protect(root) {
     action: 'Protect PDF',
     options() {
       p1 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Password' });
-      p2 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Repeat password' });
+      p2 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Repeat password' }); p1.need = 'Choose a password.'; p2.need = 'Type the password again.'; p2.rule = (v) => (v === p1.value ? '' : 'The two passwords do not match.');
       print = check('Allow printing', true); copy = check('Allow copying text', true); edit = check('Allow editing', false);
       return el('div', {}, grid(field('Password', p1), field('Repeat password', p2)), el('div', { class: 'checks' }, print.node, copy.node, edit.node),
         el('p', { class: 'muted', text: 'Uses AES-256 encryption. There is no way to recover a forgotten password, so keep it somewhere safe.' }));

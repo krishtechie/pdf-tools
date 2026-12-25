@@ -75,6 +75,8 @@ export function btn(label, opts = {}) {
 }
 
 export function field(label, control, hint) {
+  // Nothing takes endless text. Fields with a limit of their own keep it.
+  if (control instanceof HTMLInputElement && /^(text|email|password|search|url|tel)$/.test(control.type) && control.maxLength < 0) control.maxLength = control.type === 'email' ? 254 : control.type === 'password' ? 127 : 500;
   return el('label', { class: 'field' }, el('span', { class: 'field-label', text: label }), control, hint ? el('span', { class: 'field-hint', text: hint }) : null);
 }
 
@@ -100,7 +102,7 @@ export function modal(title, content, actions, bind) {
     const close = (v) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') close(null); };
     const foot = el('div', { class: 'modal-foot' });
-    for (const a of actions) foot.append(btn(a.label, { class: a.primary ? 'primary' : 'ghost', onclick: () => { const v = a.value ? a.value() : null; if (v !== undefined) close(v); } }));
+    for (const a of actions) foot.append(btn(a.label, { class: a.primary ? 'primary' : 'ghost', onclick: async (e) => { let v = a.value ? a.value() : null; if (v?.then) { const b = e.currentTarget; b.disabled = true; try { v = await v; } finally { b.disabled = false; } } if (v !== undefined) close(v); } }));
     // The title and a close button stay at the top and the buttons at the bottom; only the middle scrolls, so a long window never hides its way out.
     const head = el('div', { class: 'modal-head' }, el('h3', { text: title }), btn('', { class: 'icon ghost modal-x', icon: 'x', title: 'Close', onclick: () => close(null) }));
     const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, el('div', { class: 'modal-body' }, content), foot);
@@ -115,10 +117,11 @@ export function modal(title, content, actions, bind) {
 }
 
 function askPassword(name, retry) {
-  const input = el('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: 'Password' });
+  const input = el('input', { class: 'input', type: 'password', autocomplete: 'off' });
   const body = el('div', {},
-    el('p', { class: 'muted', text: `"${name}" is password protected. Enter its password to open it. The password stays on this device.` }), input,
+    el('p', { class: 'muted', text: `"${name}" is password protected. Enter its password to open it. The password stays on this device.` }), field('Password', input),
     retry ? el('p', { class: 'pw-wrong', role: 'alert' }, icon('circle-alert', 18), el('span', { text: 'That password did not work. Check capital letters and try again.' })) : null);
+  input.need = 'Type the password of this file.';
   if (retry) { input.classList.add('bad'); input.setAttribute('aria-invalid', 'true'); input.addEventListener('input', () => { input.classList.remove('bad'); input.removeAttribute('aria-invalid'); }); }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.parentElement.querySelector('.btn.primary').click(); });
   return modal('Password required', body, [
@@ -631,7 +634,7 @@ export function fileTool(root, cfg) {
   const st = { files: [], options: null };
   const body = el('div', { class: 'tool-body' });
   root.append(body);
-  const kind = cfg.kind || 'pdf';
+  const kind = cfg.kind || 'pdf'; body.pagesHere = () => (st.files.length && st.files.every((f) => f.pages) ? Math.min(...st.files.map((f) => f.pages)) : 0);
   const accept = cfg.accept || 'application/pdf,.pdf,.docx,.xlsx,.xls' + (cfg.pictures ? ',image/*,.heic,.heif' : '');
   const morePicker = el('input', { type: 'file', accept, multiple: true, hidden: true, onchange: () => { const f = [...morePicker.files]; morePicker.value = ''; add(f); } });
 

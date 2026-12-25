@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.0.1, December 24, 2026
+**Latest:** v8.0.2, December 25, 2026
 
 ## December 2026
+
+### v8.0.2 · Dec 25
+
+- Contact us, sign in, sign up and every tool now tell you under the field what is not right, before anything is sent.
+- If a message cannot be sent, the Contact us window stays open and keeps what you wrote.
+- Buttons look the same everywhere: one main color, a clear second color, and edges you can see in light and dark.
 
 ### v8.0.1 · Dec 24
 

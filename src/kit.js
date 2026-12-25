@@ -5,7 +5,7 @@ const { PDFDocument, degrees } = PDFLib;
 await new Promise((done) => { const l = el('link', { rel: 'stylesheet', href: 'style/tools2.css' }); l.onload = l.onerror = done; setTimeout(done, 5000); document.head.append(l); });
 export { PDFDocument };
 export const num = (input, def, min, max) => { const v = parseFloat(input.value); return Math.min(max, Math.max(min, Number.isFinite(v) ? v : def)); };
-export const text = (ph, val = '') => el('input', { class: 'input', type: 'text', placeholder: ph, value: val });
+export const text = (ph, val = '') => el('input', { class: 'input', type: 'text', placeholder: ph, value: val, ...(/^All pages$|^e\.g\. 1-3/.test(ph) ? { 'data-pages': '' } : {}) });
 export const number = (val, min, max, step = 1) => el('input', { class: 'input', type: 'number', value: val, min, max, step, inputMode: 'decimal' });
 export const color = (val) => el('input', { class: 'input color', type: 'color', value: val });
 export const check = (label, on) => { const c = el('input', { type: 'checkbox', checked: on }); return { node: el('label', { class: 'check' }, c, el('span', { text: label })), input: c }; };

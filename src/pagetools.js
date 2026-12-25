@@ -9,7 +9,7 @@ const pdfResult = async (doc, name) => ({ name, blob: await saveDoc(doc) });
 // Every page as a small picture; tap to mark it. The text box and the pictures always agree.
 function pagePicker(f, { verb, mark }) {
   const chosen = new Set(); const cells = [];
-  const box = el('input', { class: 'input', type: 'text', placeholder: t('e.g. 2, 5-7'), inputMode: 'numeric' });
+  const box = el('input', { class: 'input', type: 'text', placeholder: t('e.g. 2, 5-7'), inputMode: 'numeric', 'data-pages': '' }); box.need = 'Choose at least one page.';
   const count = el('p', { class: 'muted pp-count', 'aria-live': 'polite' });
   const paint = () => { cells.forEach((c, i) => { const on = chosen.has(i); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
     count.textContent = chosen.size ? `${chosen.size} ${t(chosen.size === 1 ? 'page' : 'pages')} ${t(verb)}` : t('No pages chosen yet. Tap a page or type page numbers.'); };

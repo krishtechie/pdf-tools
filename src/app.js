@@ -10,7 +10,8 @@ import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
-import { openPdfjs, renderPage, picGet, picPut, picKeep, engine, canTick } from './core.js';
+import { watchFields } from './check.js';
+import { parseRanges, openPdfjs, renderPage, picGet, picPut, picKeep, engine, canTick } from './core.js';
 import { finish, decorate } from './feel.js';
 import { when } from './season-dates.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
@@ -951,6 +952,7 @@ window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => {
 } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
+watchFields({ toast, ranges: parseRanges });
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   onceLoaded(() => navigator.serviceWorker.register('sw.js').catch(() => {}));
   // Lets the offline helper know this page started properly (it reloads pages that did not after an update).

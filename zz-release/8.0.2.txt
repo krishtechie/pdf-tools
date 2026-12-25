@@ -1,0 +1,2 @@
+PDFMoosie 8.0.2
+e34ae6c423a15b5be1d05d5d587ba82e

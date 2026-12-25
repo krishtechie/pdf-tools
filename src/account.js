@@ -104,7 +104,7 @@ function device(ua) {
   return o ? `${b} on ${o}` : b;
 }
 const card = (title, ...kids) => el('section', { class: 'panel acct-card' }, title ? el('h2', { text: title }) : null, kids);
-const input = (type, auto, ph) => el('input', { class: 'input', type, autocomplete: auto, placeholder: ph || '', required: true });
+const input = (type, auto, ph) => el('input', { class: 'input', type, autocomplete: auto, placeholder: ph || '', required: true, ...(auto === 'new-password' ? { minLength: 10 } : {}), maxLength: type === 'email' ? 254 : type === 'password' ? 200 : 60 });
 function form(fields, label, onsubmit, extra) {
   const go = btn(label, { class: 'primary big' }); go.type = 'submit'; const note = el('p', { class: 'form-note', role: 'status' });
   const f = el('form', { class: 'acct-form', novalidate: true }, fields, go, note, extra || null);
@@ -163,8 +163,8 @@ export function loginPage(root, params) {
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
 export function signupPage(root) {
-  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.required = last.required = true; first.maxLength = last.maxLength = 60;
-  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' });
+  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.required = last.required = true; first.need = 'Type your first name.'; last.need = 'Type your last name.'; first.maxLength = last.maxLength = 60;
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' }); agree.rule = () => (agree.checked ? '' : 'Please agree to the terms and privacy policy first.');
   const box = shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
     form([el('div', { class: 'name-row' }, field('First name', boxed('user', first)), field('Last name', boxed('user', last))), field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
@@ -219,15 +219,20 @@ export async function deleteDoc(id) { const r = await api('doc_delete', { method
 // Signing out clears what this browser kept for the person: recent files, saved signatures and the trail. Signatures and the trail come back from the account at the next sign-in.
 // Feedback from a signed-in person, and a request to keep files longer. Both land in the administrator's view.
 export async function sendFeedback() {
-  const box = el('textarea', { class: 'input', rows: '5', maxlength: '2000', placeholder: 'What is working, what is not, or what you wish it did', 'aria-label': 'Your feedback' });
+  const box = el('textarea', { class: 'input', rows: '5', maxlength: '2000', placeholder: 'What is working, what is not, or what you wish it did' });
   // Visitors can add an email if they want an answer. The extra hidden field stays empty for people and catches automated senders.
   const mail = auth.user ? null : el('input', { class: 'input', type: 'email', autocomplete: 'email', placeholder: 'you@example.com', maxlength: '200' }), trap = auth.user ? null : el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'fb-trap', 'aria-hidden': 'true' });
   // The pass is fetched when the form opens; the server only accepts a visitor's message that carries one.
-  const pass = auth.user ? null : api('fb_token').catch(() => null);
-  const go = await modal(auth.user ? 'Send feedback' : 'Contact us', el('div', { class: 'fb-box' }, el('p', { class: 'muted', text: 'This goes to the people who run the site. Please do not include passwords or private documents.' }), box,
-    mail ? field('Your email (optional)', mail, 'Only used to reply to you.') : null, trap), [{ label: 'Cancel' }, { label: 'Send', primary: true, value: () => { if (!box.value.trim()) { box.focus(); return undefined; } return box.value.trim(); } }]);
-  if (!go) return;
-  try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: go, page: (location.pathname + location.hash).slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value, ...(await pass || {}) } : {}) } }); toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok'); } catch (e) { toast(e); }
+  let pass = auth.user ? null : api('fb_token').catch(() => null);
+  box.need = 'Please write a few words first.'; box.rule = (v) => (v.length < 5 ? 'Please write a few words first.' : !auth.user && (v.match(/https?:\/\/|www\./gi) || []).length > 2 ? 'Please remove some of the links and send again.' : '');
+  const left = el('span', { class: 'fb-left muted', text: '0 / 2000' }), note = el('p', { class: 'form-note', role: 'alert' }); box.addEventListener('input', () => { left.textContent = `${box.value.length} / 2000`; });
+  // The window stays open until the message has really gone, so a problem on the way never loses what was written.
+  const send = async (again = false) => { note.textContent = ''; note.className = 'form-note'; try { await api('feedback', { method: 'POST', body: { kind: 'feedback', message: box.value.trim(), page: (location.pathname + location.hash).slice(0, 60), ...(mail ? { email: mail.value.trim(), website: trap.value, ...(await pass || {}) } : {}) } }); return true; }
+    catch (e) { if (e.kind === 'stale' && !again) { pass = api('fb_token').catch(() => null); await pass; await new Promise((ok) => setTimeout(ok, 3300)); return send(true); } // the pass was too old or too new: a new one is fetched and the message goes out by itself
+      note.textContent = t(e instanceof UserError ? e.message : 'Your message was not sent. Check your connection and try again.'); note.classList.add('bad'); return undefined; } };
+  const go = await modal(auth.user ? 'Send feedback' : 'Contact us', el('div', { class: 'fb-box' }, el('p', { class: 'muted', text: 'This goes to the people who run the site. Please do not include passwords or private documents.' }), field('Your message', box), left,
+    mail ? field('Your email (optional)', mail, 'Only used to reply to you.') : null, trap, note), [{ label: 'Cancel' }, { label: 'Send', primary: true, value: () => send() }]);
+  if (go) toast(auth.user ? 'Thank you. Your feedback was sent.' : 'Thank you. Your message was sent.', 'ok');
 }
 // A Contact link that opens the message form when the account service is there, and falls back to email when it is not.
 export function contactLink(text = 'Contact', cls = '') { return el('a', { class: cls, href: 'mailto:' + SITE.contact, text, onclick: (e) => { if (!auth.settled) return; e.preventDefault(); sendFeedback(); } }); }
@@ -268,7 +273,7 @@ export function userMenu() {
   return wrap;
 }
 function profileCard(u) {
-  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.value = u.first_name || ''; last.value = u.last_name || ''; last.required = false; first.maxLength = last.maxLength = 60;
+  const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.value = u.first_name || ''; last.value = u.last_name || ''; last.required = false; first.need = 'Type your first name.'; first.maxLength = last.maxLength = 60;
   let photo; const face = el('div', { class: 'profile-face' }); const show = () => face.replaceChildren(avatar({ ...u, first_name: first.value, last_name: last.value, avatar: photo === undefined ? u.avatar : photo }, 72));
   const pick = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => { try { if (pick.files[0]) { photo = await squarePhoto(pick.files[0]); show(); remove.hidden = false; } } catch (e) { if (e.message !== 'Picture not changed.') toast(e); } pick.value = ''; } });
   const remove = btn('Remove', { class: 'ghost', onclick: () => { photo = ''; show(); remove.hidden = true; } }); remove.hidden = !u.avatar; show();

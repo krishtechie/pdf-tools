@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '8.2.7', date: '2026-12-25', title: 'Front page back to normal size', items: ["The front page is back to its normal size on large monitors. It looked zoomed in."] },
   { v: '8.2.6', date: '2026-12-25', title: 'Better on large screens', items: ["On wide monitors the front page fills the screen better, and the winter scene is no longer cut off at the top.", "All tools, Organize pages and Compare use more of a large screen."] },
   { v: '8.2.5', date: '2026-12-25', title: 'Smaller files on iPhone', items: ["On iPhone, iPad and Safari, compressing makes files properly smaller now. Scans and photos saved as PDF are smaller too."] },
   { v: '8.2.4', date: '2026-12-25', title: 'Kinder to new users', items: ["Leaving a page with unsaved changes asks first: in Edit, Sign, Fill and sign, Organize pages and Form maker.", "Find a tool with your own words: \"make smaller\", \"too big for email\", \"take out a page\". Small typing mistakes are fine.", "Long sessions on iPhone stay steady: many PDFs no longer fill up the memory, and tools finish faster.", "Two people using one browser stay apart: signatures and the trail never move to the other account.", "Merge takes photos too, and messages say what is wrong with a file."] },

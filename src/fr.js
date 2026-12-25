@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Front page back to normal size": "Page d'accueil à sa taille normale",
+  "The front page is back to its normal size on large monitors. It looked zoomed in.": "La page d'accueil retrouve sa taille normale sur les grands écrans. Elle semblait agrandie.",
   "Better on large screens": "Mieux sur les grands écrans",
   "On wide monitors the front page fills the screen better, and the winter scene is no longer cut off at the top.": "Sur les écrans larges, la page d'accueil occupe mieux l'espace et la scène d'hiver n'est plus coupée en haut.",
   "All tools, Organize pages and Compare use more of a large screen.": "Tous les outils, Organiser les pages et Comparer profitent mieux d'un grand écran.",

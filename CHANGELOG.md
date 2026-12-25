@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.6, December 25, 2026
+**Latest:** v8.2.7, December 25, 2026
 
 ## December 2026
+
+### v8.2.7 · Dec 25
+
+- The front page is back to its normal size on large monitors. It looked zoomed in.
 
 ### v8.2.6 · Dec 25
 

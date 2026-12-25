@@ -10,11 +10,17 @@ import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
 import { skyNow, skyScene, skyPick, setSkyPick, SKIES } from './sky.js';
-import { openPdfjs, renderPage, picGet, picPut, picKeep, engine } from './core.js';
-import { finish } from './feel.js';
+import { openPdfjs, renderPage, picGet, picPut, picKeep, engine, canTick } from './core.js';
+import { finish, decorate } from './feel.js';
+import { when } from './season-dates.js';
 import { bell, initNotify, whatsNew, checkForUpdate, versionInfo } from './notify.js';
 import { VERSION as APP_VERSION } from './version.js';
 
+// The page may already have finished loading by the time this runs (French words or decorations are fetched first), so waiting for the event alone is not enough.
+const onceLoaded = (fn) => { if (document.readyState === 'complete') fn(); else window.addEventListener('load', fn, { once: true }); };
+// Holiday decorations are fetched only in the weeks they are up, and never when they are switched off.
+let season = when() && getSetting('season', true) ? await Promise.race([import('./season.js').catch(() => null), new Promise((r) => setTimeout(r, 2500, null))]) : null; decorate(season);
+const skyShown = () => (season?.now() && skyPick() === 'auto' ? 'night' : skyNow());
 // A tool's code and the PDF engine are fetched when the tool is opened, with one more try if the connection dropped for a moment.
 // Once fetched, the tool is drawn straight away.
 const later = (get, fn, ...more) => {
@@ -246,8 +252,9 @@ function settingsPage(root) {
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
     toggle('trail', true, 'Show my trail and badges', 'A bit of fun that remembers which tools you have used. Kept on this device, and with your account when you are signed in.'),
     toggle('sounds', true, 'Sounds', 'A soft wooden chime when a document is ready, and a click when a page is scanned.'),
-    navigator.vibrate ? toggle('buzz', true, 'Taps', 'A light buzz when a document is ready.') : null,
+    navigator.vibrate ? toggle('buzz', true, 'Taps', 'A light buzz when you press a main button and when a document is ready.') : canTick ? toggle('buzz', true, 'Taps', 'A light tick when you press a main button.') : null,
     toggle('sparkle', true, 'Moosie and falling leaves', 'A small celebration when a document is ready.'),
+    toggle('season', true, 'Holiday decorations', 'Snow and lights at Christmas, fireworks at New Year. They go away by themselves.'),
     toggle('warm', true, 'Warmer evenings', 'After 8 pm the light theme turns a little warmer. Your documents keep their own colours.', () => window.PDFMoosieTheme?.warm()),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organization.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
@@ -534,7 +541,7 @@ function dashHome() {
     el('div', { class: 'hm-top' }, skyScene(), el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
     el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' })))),
     hero, quick, recent);
-  setSays(1);
+  season?.dressHome(page); setSays(1);
   let over = 0; const drops = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   page.addEventListener('dragenter', (e) => { if (drops(e)) { e.preventDefault(); over++; page.classList.add('dropping'); } }); page.addEventListener('dragover', (e) => { if (drops(e)) e.preventDefault(); });
   page.addEventListener('dragleave', () => { if (over && !--over) page.classList.remove('dropping'); }); page.addEventListener('drop', (e) => { if (!drops(e)) return; e.preventDefault(); over = 0; page.classList.remove('dropping'); incoming([...e.dataTransfer.files], true); });
@@ -632,6 +639,7 @@ function home() {
     el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
     el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
     el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));
+  season?.dressHero(hero, () => route());
 
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
 
@@ -742,13 +750,17 @@ window.addEventListener('pdfmoosie:auth', () => { if (homeKind && (homeKind !== 
 // Which sky the phone's signed-in home shows. Changes by itself when the app is opened again at another time of day.
 const topColour = document.querySelector('meta[name=theme-color]');
 function setSky(on) {
-  if (on) document.body.dataset.sky = skyNow(); else delete document.body.dataset.sky;
+  if (on) document.body.dataset.sky = skyShown(); else delete document.body.dataset.sky;
   if (topColour) topColour.content = on && matchMedia('(max-width:860px)').matches ? getComputedStyle(document.body).getPropertyValue('--sky1').trim() || '#0A1226' : window.PDFMoosieTheme?.isDark() ? '#090c12' : '#0A1226';
 }
 window.addEventListener('pdfmoosie:theme', () => setSky(homeKind === 'dash'));
 // No strip of the page showing between the top bar and a tool's bar once it sticks.
 window.addEventListener('scroll', () => { const b = main.querySelector('.toolbar'); if (b) b.classList.toggle('stuck', b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1); }, { passive: true });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && homeKind === 'dash' && document.body.dataset.sky !== skyNow() && !document.querySelector('.hm-ask-in')?.value) route(); });
+// The decorations follow the date: they come up, change and go away by themselves, also in a page that was left open.
+let seasonKey = when()?.key || '';
+async function seasonTurn() { const k = when()?.key || ''; if (k === seasonKey) return; seasonKey = k; if (k && !season && getSetting('season', true)) { season = await import('./season.js').catch(() => null); decorate(season); } if (homeKind && !document.querySelector('.hm-ask-in')?.value) { const y = scrollY; route(); window.scrollTo(0, y); } }
+window.addEventListener('pdfmoosie:season', seasonTurn); document.addEventListener('visibilitychange', () => { if (!document.hidden) seasonTurn(); }); setInterval(seasonTurn, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && homeKind === 'dash' && document.body.dataset.sky !== skyShown() && !document.querySelector('.hm-ask-in')?.value) route(); });
 // A document picked on another screen: that screen stays until the document is ready, then the two change places once.
 let turn = 0, holding = null; const DOC_TOOLS = ['read', 'edit', 'sign', 'forms', 'redact'];
 async function openThen(f, id) {
@@ -879,7 +891,7 @@ window.addEventListener('pdfmoosie:used', () => {
 });
 initAccount();
 // Once the page is up and quiet, the parts most people need next are fetched, unless the connection is slow or data is being saved.
-{ const net = navigator.connection || {}, soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 6000 }) : (fn) => setTimeout(fn, 2500); if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) addEventListener('load', () => setTimeout(() => soon(() => { engine().then(() => Promise.all([S.tools(), S.editor(), import('./reader.js')])).catch(() => {}); }), 1500)); }
+{ const net = navigator.connection || {}, soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 6000 }) : (fn) => setTimeout(fn, 2500); if (!net.saveData && !/2g|3g/.test(net.effectiveType || '')) onceLoaded(() => setTimeout(() => soon(() => { engine().then(() => Promise.all([S.tools(), S.editor(), import('./reader.js')])).catch(() => {}); }), 1500)); }
 // iPhones zoom the whole page when a small text box is tapped, which blows the editor up. This stops that; pinch to zoom still works there.
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1'); }
 // The logo and Home link always do something: on the home page they scroll back to the top.
@@ -940,7 +952,7 @@ window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => {
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).
 if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  onceLoaded(() => navigator.serviceWorker.register('sw.js').catch(() => {}));
   // Lets the offline helper know this page started properly (it reloads pages that did not after an update).
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'ping' && e.ports[0]) e.ports[0].postMessage('alive'); });
   // An installed app is rarely closed, so it would never notice a new release. Check whenever it comes back to the front.

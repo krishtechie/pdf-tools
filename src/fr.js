@@ -1,5 +1,20 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Listen to a PDF reads whole paragraphs without stops, picks the best voice on your device and hides the joke voices.": "Écouter un PDF lit des paragraphes entiers sans coupures, choisit la meilleure voix de votre appareil et cache les voix fantaisistes.",
+  "The app now keeps itself updated and works offline for people using French too.": "L'application se met à jour et fonctionne hors ligne en français aussi.",
+  "A light buzz when you press a main button and when a document is ready.": "Une légère vibration quand vous appuyez sur un bouton principal et quand un document est prêt.",
+  "A light tick when you press a main button.": "Un léger tic quand vous appuyez sur un bouton principal.",
+  "Taps on iPhone: a light tick under your finger on the main buttons.": "Vibrations sur iPhone : un léger tic sous le doigt sur les boutons principaux.",
+  "Holiday decorations": "Décorations des fêtes",
+  "Snow and lights at Christmas, fireworks at New Year. They go away by themselves.": "De la neige et des lumières à Noël, des feux d'artifice au Nouvel An. Elles partent toutes seules.",
+  "Pause the decorations": "Mettre les décorations en pause",
+  "Play the decorations": "Relancer les décorations",
+  "Time left until": "Temps restant avant",
+  "hours": "heures",
+  "minutes": "minutes",
+  "seconds": "secondes",
+  "The holidays are here: snow, lights and Moosie's toque at Christmas, then a countdown and fireworks for New Year. It all goes away by itself after January 2.": "C'est le temps des fêtes : neige, lumières et tuque de Moosie à Noël, puis un compte à rebours et des feux d'artifice au Nouvel An. Tout disparaît de soi-même après le 2 janvier.",
+  "Prefer it plain? Turn off Holiday decorations in Settings.": "Vous préférez la simplicité ? Désactivez les décorations des fêtes dans les paramètres.",
   "Add a picture of your signature": "Ajouter une image de votre signature",
   "e.g. SMITH-": "p. ex. SMITH-",
   "a photo or PDF": "une photo ou un PDF",
@@ -1555,6 +1570,7 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^(\d+) min ago$/, (a) => `il y a ${a} min`], [/^(\d+) h ago$/, (a) => `il y a ${a} h`], [/^(\d+) days? ago$/, (a) => `il y a ${a} jour${a === '1' ? '' : 's'}`],
   [/^"(.+)" is already in the list, so it was not added again\.$/, (a) => `« ${a} » est déjà dans la liste, il n'a donc pas été ajouté de nouveau.`],
   [/^(\d+) files are already in the list, so they were not added again\.$/, (a) => `${a} fichiers sont déjà dans la liste, ils n'ont donc pas été ajoutés de nouveau.`],
   [/^(\d+) things to look at before you send this$/, (a) => `${a} choses à vérifier avant l'envoi`], [/^(\d+) things to fix$/, (a) => `${a} choses à corriger`], [/^(\d+) signatures, all good$/, (a) => `${a} signatures, toutes bonnes`], [/^(\d+) pixels, (full HD|4K)$/, (a, b) => `${a} pixels, ${b}`], [/^"(.+)" could not be read as a picture\.$/, (a) => `« ${a} » n'a pas pu être lu comme une image.`],

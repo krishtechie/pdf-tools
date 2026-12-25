@@ -59,9 +59,19 @@ export function icon(name, size = 20) {
   return s;
 }
 
+// iPhones have no buzz for websites, but a real tap on their own switch control gives a light tick. So a main button carries an invisible one.
+// The button itself still gets the tap as always: if the switch does nothing, everything else works the same.
+const TICK = typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype && !navigator.vibrate && navigator.maxTouchPoints > 0;
+export const canTick = TICK;
+function ticking(b) {
+  const c = el('input', { type: 'checkbox', tabIndex: -1, 'aria-hidden': 'true', class: 'tick-tap' }); c.setAttribute('switch', ''); let done = false;
+  b.addEventListener('click', () => { done = true; setTimeout(() => { done = false; }); }, true); c.addEventListener('change', () => { if (!done) b.click(); }); // the press normally reaches the button by itself; if the phone kept it for the switch, it is passed on, once
+  b.classList.add('has-tick'); b.append(c); return b;
+}
 export function btn(label, opts = {}) {
-  return el('button', { type: 'button', class: 'btn ' + (opts.class || ''), onclick: opts.onclick, title: opts.title, disabled: opts.disabled, 'aria-label': opts.title },
+  const b = el('button', { type: 'button', class: 'btn ' + (opts.class || ''), onclick: opts.onclick, title: opts.title, disabled: opts.disabled, 'aria-label': opts.title },
     opts.icon ? icon(opts.icon, opts.iconSize || 18) : null, label ? el('span', { text: label }) : null);
+  return TICK && /\bprimary\b/.test(opts.class || '') && getSetting('buzz', true) ? ticking(b) : b;
 }
 
 export function field(label, control, hint) {

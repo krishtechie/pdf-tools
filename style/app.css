@@ -1786,3 +1786,5 @@ html[data-theme=dark] :is(.hm-tool,.tools-page .tool-card)[data-group]{--gb:#1d2
 .perk-icon,.perks .perk-icon,.sent-icon{color:var(--navy)}html[data-theme=dark] :is(.perk-icon,.sent-icon){color:#cfdcff}.site-menu .btn.primary.big{background:var(--navy);border-color:var(--navy)}
 .badge-pop .badge-ic,html:not([data-theme=dark]) .badge.got .badge-ic{background:#102B60}.sitebar .signup-btn:hover{background:#1b3a7a;border-color:#1b3a7a}
 body:not(.landing) .tab.on:not(.tabbar .tab){color:#102B60}html[data-theme=dark] body:not(.landing) .tab.on:not(.tabbar .tab){color:#cfdcff}
+:where(.has-tick){position:relative}.tick-tap{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media(max-width:860px){html[lang=fr] .hm-tx .hm-tn{font-size:11.5px;letter-spacing:-.02em}}

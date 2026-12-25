@@ -2,9 +2,17 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.0, December 24, 2026
+**Latest:** v8.0.1, December 24, 2026
 
 ## December 2026
+
+### v8.0.1 · Dec 24
+
+- The holidays are here: snow, lights and Moosie's toque at Christmas, then a countdown and fireworks for New Year. It all goes away by itself after January 2.
+- Prefer it plain? Turn off Holiday decorations in Settings.
+- Taps on iPhone: a light tick under your finger on the main buttons.
+- Listen to a PDF reads whole paragraphs without stops, picks the best voice on your device and hides the joke voices.
+- The app now keeps itself updated and works offline for people using French too.
 
 ### v8.0 · Dec 24
 

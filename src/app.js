@@ -1,5 +1,6 @@
 import { SITE, HOME_URL } from './config.js';
-import { changed, NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, waitFor, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
+import { findTools } from './find.js';
+import { hasUnsaved, mayLeave, nextScreen, changed, NAMES, el, icon, btn, toast, modal, zipFiles, download, fmtSize, getSetting, setSetting, recentList, recentDelete, recentRename, askName, recentClear, setPending, pendingFile, isReady, prepareDoc, waitFor, showOpening, setNextTools, licensed, themeButton, select, langButton, segmented, setLanguage, LANGUAGES, lang, t } from './core.js';
 import { routeOf, pathFor, slugInfo } from './routes.js';
 import { keepAccountPage } from './account.js';
 import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, deleteDoc, renameDoc, setDocExpiry, uploadDoc, askToKeep, countUse, contactLink, userMenu, avatar, initAccount, accountLink, authButtons, loginPage, signupPage, forgotPage, resetPage, verifyPage, accountPage, adminPage } from './account.js';
@@ -509,8 +510,7 @@ function dashHome() {
   const suggest = () => {
     const q = ask.value.trim().toLowerCase(); if (!q) { sug.hidden = true; sug.replaceChildren(); return []; }
     const words = q.split(/\s+/).filter((w) => w.length > 2 && !['the', 'and', 'for', 'this', 'that', 'my', 'want', 'make', 'into', 'with', 'pdf', 'file', 'files'].includes(w));
-    const tool = (ASK.find(([re]) => re.test(q)) || [])[1];
-    const byName = TOOLS.filter((x) => words.some((w) => x.name.toLowerCase().includes(w)));
+    const said = (ASK.find(([re]) => re.test(q)) || [])[1], byName = findTools(q, TOOLS, t, said), tool = said || byName[0]?.id;
     const file = st.items.find((x) => words.some((w) => x.name.toLowerCase().includes(w)));
     const out = [];
     if (tool && file && (isPdf(file) || tool === 'compress')) out.push({ label: `${t(TOOLS.find((y) => y.id === tool).name)}: ${file.name}`, ic: TOOLS.find((y) => y.id === tool).icon, go: () => openIn(file, tool) });
@@ -556,7 +556,6 @@ const SHELF = { Read: 'Read and compare', Organize: 'Pages: merge, split, reorde
 const USES = 'pdfmoosie.uses';
 const uses = () => { try { const o = JSON.parse(localStorage.getItem(USES) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 // Everyday words people type that are not in a tool's name.
-const ALSO = { 'jpg-to-pdf': 'photo picture jpg jpeg png heic', scan: 'photo picture paper camera id card receipt', pack: 'rental immigration ircc visa job school application checklist upload', 'compress-image': 'photo picture', 'pdf-to-jpg': 'photo picture jpg png', compress: 'reduce shrink email', protect: 'encrypt lock', metadata: 'author private details', redact: 'hide black out', edit: 'change text', forms: 'fill form tick', 'word-to-pdf': 'docx', 'excel-to-pdf': 'xlsx spreadsheet', 'pdf-to-ppt': 'slides', ocr: 'searchable copy text', organize: 'reorder move', 'listen': 'read aloud voice speak audio', 'search-many': 'find word all files', 'word-count': 'count characters pages', 'print-check': 'preflight dpi fonts', 'access-check': 'aoda wcag tagged screen reader', 'reverse': 'backwards order', 'nup': 'n-up 2 up save paper handout', 'booklet': 'fold brochure print', 'resize-pages': 'letter a4 paper size scale', 'margins': 'border space notes binding', 'split-half': 'book scan a3 spread', 'mix': 'alternate interleave duplex fronts backs', 'split-size': 'mb limit email parts', 'split-stack': 'separator batch scan blank', 'remove-blank': 'empty delete', 'remove-repeats': 'duplicate same', 'flip': 'mirror transfer', 'long-page': 'single continuous', 'bookmarks': 'outline contents chapters', 'bates': 'legal stamp case evidence', 'letterhead': 'background logo overlay', 'id-copy': 'passport licence copy for watermark fraud', 'attach': 'embed attachment', 'properties': 'title author metadata', 'remove-comments': 'annotations notes highlights', 'form-maker': 'fillable fields create', 'fill-many': 'mail merge excel batch certificates', 'form-answers': 'export data collect csv', 'copy-answers': 'carry forward yearly', 'grayscale': 'grayscale black white ink', 'straighten': 'deskew crooked tilt', 'clean-scan': 'shadow background whiten', 'repair': 'broken corrupt damaged fix', 'pdf-to-word': 'docx editable', 'pdf-to-excel': 'xlsx csv table statement', 'pdf-to-epub': 'epub kindle kobo ebook', 'pdf-to-markdown': 'md ai chatgpt notes', 'extract-images': 'photos logos save', 'extract-files': 'attachment embedded', 'email-to-pdf': 'eml message proof', 'html-to-pdf': 'html website', 'markdown-to-pdf': 'md readme', 'convert-image': 'heic to jpg png webp iphone', 'resize-image': 'pixels dimensions', 'id-photo': 'passport visa 2x2 35x45', 'hide-in-photo': 'blur pixelate censor face', 'photo-details': 'exif gps metadata', 'image-to-text': 'ocr screenshot copy', 'signature-maker': 'transparent png sign', 'qr-code': 'wifi link barcode', 'digital-sign': 'certificate p12 pfx sign seal', 'check-signatures': 'validate verify signed', 'safe-to-send': 'leak check sin private hidden', 'remove-hidden': 'sanitize scripts clean', 'fingerprint': 'sha-256 hash checksum compare' };
 const brief = (x) => lang() === 'fr' || x.group === 'Convert' ? x.name : x.name.replace(/ PDFs?$/, '');
 // Tools on shelves by what they are for, the ones used most first, and a box that understands plain words such as "smaller".
 function toolsPage(root) {
@@ -566,8 +565,10 @@ function toolsPage(root) {
   const shelf = (title, list, cls = '') => el('section', { class: 'shelf ' + cls }, el('h2', { text: title }), el('div', { class: 'tool-grid' }, list.map(card)));
   const find = el('input', { class: 'hm-ask-in', type: 'search', autocomplete: 'off', placeholder: t('Find a tool, like "smaller" or "sign"'), 'aria-label': 'Find a tool' }), none = el('p', { class: 'muted shelf-none', hidden: true, text: 'No tool matches. Try words like sign, shrink, merge or scan.' });
   const box = el('div', { class: 'tools-page' }, el('div', { class: 'hm-ask tools-find' }, icon('search', 18), find), shelf(mine.length ? 'You use these most' : 'Good to start with', first, 'most'), GROUPS.map((g) => shelf(SHELF[g], TOOLS.filter((x) => x.group === g))), none);
-  const hits = () => { const q = find.value.trim().toLowerCase(), said = (ASK.find(([re]) => re.test(q)) || [])[1], words = q.split(/\s+/).filter((w) => w.length > 1 && w !== 'pdf'); let n = 0;
-    box.querySelectorAll('.shelf').forEach((sh) => { const top = sh.classList.contains('most'); let some = false; sh.querySelectorAll('.tool-card').forEach((c) => { const x = TOOLS.find((y) => y.id === c.dataset.tool), on = !q || (!top && (x.id === said || (words.length > 0 && words.every((w) => t(x.name).toLowerCase().includes(w) || t(x.blurb).toLowerCase().includes(w) || (ALSO[x.id] || '').includes(w))))); c.hidden = !on; if (on) { some = true; n++; } }); sh.hidden = !some; }); none.hidden = n > 0; };
+  // While searching, the best answers come first on one shelf; an empty box brings all shelves back.
+  const best = shelf('Best match', [], 'found');
+  const hits = () => { const q = find.value.trim(), list = q ? findTools(q, TOOLS, t, (ASK.find(([re]) => re.test(q.toLowerCase())) || [])[1]).slice(0, 12) : [];
+    best.querySelector('.tool-grid').replaceChildren(...list.map(card)); if (list.length) box.querySelector('.tools-find').after(best); else best.remove(); box.querySelectorAll('.shelf:not(.found)').forEach((sh) => { sh.hidden = !!q; }); none.hidden = !q || list.length > 0; };
   find.addEventListener('input', hits); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const c = box.querySelector('.shelf:not([hidden]) .tool-card:not([hidden])'); if (c && find.value.trim()) c.click(); } });
   root.append(box); const set = trail.used(); box.querySelectorAll('.tool-card').forEach((c) => c.classList.toggle('used', set.has(c.dataset.tool)));
 }
@@ -797,7 +798,7 @@ function route() {
   // A #/ address becomes the clean one (pdfmoosie.com/merge-pdf), so what people copy and share is the address search engines know.
   if (location.hash && licensed()) { const clean = pathFor(id, query); if (clean !== location.pathname + location.hash) { history.replaceState(history.state, '', clean); lastUrl = location.pathname + location.search + location.hash; } }
   turn++; holding = null; { const f = pendingFile(); if (f && DOC_TOOLS.includes(id) && !isReady(f) && main.childElementCount) { openThen(f, id); return; } }
-  trackPage(id || 'home', TOOLS.some((x) => x.id === id));
+  nextScreen(); trackPage(id || 'home', TOOLS.some((x) => x.id === id));
   const pg = PAGES[id]; const tool = TOOLS.find((t) => t.id === id) || (pg ? { id, name: pg[0], icon: pg[2], blurb: '', mount: (r) => pg[1](r, params), page: true } : null);
   nav.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   { const cur = TOOLS.find((x) => x.id === id); if (cur && !navOpen.has(cur.group)) setNav(cur.group, true, false); } // the section holding the open tool is always unfolded
@@ -929,7 +930,7 @@ drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.add
 {
   const box = el('div', { class: 'tsearch' }); const list = el('div', { class: 'tsearch-list', role: 'listbox', hidden: true });
   const find = el('input', { class: 'input', type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off' });
-  const show = () => { const q = find.value.trim().toLowerCase(); const hits = q ? TOOLS.filter((x) => (t(x.name) + ' ' + x.name + ' ' + t(x.blurb) + ' ' + x.blurb).toLowerCase().includes(q)).slice(0, 6) : [];
+  const show = () => { const q = find.value.trim().toLowerCase(); const hits = findTools(q, TOOLS, t).slice(0, 6);
     list.hidden = !q; list.replaceChildren(...(hits.length ? hits.map((x) => el('a', { class: 'tsearch-hit', role: 'option', href: '#/' + x.id, onclick: () => { find.value = ''; list.hidden = true; } }, icon(x.icon, 18), el('span', { text: x.name }))) : [el('p', { class: 'muted', text: 'No tool matches.' })])); };
   find.addEventListener('input', show); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = list.querySelector('a'); if (a) a.click(); } if (e.key === 'Escape') { find.value = ''; list.hidden = true; } });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) list.hidden = true; });
@@ -939,7 +940,10 @@ drawSideFoot(); ['pdfmoosie:trail', 'pdfmoosie:auth'].forEach((ev) => window.add
 }
 // Moving between pages: #/ links, clean links and the back button all end up here, once per change.
 let lastUrl = '';
-const reroute = () => { if (location.pathname + location.search + location.hash !== lastUrl) route(); };
+// With unsaved work on the page, the address goes back to where it was and the person decides.
+let asking = false;
+const leave = async (to) => { if (asking) return; asking = true; try { if (await mayLeave()) { history.pushState(null, '', to); route(); } } finally { asking = false; } };
+const reroute = () => { const now = location.pathname + location.search + location.hash; if (now === lastUrl) return; if (hasUnsaved()) { history.pushState(null, '', lastUrl); leave(now); return; } route(); };
 window.addEventListener('hashchange', reroute); window.addEventListener('popstate', reroute);
 // Clean links to the app's own pages open without reloading the page.
 document.addEventListener('click', (e) => {
@@ -948,12 +952,12 @@ document.addEventListener('click', (e) => {
   const href = a.getAttribute('href'); if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
   const hit = href === '/' ? { id: '' } : slugInfo(href.slice(1).replace(/\/$/, '')); if (!hit) return;
   e.preventDefault(); if (href === location.pathname && !location.hash) { window.scrollTo(0, 0); return; }
-  history.pushState(null, '', href); route();
+  if (hasUnsaved()) { leave(href); return; } history.pushState(null, '', href); route();
 });
 // A restart after an update goes to a new address (the same page with a one-time marker), not a plain reload: on iPhone a plain reload can bring back the page it already had in memory.
 window.pdfmoosieRestart = () => { const u = new URL(location.href); u.searchParams.set('fresh', Date.now().toString(36)); location.replace(u.href); };
 if (new URLSearchParams(location.search).has('fresh')) { const u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
-route(); takeShared(); jumpToTools();
+route(); takeShared(); jumpToTools(); try { if (sessionStorage.getItem('pdfmoosie.check')) engine().then(() => import('./checkup.js')).then((m) => m.resume()); } catch { /* storage off */ }
 window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => { if (e.detail?.isConnected) finish(e.detail); }));
 // The launch screen stays still and fades away over the finished page. Nothing slides or grows.
 { const sp = document.getElementById('splash'); if (sp) {

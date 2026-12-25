@@ -43,7 +43,7 @@ let acctSeen = null; // My account as last loaded in this visit, so going back t
 
 export function initAccount() {
   // Asks the server who is signed in. With no connection, the person stays signed in as far as this device knows, marked offline.
-  const check = () => api('me').then((j) => { auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; auth.offline = false; announce(); if (auth.user) sync(); })
+  const check = () => api('me').then(async (j) => { await claim(j.user); auth.user = j.user; auth.usage = j.usage; auth.google = !!j.google; auth.settled = true; auth.offline = false; announce(); if (auth.user) sync(); })
     .catch((e) => { if (e.kind !== 'offline') return; /* otherwise: no account service on this host */ const kept = auth.user || keptProfile(); if (kept) { auth.user = kept; auth.offline = true; announce(); } });
   // Someone who was signed in on this device sees their own picture and menu straight away, from the copy kept here, while the server confirms it. If the server says they are signed out, the Sign in button comes back.
   const before = keptProfile(); if (before && !auth.user) { auth.user = before; auth.early = true; }
@@ -160,7 +160,7 @@ export function loginPage(root, params) {
   const email = input('email', 'username', 'you@example.com'), pass = input('password', 'current-password', 'Your password');
   const resend = el('p', { class: 'muted', hidden: true }); const why = NOTICES[params?.get('notice')];
   shell(root, 'Sign in to PDFMoosie', 'Welcome back. Your saved files and signatures are waiting.', why ? el('p', { class: 'form-note bad auth-notice', role: 'alert', text: why }) : null, googleBlock(), form([field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('p', { class: 'forgot' }, link('Forgot your password?', '#/forgot'))], 'Sign in', async () => {
-    try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/'; }
+    try { const j = await api('login', { method: 'POST', body: { email: email.value, password: pass.value } }); await claim(j.user); auth.user = j.user; auth.usage = j.usage; announce(); sync(); location.hash = '#/'; }
     catch (e) { if (e.kind === 'unverified') { resend.hidden = false; resend.replaceChildren('Did not get the email? ', el('button', { type: 'button', class: 'linkbtn', text: 'Send the confirmation link again', onclick: async () => { try { await api('resend', { method: 'POST', body: { email: email.value, lang: lang() } }); toast('We sent the confirmation link again. Check your inbox and spam folder.', 'info'); } catch (x) { toast(x); } } })); } throw e; }
   }, resend), el('p', { class: 'muted acct-alt' }, 'New to PDFMoosie? ', link('Create an account', '#/signup')));
 }
@@ -253,7 +253,20 @@ window.addEventListener('error', (e) => report(e.message + (e.filename ? ' @ ' +
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && !(r instanceof UserError)) report((r && r.message) || String(r)); });
 // Counts which tool produced a result. No name, no account, no file: just the tool and the day.
 export function countUse(tool) { if (auth.settled) api('use', { method: 'POST', body: { tool } }).catch(() => {}); }
-export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; lastPushed = ''; trail.reset(); await recentClear(); try { await (await import('./packstore.js')).packsClear(); } catch { /* none here */ } try { localStorage.removeItem('pdftools.sigs'); } catch { /* storage unavailable */ } announce(); location.hash = '#/'; }
+// Everything this browser keeps for a person: recent files, their pictures and reading places, papers, signatures and the trail.
+async function wipe() {
+  lastPushed = ''; clearTimeout(pushTimer); trail.reset(); keepDocs(null); acctSeen = null; await recentClear(); try { await (await import('./packstore.js')).packsClear(); } catch { /* none here */ }
+  try { for (const k of Object.keys(localStorage)) if (['pdftools.sigs', AGREED, 'pdftools.chosen', MINE].includes(k) || (/^pdftools\.read(of)?\./.test(k) && k !== 'pdftools.read.tools')) localStorage.removeItem(k); } catch { /* storage unavailable */ }
+}
+// Remembers whose things this browser holds. When somebody else signs in, also without the first person signing out, those things are cleared first, so they never show up in or reach the other account.
+// Work done before anyone signed in belongs to the person who then signs in, and the same person coming back keeps everything.
+const MINE = 'pdfmoosie.holder';
+async function claim(user) {
+  if (!user) return; const me = markOf(String(user.email).toLowerCase()); let was = null;
+  try { was = localStorage.getItem(MINE) || JSON.parse(localStorage.getItem(AGREED) || 'null')?.who || null; } catch { /* storage unavailable */ }
+  if (was && was !== me) await wipe(); try { localStorage.setItem(MINE, me); } catch { /* storage unavailable */ }
+}
+export async function signOut() { if (auth.offline) { toast('You are offline. Connect to the internet to sign out, so the server signs you out too.', 'info'); return; } clearTimeout(pushTimer); await push(); try { await api('logout', { method: 'POST', body: {} }); } catch { /* already signed out */ } auth.user = null; await wipe(); announce(); location.hash = '#/'; }
 
 // The round account button in the top bar. Signed in, it opens a small menu; signed out, it is a Sign in link.
 export function userMenu() {

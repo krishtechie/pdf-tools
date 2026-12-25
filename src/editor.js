@@ -1,7 +1,7 @@
 // Visual editor: add text, images, signatures, drawings and cover-up boxes.
 // In "redact" mode it draws black boxes and rebuilds those pages as images so the content underneath is truly gone.
 import { routeOf } from './routes.js';
-import { pinchZoom, swapPicture, PDFLib, UserError, el, btn, icon, field, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
+import { setUnsaved, pinchZoom, swapPicture, PDFLib, UserError, el, btn, icon, field, select, toast, modal, dropzone, pdfjs, readPdf, loadScript, vendorUrl, libLoad, saveDoc, renderPage, canvasBlob, blobBytes,
   pageView, viewToPdf, hexRgb, canEncode, rememberPdf, forgetPdf, changed, baseName, progressView, resultsView, pinnedScrollbar, dragToPan, ocrWorker, t, prepareDoc, isReady, firstPictures, showOpening } from './core.js';
 
 // Open fonts that stand in for the ones most documents use. The same TrueType file is shown on screen
@@ -594,7 +594,11 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     const inp = el('input', { type: 'file', accept: 'image/*', onchange: async () => { try { if (inp.files[0]) await placeImage(inp.files[0]); } catch { toast(new UserError('That image could not be opened.')); } } });
     inp.click();
   }
-  async function addSignature() { const blob = await signatureDialog(); if (blob) await placeImage(blob, 170); }
+  let told = false; // said once per document: the signature lands in the middle of the page, and it is not obvious that it can be moved
+  async function addSignature() { const blob = await signatureDialog(); if (!blob) return; await placeImage(blob, 170); if (!told) { told = true; toast('Drag your signature to the line. Pull the round corner to change its size.', 'info'); } }
+  // What has been added or typed in since the last time it was saved.
+  const work = () => JSON.stringify([st.items.map((i) => [i.type, i.page, i.x, i.y, i.w, i.h, i.text, i.color, i.size, i.points?.length]), [...st.formDirty].map((n) => [n, ...(st.form.get(n) || []).map((c) => c.type === 'checkbox' || c.type === 'radio' ? c.checked : c.value)])]);
+  let kept = ''; setUnsaved(() => body.isConnected && !!body.querySelector('.ed-page') && (st.items.length > 0 || st.formDirty.size > 0) && work() !== kept);
 
   /* ----- save ----- */
   async function save() {
@@ -609,7 +613,7 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
     for (const it of st.items) if (it.type === 'text') { it.bw = it.node.offsetWidth / st.scale; it.bh = it.node.offsetHeight / st.scale; }
     const view = [...body.childNodes]; const prog = progressView('Saving…'); body.replaceChildren(prog.node);
     try {
-      const blob = redact ? await exportRedacted(prog.set) : await exportEdited(prog.set);
+      const blob = redact ? await exportRedacted(prog.set) : await exportEdited(prog.set); kept = work();
       const back = btn('Keep editing', { class: 'ghost', onclick: () => { body.replaceChildren(...view); layout(); } });
       const res = resultsView([{ name: baseName(st.f.name) + (redact ? '-redacted.pdf' : '-edited.pdf'), blob, replaces: st.savedId, replacesName: st.savedName }], { onReset: () => { forgetPdf(); [...root.querySelectorAll('.tool-body')].forEach((n) => n.remove()); editor(root, { mode }); },
         note: redact ? 'Redacted pages were rebuilt as images. The covered content is permanently removed from them.' : null });

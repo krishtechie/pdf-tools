@@ -2,9 +2,17 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.3, December 25, 2026
+**Latest:** v8.2.4, December 25, 2026
 
 ## December 2026
+
+### v8.2.4 · Dec 25
+
+- Leaving a page with unsaved changes asks first: in Edit, Sign, Fill and sign, Organize pages and Form maker.
+- Find a tool with your own words: "make smaller", "too big for email", "take out a page". Small typing mistakes are fine.
+- Long sessions on iPhone stay steady: many PDFs no longer fill up the memory, and tools finish faster.
+- Two people using one browser stay apart: signatures and the trail never move to the other account.
+- Merge takes photos too, and messages say what is wrong with a file.
 
 ### v8.2.3 · Dec 25
 

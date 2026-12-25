@@ -1,10 +1,12 @@
 // Organize pages: reorder by dragging, rotate, delete, and combine pages from several PDFs.
-import { PDFLib, UserError, el, btn, icon, toast, rememberPdf, forgetPdf, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName, XFA_ONLY } from './core.js';
+import { setUnsaved, PDFLib, UserError, el, btn, icon, toast, rememberPdf, forgetPdf, dropzone, bindDrop, readPdf, libLoad, saveDoc, renderPage, progressView, resultsView, baseName, XFA_ONLY } from './core.js';
 
 export function organize(root) {
   const st = { pages: [] };
   const body = el('div', { class: 'tool-body' });
   root.append(body);
+  // The pages as they were when the first file was opened; anything different is work that leaving would lose.
+  const plan = () => st.pages.map((p) => [p.blank ? '-' : p.doc.name, p.index, p.rot].join()).join('|'); let base = ''; setUnsaved(() => body.isConnected && !!body.querySelector('.pg-grid') && plan() !== base);
   const picker = el('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, hidden: true, onchange: () => { const f = [...picker.files]; picker.value = ''; add(f); } });
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { io.unobserve(e.target); const p = e.target._page; if (p.blank) continue; renderPage(p.doc.pdf, p.index + 1, { width: 220 }).then((r) => { p.canvas = r.canvas; e.target.querySelector('.pg-thumb').replaceChildren(r.canvas); spin(p); }).catch(() => {}); }
@@ -12,9 +14,9 @@ export function organize(root) {
   const spin = (p) => { if (p.canvas) p.canvas.style.transform = `rotate(${p.rot}deg)`; };
 
   async function add(files) {
-    const prog = progressView('Reading…'); body.replaceChildren(prog.node);
+    const prog = progressView('Reading…'), first = !st.pages.length; body.replaceChildren(prog.node);
     try { for (const f of files) { const d = await readPdf(f); if (d.xfa) throw new UserError(XFA_ONLY(d.name)); for (let i = 0; i < d.pages; i++) st.pages.push({ doc: d, index: i, rot: 0 }); rememberPdf(f); } } catch (e) { forgetPdf(); toast(e); }
-    render();
+    if (first) base = plan(); render();
   }
   function card(p) {
     const node = el('div', { class: 'pg-card' },

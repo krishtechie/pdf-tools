@@ -87,7 +87,7 @@ export function select(options, value) {
   return s;
 }
 
-export function toast(msg, kind = 'error', action = null) {
+export function toast(msg, kind = 'error', action = msg?.action || null) {
   const text = msg instanceof Error ? (msg instanceof UserError ? t(msg.message) : t('Something went wrong:') + ' ' + msg.message) : t(String(msg));
   if (msg instanceof Error && !(msg instanceof UserError)) { console.error(msg); window.dispatchEvent(new CustomEvent('pdfmoosie:error', { detail: msg.message })); }
   let host = document.getElementById('toasts');
@@ -95,6 +95,17 @@ export function toast(msg, kind = 'error', action = null) {
   const note = el('div', { class: 'toast ' + kind }, icon(kind === 'error' ? 'circle-alert' : kind === 'ok' ? 'circle-check' : 'info', 20), el('span', {}, document.createTextNode(text)), action ? el('button', { type: 'button', class: 'toast-act', text: action[0], onclick: () => { note.remove(); action[1](); } }) : null);
   host.append(note);
   setTimeout(() => note.remove(), action ? 9000 : kind === 'error' ? 7000 : 3500);
+}
+
+// Work on the screen that would be lost by leaving. The editor sets `unsaved`; the app asks before it goes to another page, and the browser asks before it closes or reloads one.
+let unsaved = null;
+export function setUnsaved(fn) { unsaved = fn; }
+export const hasUnsaved = () => { try { return !!unsaved?.(); } catch { return false; } };
+window.addEventListener('beforeunload', (e) => { if (hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
+export async function mayLeave() {
+  if (!hasUnsaved()) return true;
+  const go = await modal('Leave without saving?', el('p', { class: 'muted', text: 'You have changes on this page that are not saved yet. If you leave now, they are lost.' }), [{ label: 'Leave without saving', value: () => true }, { label: 'Keep working', primary: true }]);
+  if (go) unsaved = null; return !!go;
 }
 
 export function modal(title, content, actions, bind) {
@@ -154,13 +165,27 @@ export async function pdfjs() {
 }
 
 export async function openPdfjs(bytes, password) {
-  const lib = await pdfjs();
-  return lib.getDocument({
-    data: bytes.slice(), password,
-    cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true,
-    standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'),
-    isEvalSupported: false, fontExtraProperties: true,
-  }).promise;
+  return openWith({ data: bytes.slice(), password, fontExtraProperties: true });
+}
+
+// PDFs are read by a helper that runs beside the page. All open PDFs share one helper on phones and two on computers. Each used to get its own, which
+// was never closed: after a few dozen files an iPhone ran out of memory and loaded the page again. A PDF is let go two screens after it was opened,
+// because a file opened on one screen may be shown on the next. A helper that is stuck on a bad file is not given any new ones.
+const helpers = [], openDocs = new Set(); let screenNo = 0, held = null; // `held` is the file being opened right now for the next screen: it is never let go
+export function nextScreen() { screenNo++; for (const d of [...openDocs]) if (d.pdf && d.screen < screenNo - 1 && !(held && (d.pdf === held.pdf || d.pdf === held.xfa))) d.task.destroy().catch(() => {}); }
+const inUse = (doc) => { for (const d of openDocs) if (d.pdf === doc.pdf || d.pdf === doc.xfa) d.screen = screenNo; };
+function helper(lib) {
+  const now = performance.now(), most = matchMedia('(pointer:coarse)').matches ? 1 : 2;
+  for (const h of [...helpers]) if (h.worker.destroyed || (h.busy && now - h.since > 8000)) { h.old = true; helpers.splice(helpers.indexOf(h), 1); }
+  if (helpers.length >= most) return helpers.reduce((a, b) => (b.docs < a.docs ? b : a));
+  const h = { worker: new lib.PDFWorker(), docs: 0, busy: 0, since: 0, old: false }; helpers.push(h); return h;
+}
+async function openWith(options) {
+  const lib = await pdfjs(), h = helper(lib); h.docs++; if (!h.busy++) h.since = performance.now();
+  const task = lib.getDocument({ ...options, worker: h.worker, cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true, standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'), isEvalSupported: false });
+  const entry = { task, screen: screenNo }, close = task.destroy.bind(task); let closed = false; openDocs.add(entry);
+  task.destroy = async () => { if (closed) return; closed = true; openDocs.delete(entry); try { await close(); } finally { if (!--h.docs && h.old) h.worker.destroy(); } };
+  try { const pdf = await task.promise; entry.pdf = pdf; entry.screen = screenNo; return pdf; } catch (e) { task.destroy().catch(() => {}); throw e; } finally { h.busy--; if (h.busy) h.since = performance.now(); }
 }
 
 // Names of tools and pages by their address, filled in by the app, for screens that list them.
@@ -172,8 +197,7 @@ async function openXfa(bytes, password, pdf) {
   try {
     let marker = false; for (let i = 0, n = bytes.length - 3; i < n; i++) if (bytes[i] === 47 && bytes[i + 1] === 88 && bytes[i + 2] === 70 && bytes[i + 3] === 65) { marker = true; break; } // "/XFA"
     if (!marker) { if (pdf.numPages > 2) return null; const text = (await (await pdf.getPage(1)).getTextContent()).items.map((x) => x.str).join(' '); if (!/please wait/i.test(text)) return null; }
-    const lib = await pdfjs();
-    const x = await lib.getDocument({ data: bytes.slice(), password, enableXfa: true, cMapUrl: vendorUrl('pdfjs/cmaps/'), cMapPacked: true, standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'), isEvalSupported: false }).promise;
+    const x = await openWith({ data: bytes.slice(), password, enableXfa: true });
     if (x.isPureXfa && x.allXfaHtml) return x;
     x.destroy(); return null;
   } catch { return null; }
@@ -182,7 +206,7 @@ export const XFA_ONLY = (name) => `"${name}" is an Adobe dynamic form. Open it w
 
 // Reads a File into {name, bytes, password, pdf, pages}. Prompts for a password when needed.
 export async function readPdf(file) {
-  if (ready?.file === file && ready.doc) { const d = ready.doc; ready.doc = null; return d; } // already read while the last screen was still up
+  if (ready?.file === file && ready.doc) { const d = ready.doc; ready.doc = null; held = null; inUse(d); return d; } // already read while the last screen was still up
   // A Word document is turned into a PDF first, on the device, so every PDF tool can work with it.
   if (/\.docx$/i.test(file.name || '')) file = await (await import('./word.js')).docxToPdf(file);
   else if (/\.(xlsx|xlsm|xls|xlsb|ods|csv)$/i.test(file.name || '')) file = await (await import('./excel.js')).xlsxToPdf(file);
@@ -198,6 +222,11 @@ export async function readPdf(file) {
         password = await askPassword(file.name, password !== undefined);
         if (password == null) throw new UserError(`A password is needed to open "${file.name}".`);
       } else {
+        // Say what it really is, so the person knows what to do next.
+        const b = bytes.subarray(0, 12), head = String.fromCharCode(...b), photo = isPicture(file) || (b[0] === 255 && b[1] === 216) || head.startsWith('\x89PNG') || head.startsWith('GIF8') || head.slice(8, 12) === 'WEBP';
+        if (!bytes.length) throw new UserError(`"${file.name}" is empty. Get a new copy of it and try again.`);
+        if (photo) { const err = new UserError(`"${file.name}" is a picture, not a PDF. Turn it into a PDF first.`); err.action = ['Make it a PDF', () => { setPending(isPicture(file) ? file : new File([file], file.name.replace(/\.pdf$/i, '') + (b[0] === 255 ? '.jpg' : '.png'), { type: b[0] === 255 ? 'image/jpeg' : 'image/png' })); location.hash = '#/jpg-to-pdf'; }]; throw err; }
+        if (!/\.pdf$/i.test(file.name) && !head.includes('%PDF')) throw new UserError(`"${file.name}" is not a PDF.`);
         throw new UserError(`"${file.name}" could not be read. It may be damaged or not a PDF.`);
       }
     }
@@ -575,7 +604,7 @@ export const isReady = (file) => ready?.file === file;
 // The first page as a picture, for the moment between the screen changing and the page being drawn at its exact size.
 export function firstPictures(file) { const r = ready; ready = null; return r?.file === file ? r.pics : []; }
 export async function prepareDoc(file, tool) {
-  const mine = ++prep; ready = null; const doc = await readPdf(file), pics = []; doc.annos = {}; if (!doc.xfa) {
+  const mine = ++prep; ready = null; const doc = await readPdf(file), pics = []; if (mine === prep) held = doc; doc.annos = {}; if (!doc.xfa) {
     // Everything the next screen would have to wait for is read here, so it can appear complete.
     const all = Array.from({ length: doc.pages }, (_, i) => i + 1), reading = tool === 'read';
     let at = 1; if (reading) try { at = Math.min(doc.pages, Math.max(1, +localStorage.getItem('pdftools.read.' + doc.name + '.' + doc.size) || 1)); } catch { /* storage unavailable */ }

@@ -15,7 +15,7 @@ const grid = (...kids) => el('div', { class: 'opt-grid' }, kids);
 /* ---------- Merge ---------- */
 export function merge(root) {
   fileTool(root, {
-    multiple: true, min: 2, action: 'Merge PDFs',
+    multiple: true, min: 2, pictures: true, action: 'Merge PDFs',
     async run(files, prog) {
       const out = await PDFDocument.create();
       for (let i = 0; i < files.length; i++) {

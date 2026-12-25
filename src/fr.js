@@ -1,5 +1,15 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Leaving a page with unsaved changes asks first: in Edit, Sign, Fill and sign, Organize pages and Form maker.": "Quitter une page avec des modifications non enregistrées demande d'abord votre accord : dans Modifier, Signer, Remplir et signer, Organiser les pages et Créateur de formulaires.",
+  "Find a tool with your own words: \"make smaller\", \"too big for email\", \"take out a page\". Small typing mistakes are fine.": "Trouvez un outil avec vos propres mots : « réduire », « trop gros pour le courriel », « enlever une page ». Les petites fautes de frappe sont acceptées.",
+  "Long sessions on iPhone stay steady: many PDFs no longer fill up the memory, and tools finish faster.": "Les longues séances sur iPhone restent stables : beaucoup de PDF ne remplissent plus la mémoire, et les outils finissent plus vite.",
+  "Two people using one browser stay apart: signatures and the trail never move to the other account.": "Deux personnes sur un même navigateur restent séparées : les signatures et le parcours ne passent jamais à l'autre compte.",
+  "Merge takes photos too, and messages say what is wrong with a file.": "Fusionner accepte aussi les photos, et les messages disent ce qui ne va pas avec un fichier.",
+  "Kinder to new users": "Plus facile pour commencer",
+  "Leave without saving?": "Quitter sans enregistrer?", "Leave without saving": "Quitter sans enregistrer", "You have changes on this page that are not saved yet. If you leave now, they are lost.": "Vous avez des modifications non enregistrées sur cette page. Si vous partez maintenant, elles seront perdues.",
+  "Drag your signature to the line. Pull the round corner to change its size.": "Glissez votre signature sur la ligne. Tirez le coin rond pour changer sa taille.",
+  "Make it a PDF": "En faire un PDF",
+  "Best match": "Meilleur résultat",
   "Confirming a new account now asks for the password you chose, so nobody else can open an account with your email address.": "La confirmation d'un nouveau compte demande maintenant le mot de passe que vous avez choisi, pour que personne d'autre ne puisse ouvrir un compte avec votre adresse courriel.",
   "Sign-ups that are never confirmed are deleted after about a week.": "Les inscriptions jamais confirmées sont supprimées après environ une semaine.",
   "Safer sign-up": "Une inscription plus sûre",
@@ -1757,6 +1767,7 @@ const exact = {
 
 const s = (n) => (Number(n) > 1 ? 's' : '');
 const patterns = [
+  [/^"(.+)" is a picture, not a PDF\. Turn it into a PDF first\.$/, (a) => `« ${a} » est une image, pas un PDF. Transformez-la d'abord en PDF.`], [/^"(.+)" is empty\. Get a new copy of it and try again\.$/, (a) => `« ${a} » est vide. Obtenez-en une nouvelle copie et réessayez.`], [/^"(.+)" is not a PDF\.$/, (a) => `« ${a} » n'est pas un PDF.`],
   [/^"(.+)" is outside this document \(it has (\d+) pages?\)\.$/, (a, n) => `« ${a} » dépasse ce document (il a ${n} page${+n > 1 ? 's' : ''}).`], [/^"(.+)" is not a valid page range\. Try something like 1-3, 5, 8-10\.$/, (a) => `« ${a} » n'est pas une plage de pages valide. Essayez 1-3, 5, 8-10.`],
   [/^(\d+) min ago$/, (a) => `il y a ${a} min`], [/^(\d+) h ago$/, (a) => `il y a ${a} h`], [/^(\d+) days? ago$/, (a) => `il y a ${a} jour${a === '1' ? '' : 's'}`],
   [/^"(.+)" is already in the list, so it was not added again\.$/, (a) => `« ${a} » est déjà dans la liste, il n'a donc pas été ajouté de nouveau.`],

@@ -1,10 +1,12 @@
 // Runs every tool with a small made-up file on this device and checks what comes out, the way a person would use it: open, add a file, press the button, look at the result.
 // Nothing is kept: while it runs, downloads are caught instead of saved, and the recent files, the trail and the visit counter are left alone.
 import * as core from './core.js';
+import './kit.js'; // brings the styles of the newer tools, also used here
 import { lang } from './i18n.js';
 import { RELEASES } from './version.js';
+let ALL = null; const KEY = 'pdfmoosie.check', keep = sessionStorage.setItem.bind(sessionStorage), left = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function runCheck(samples, { only = null, onStep = () => {}, stopped = () => false } = {}) {
+export async function runCheck(samples, { only = null, onStep = () => {}, stopped = () => false, note = () => {} } = {}) {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], seen = (n) => n.getClientRects().length > 0;
   const until = async (fn, what, ms = 20000) => { const end = performance.now() + ms; for (;;) { let v; try { v = fn(); } catch { v = null; } if (v) return v; if (performance.now() > end) { const t = $$('.toast').map((x) => x.innerText.trim()).join(' / '); throw new Error('waited for ' + what + (t ? ' (it said: ' + t.slice(0, 160) + ')' : '')); } await wait(40); } };
   const ok = (v, what) => { if (!v) throw new Error(what); };
@@ -67,11 +69,11 @@ export async function runCheck(samples, { only = null, onStep = () => {}, stoppe
     'digital-sign': { ...go('report.pdf', async (r) => { const t = new TextDecoder('latin1').decode(await r[0].blob.arrayBuffer()); ok(/ByteRange/.test(t), 'no seal'); made.set('sealed.pdf', new File([r[0].blob], 'sealed.pdf', { type: 'application/pdf' })); return 'sealed'; }, async () => { put('Your name', 'Alex Morgan'); put('Choose a password', 'longpass1'); put('Type it again', 'longpass1'); }), ms: 90000 }, 'check-signatures': { f: 'sealed.pdf', look: screen('.chk', /good/i) }, 'safe-to-send': { f: 'covered.pdf', look: async () => { await until(() => $('.fds'), 'the report'); ok(/still under black boxes/.test($('.chk').innerText), 'missed'); return 'found the hidden words'; } }, 'remove-hidden': go('with-file.pdf', async ([r]) => { ok(!(await (await open(r.blob)).getAttachments()), 'file still inside'); return 'hidden file removed'; }), fingerprint: go(['people.csv', 'pic.jpg'], async ([r]) => { ok(/^[0-9a-f]{64}/.test(await r.blob.text()), 'code'); return 'two codes'; }),
   };
   async function pdfOrPic([r]) { ok(r.blob.size > 1000, 'empty'); return r.name.split('.').pop().toUpperCase(); }
-  const out = [], ids = Object.keys(T).filter((x) => !only || only.includes(x));
+  ALL = Object.keys(T); const out = [], ids = Object.keys(T).filter((x) => !only || only.includes(x));
   try {
     await core.loadScript?.(core.vendorUrl('jszip.min.js'));
     for (const id of ids) {
-      if (stopped()) break; const t = T[id], t0 = performance.now(); errs.length = 0; let row = { id, ok: true, note: '' }; onStep(id, null, out.length, ids.length);
+      if (stopped()) break; const t = T[id], t0 = performance.now(); errs.length = 0; blobs.clear(); note(id, out); let row = { id, ok: true, note: '' }; onStep(id, null, out.length, ids.length);
       try {
         $$('.toast,.modal-back').forEach((x) => x.remove()); location.hash = '#/about'; await wait(20); location.hash = '#/' + id; await until(() => $('#main .tool-body')?.childElementCount || $('#main .tool'), 'the tool', 20000); await wait(60);
         if (t.f) { await add('.dropzone input[type=file]:not([capture])', ...[].concat(t.f)); if (!t.look && id !== 'unlock') await until(() => $('.run') || $('#main .btn.primary') || $('.toast.error'), 'the tool to read the file', 30000); }
@@ -85,25 +87,35 @@ export async function runCheck(samples, { only = null, onStep = () => {}, stoppe
 }
 
 // The page: pdfmoosie.com/#/check. It is not linked anywhere; it is for testing a phone, tablet or computer after a release.
+// If the browser closes and reloads the page on the way (a phone short of memory does that), the check notes where it happened and carries on.
 let last = null, busy = false;
+async function go(from = null) {
+  if (busy) return; busy = true; const { el, btn } = core; let stop = false; const say = el('strong', { text: 'Getting the sample files' }), fill = el('div', { class: 'bar-fill' });
+  const strip = el('div', { class: 'ck-strip', role: 'status' }, el('div', { class: 'ck-row' }, say, btn('Stop', { class: 'ghost', onclick: () => { stop = true; } })), el('div', { class: 'bar' }, fill)); document.body.append(strip);
+  const before = from?.rows || [], falls = from?.falls || [], t0 = from?.t0 || Date.now(); let bad = before.filter((r) => !r.ok).length;
+  try {
+    await core.loadScript(core.vendorUrl('jszip.min.js')); const res = await fetch(new URL('../assets/check-samples.zip', import.meta.url)); if (!res.ok) throw new Error('The sample files could not be loaded.');
+    const z = await window.JSZip.loadAsync(await res.arrayBuffer()), m = new Map(), kind = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', csv: 'text/csv', html: 'text/html' }; for (const n of Object.keys(z.files)) m.set(n, new File([await z.files[n].async('blob')], n, { type: kind[n.split('.').pop()] || '' }));
+    // Tools that need a file made by an earlier tool get that tool run again after a reload.
+    const NEEDS = { 'extract-files': 'attach', 'remove-hidden': 'attach', 'form-answers': 'fill-many', 'copy-answers': 'fill-many', 'check-signatures': 'digital-sign' }; let only = null;
+    if (from) { const all = from.all, done = new Set(before.map((r) => r.id)), todo = all.filter((x) => !done.has(x)); only = [...new Set([...todo.map((x) => NEEDS[x]).filter(Boolean), ...todo])]; }
+    const rows = await runCheck(m, { only, stopped: () => stop, note: (now, out) => { try { keep(KEY, JSON.stringify({ now, all: from?.all || ALL, rows: [...before, ...out], falls, t0 })); } catch { /* storage full or off */ } },
+      onStep: (id, row, i, n) => { if (row && !row.ok) bad++; const had = 89 - n > 0 && from ? 89 - n : 0; say.textContent = `${had + i} of ${had + n}${bad ? `, ${bad} with a problem` : ''}: ${id}`; fill.style.width = Math.round((had + i) / (had + n) * 100) + '%'; } });
+    const seen = new Map([...before, ...rows].map((r) => [r.id, r])); last = { rows: [...seen.values()], falls, secs: Math.round((Date.now() - t0) / 1000) };
+  } catch (e) { core.toast(e); location.hash = '#/check'; }
+  try { sessionStorage.removeItem(KEY); } catch { /* storage off */ } strip.remove(); busy = false; dispatchEvent(new Event('pdfmoosie:checked'));
+}
+// Called by the app when it starts and finds an unfinished check. The tool it stopped at is tried once more; a second time it counts as a problem.
+export function resume() {
+  const s = left(); if (!s || busy) return; const again = s.falls.includes(s.now); s.falls.push(s.now); if (again) s.rows.push({ id: s.now, ok: false, note: 'the page reloaded by itself here, twice', ms: 0 }); return go(s);
+}
 export function checkPage(root) {
   const { el, btn } = core, body = el('div', { class: 'tool-body' }); root.append(body);
-  const go = async () => {
-    if (busy) return; busy = true; let stop = false; const say = el('strong', { text: 'Getting the sample files' }), fill = el('div', { class: 'bar-fill' });
-    const strip = el('div', { class: 'ck-strip', role: 'status' }, el('div', { class: 'ck-row' }, say, btn('Stop', { class: 'ghost', onclick: () => { stop = true; } })), el('div', { class: 'bar' }, fill)); document.body.append(strip);
-    try {
-      await core.loadScript(core.vendorUrl('jszip.min.js')); const res = await fetch(new URL('../assets/check-samples.zip', import.meta.url)); if (!res.ok) throw new Error('The sample files could not be loaded.');
-      const z = await window.JSZip.loadAsync(await res.arrayBuffer()), m = new Map(), kind = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', csv: 'text/csv', html: 'text/html' }; for (const n of Object.keys(z.files)) m.set(n, new File([await z.files[n].async('blob')], n, { type: kind[n.split('.').pop()] || '' }));
-      let bad = 0; const t0 = Date.now(); const rows = await runCheck(m, { stopped: () => stop, onStep: (id, row, i, n) => { if (row && !row.ok) bad++; say.textContent = `${i} of ${n}${bad ? `, ${bad} with a problem` : ''}: ${id}`; fill.style.width = Math.round(i / n * 100) + '%'; } });
-      last = { rows, secs: Math.round((Date.now() - t0) / 1000) };
-    } catch (e) { core.toast(e); location.hash = '#/check'; }
-    strip.remove(); busy = false; dispatchEvent(new Event('pdfmoosie:checked'));
-  };
   const draw = () => { const bad = last ? last.rows.filter((r) => !r.ok) : [];
     body.replaceChildren(el('div', { class: 'panel ck' }, lang() === 'en' ? null : el('p', { class: 'notice', text: 'This check works in English only. Switch the language first.' }),
-      last ? el('h2', { text: `${last.rows.length - bad.length} of ${last.rows.length} tools work here` }) : null,
+      last ? el('h2', { text: `${last.rows.length - bad.length} of ${last.rows.length} tools work here` }) : null, last?.falls.length ? el('p', { class: 'notice', text: `The page reloaded by itself ${last.falls.length === 1 ? 'once' : last.falls.length + ' times'}, at: ${last.falls.join(', ')}` }) : null,
       el('p', { class: 'muted', text: last ? `${last.secs} seconds, ${innerWidth} x ${innerHeight}, version ${RELEASES[0].v}` : 'Runs every tool on this device with small made-up files and checks what comes out. It takes one to three minutes. Keep this page open. Nothing is saved or sent, and your own files are not touched.' }),
-      el('div', { class: 'row' }, btn(last ? 'Run again' : 'Start', { class: 'primary big', onclick: go })),
+      el('div', { class: 'row' }, btn(last ? 'Run again' : 'Start', { class: 'primary big', onclick: () => go() })),
       last ? el('ul', { class: 'ck-list' }, [...bad, ...last.rows.filter((r) => r.ok)].map((r) => el('li', { class: r.ok ? '' : 'bad' }, core.icon(r.ok ? 'circle-check' : 'circle-alert', 16), el('span', {}, el('b', { text: r.id }), document.createTextNode(` ${r.note} (${(r.ms / 1000).toFixed(1)} s)`))))) : null)); };
   draw(); const on = () => { if (body.isConnected) draw(); else removeEventListener('pdfmoosie:checked', on); }; addEventListener('pdfmoosie:checked', on);
 }

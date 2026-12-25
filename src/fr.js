@@ -1,5 +1,8 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Better on large screens": "Mieux sur les grands écrans",
+  "On wide monitors the front page fills the screen better, and the winter scene is no longer cut off at the top.": "Sur les écrans larges, la page d'accueil occupe mieux l'espace et la scène d'hiver n'est plus coupée en haut.",
+  "All tools, Organize pages and Compare use more of a large screen.": "Tous les outils, Organiser les pages et Comparer profitent mieux d'un grand écran.",
   "On iPhone, iPad and Safari, compressing makes files properly smaller now. Scans and photos saved as PDF are smaller too.": "Sur iPhone, iPad et Safari, la compression réduit maintenant vraiment la taille des fichiers. Les numérisations et les photos enregistrées en PDF sont aussi plus petites.",
   "Smaller files on iPhone": "Des fichiers plus petits sur iPhone",
   "Leaving a page with unsaved changes asks first: in Edit, Sign, Fill and sign, Organize pages and Form maker.": "Quitter une page avec des modifications non enregistrées demande d'abord votre accord : dans Modifier, Signer, Remplir et signer, Organiser les pages et Créateur de formulaires.",

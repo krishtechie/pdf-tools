@@ -122,6 +122,21 @@ Font: the device's own (San Francisco on Apple, Segoe on Windows), with Inter as
 | Editor | Full toolbar | Slim toolbar |
 | Page backgrounds | The sky follows the time of day. Settings can change it | Same |
 
+### Large screens
+
+Checked at 1280, 1440, 1920, 2560, 3440 and 3840 px wide, every time.
+
+| Screen | What changes |
+|---|---|
+| 1800 px and wider | The front page grows by 1.1, tools in five columns |
+| 1900 px and wider | All tools, Organize pages and Compare get wider |
+| 2400 px and wider | The front page grows by 1.3 |
+| 3200 px and wider | The front page grows by 1.6 |
+
+- Pictures and scenes keep their shape. Wider screens show more at the sides, never a cropped top.
+- No single word alone on the last line of a title.
+- Reading pages, forms and the editor stay at a comfortable width.
+
 ## 8. Light and dark
 
 Both are always done together. In dark mode nothing larger than a tick is white, except a page of a document and the "Open" button on the blue card.

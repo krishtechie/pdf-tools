@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.5, December 25, 2026
+**Latest:** v8.2.6, December 25, 2026
 
 ## December 2026
+
+### v8.2.6 · Dec 25
+
+- On wide monitors the front page fills the screen better, and the winter scene is no longer cut off at the top.
+- All tools, Organize pages and Compare use more of a large screen.
 
 ### v8.2.5 · Dec 25
 

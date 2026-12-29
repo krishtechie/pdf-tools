@@ -14,28 +14,28 @@ Copy each block into the matching field in the developer dashboard.
 
 **Description**
 
-    PDFMoosie puts 30 PDF tools one click away, and keeps your files on your own device.
+    PDFMoosie puts 89 PDF tools one click away, and keeps your files on your own device.
 
     WHAT IT DOES
     • Open the PDF you are looking at in PDFMoosie with one click.
     • Right-click a PDF link and choose "Open in PDFMoosie".
     • Jump straight to any tool from the toolbar: Fill and sign, Edit PDF, Merge, Compress, Word to PDF, Image to PDF and more.
-    • Search all 30 tools by name.
+    • Search all 89 tools by name.
 
     PRIVATE BY DESIGN
     • Your PDF is processed in your browser, on your device. It is not uploaded.
     • The extension collects nothing. No account, no tracking, no ads.
-    • It only looks at the address of the current tab to see whether it is a PDF. It does not read the pages you visit.
+    • It only checks the address and file type of the current tab to see whether it is a PDF. It does not read the pages you visit.
 
     THE TOOLS
-    Read and compare. Merge, split, organise, rotate, crop, delete, extract and insert pages. Edit text, sign, fill forms, watermark, page numbers, header and footer, redact. Compress, OCR, flatten. Convert Word, images, scans and text to PDF, and PDF to images, text and PowerPoint. Protect, unlock and remove metadata.
+    Read, compare, search and listen. Merge, split, organise, rotate, crop, delete, extract and insert pages. Edit text, sign, fill and make forms, watermark, page numbers, redact. Compress, OCR, repair, flatten. Convert Word, Excel, images, scans, emails and text to PDF, and PDF to Word, Excel, PowerPoint, images, text and e-book. Protect, unlock, digital signature, and remove hidden data.
 
     GOOD TO KNOW
     • PDFs behind a sign-in (a bank or a government portal) often cannot be fetched by an extension. Download the file first, then open it in PDFMoosie.
     • Files over 60 MB are better downloaded first.
     • Available in English and French.
 
-    Free to use. Made in Canada.
+    Free to use. PDFMoosie is a product of HanLynx Inc., Canada.
 
 **Category:** Tools (or Workflow and planning, if Tools is not offered)
 
@@ -59,7 +59,7 @@ Copy each block into the matching field in the developer dashboard.
 
 **Permission justification: activeTab**
 
-    Used only when the user opens the extension or chooses "Open in PDFMoosie". It lets the extension see the address of the current tab to tell whether it is a PDF, and fetch that one PDF so it can be opened in PDFMoosie. No page content is read.
+    Used only when the user opens the extension or chooses "Open in PDFMoosie". It lets the extension see the address and file type of the current tab to tell whether it is a PDF, and fetch that one PDF so it can be opened in PDFMoosie. No page content is read.
 
 **Permission justification: contextMenus**
 

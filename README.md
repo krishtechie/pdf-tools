@@ -107,6 +107,10 @@ The source is published so it can be read and checked. It is not open source. Se
 
 Other people's work keeps its own licence. That includes the libraries in `vendor/` and the natural voices in `voice/2/`: the Supertonic 2 voice model by Supertone Inc. (BigScience Open RAIL-M) and ONNX Runtime by Microsoft (MIT). See [voice/2/NOTICE.txt](./voice/2/NOTICE.txt).
 
+## Who runs it
+
+PDFMoosie is a product of [HanLynx Inc.](https://hanlynx.com), a Canadian corporation.
+
 ## About the name
 
 Moosie is a moose, the most Canadian animal there is, carrying a maple leaf. PDFMoosie is a friendly, homegrown alternative to the big PDF sites.

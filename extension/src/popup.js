@@ -13,9 +13,11 @@ $('shield').append(svg('shield-check', 15)); $('private').textContent = m('priva
 $('all').textContent = m('all', String(TOOLS.length)); $('all').onclick = () => go('?go=tools');
 $('tab-ic').append(svg('file-text', 22)); $('tab-h').textContent = m('tabIsPdf'); $('open').append(svg('upload', 16), document.createTextNode(m('openIn')));
 
+// The closest name first: starts with the words typed, then has them in the name, then in the address.
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), rank = (t, q) => { const at = plain(label(t)).indexOf(plain(q)); return at === 0 ? 0 : at > 0 ? 1 : 2; };
 const draw = () => {
   const q = $('q').value.trim().toLowerCase(); const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const list = q ? TOOLS.filter((t) => fold(label(t) + ' ' + t.name + ' ' + t.slug.replace(/-/g, ' ')).includes(fold(q))) : STARTERS.map((id) => TOOLS.find((t) => t.id === id)).filter(Boolean);
+  const list = q ? TOOLS.filter((t) => fold(label(t) + ' ' + t.name + ' ' + t.slug.replace(/-/g, ' ')).includes(fold(q))).sort((a, b) => rank(a, q) - rank(b, q)) : STARTERS.map((id) => TOOLS.find((t) => t.id === id)).filter(Boolean);
   $('label').textContent = q ? m('results') : m('mostUsed'); $('none').hidden = !!list.length; $('none').textContent = m('none'); $('label').hidden = !list.length;
   $('tools').replaceChildren(...list.map((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tool'; b.dataset.slug = t.slug; const c = document.createElement('span'); c.className = 'chip'; c.dataset.group = t.group; c.append(svg(t.icon, 16)); const s = document.createElement('span'); s.textContent = label(t); b.append(c, s); b.onclick = () => go(t.slug); return b; }));
 };

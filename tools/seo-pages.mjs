@@ -51,7 +51,7 @@ function head(html, { title, desc, url, ld }) {
   ].join('\n');
   return between(html, '<!-- seo-head:start -->', '<!-- seo-head:end -->', block);
 }
-const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'PDFMoosie', url: ORIGIN + '/', logo: ORIGIN + '/assets/icons/icon-512.png', email: 'hello@pdfmoosie.com' };
+const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'PDFMoosie', url: ORIGIN + '/', logo: ORIGIN + '/assets/icons/icon-512.png', email: 'hello@pdfmoosie.com', parentOrganization: { '@type': 'Corporation', name: 'HanLynx Inc.', legalName: 'HanLynx Inc.', url: 'https://hanlynx.com/' } };
 const faqLd = (qa) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const crumbs = (name, url) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'PDFMoosie', item: ORIGIN + '/' }, { '@type': 'ListItem', position: 2, name, item: url }] });
 const app = (name, url, desc, features) => ({ '@context': 'https://schema.org', '@type': 'WebApplication', name, url, applicationCategory: 'BusinessApplication', operatingSystem: 'Any (web browser)', browserRequirements: 'Requires JavaScript', inLanguage: ['en', 'fr'], description: desc, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'CAD' }, ...(features ? { featureList: features } : {}), image: ORIGIN + '/assets/og.png', provider: { '@type': 'Organization', name: 'PDFMoosie', url: ORIGIN + '/' } });

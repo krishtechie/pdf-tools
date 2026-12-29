@@ -403,8 +403,8 @@ const MAILS = [
     ],
 ];
 const MAIL_FOOT = [
-    'en' => ['If the button does not work, copy this link into your browser:', 'You are receiving this because this address was used at', 'Friendly PDF tools that keep your files on your own device. Made in Canada.'],
-    'fr' => ['Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :', 'Vous recevez ce courriel parce que cette adresse a été utilisée sur', 'Des outils PDF sympathiques qui gardent vos fichiers sur votre appareil. Fait au Canada.'],
+    'en' => ['If the button does not work, copy this link into your browser:', 'You are receiving this because this address was used at', 'Friendly PDF tools that keep your files on your own device. PDFMoosie is a product of HanLynx Inc., Canada.'],
+    'fr' => ['Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :', 'Vous recevez ce courriel parce que cette adresse a été utilisée sur', 'Des outils PDF sympathiques qui gardent vos fichiers sur votre appareil. PDFMoosie est un produit de HanLynx Inc., Canada.'],
 ];
 
 function mail_lang(mixed $v): string { return $v === 'fr' ? 'fr' : 'en'; }

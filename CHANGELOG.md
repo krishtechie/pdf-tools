@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.7, December 25, 2026
+**Latest:** v8.2.8, December 29, 2026
 
 ## December 2026
+
+### v8.2.8 · Dec 29
+
+- PDFMoosie is now a product of HanLynx Inc., a Canadian corporation. The privacy policy, terms, About page and emails say so.
 
 ### v8.2.7 · Dec 25
 

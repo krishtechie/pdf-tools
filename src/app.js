@@ -611,7 +611,7 @@ function siteFoot() {
   return el('footer', { class: 'sitefoot v2-foot slimfoot' }, el('div', { class: 'wrap' },
     el('ul', { class: 'trust', 'aria-label': 'Why PDFMoosie' }, promise('lock', 'Files stay on your device'), promise('gift', 'Free, no ads'), promise('maple', 'Made in Canada')),
     el('nav', { class: 'foot-links', 'aria-label': 'Company' }, el('a', { href: '#/guides', text: 'Guides' }), el('a', { href: '#/about', text: 'About us' }), el('a', { href: '#/privacy', text: 'Privacy' }), el('a', { href: '#/terms', text: 'Terms' }), contactLink('Contact'), canAddExtension() ? extLink('Chrome extension', '') : null),
-    el('div', { class: 'fine' }, el('span', { text: '© 2026 PDFMoosie' }), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
+    el('div', { class: 'fine' }, el('span', {}, document.createTextNode('© 2026 PDFMoosie. '), el('span', { text: 'A product of' }), ' ', el('a', { class: 'by-co', href: 'https://hanlynx.com', rel: 'noopener', target: '_blank', text: 'HanLynx Inc.' })), el('span', { class: 'fine-links' }, langButton(), themeButton()))));
 }
 
 function home() {

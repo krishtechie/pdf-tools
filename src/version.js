@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '8.2.9', date: '2026-12-29', title: 'A clearer About page', items: ["The About page now says more clearly who makes PDFMoosie."] },
   { v: '8.2.8', date: '2026-12-29', title: 'Run by a Canadian company', items: ["PDFMoosie is now a product of HanLynx Inc., a Canadian corporation. The privacy policy, terms, About page and emails say so."] },
   { v: '8.2.7', date: '2026-12-25', title: 'Front page back to normal size', items: ["The front page is back to its normal size on large monitors. It looked zoomed in."] },
   { v: '8.2.6', date: '2026-12-25', title: 'Better on large screens', items: ["On wide monitors the front page fills the screen better, and the winter scene is no longer cut off at the top.", "All tools, Organize pages and Compare use more of a large screen."] },

@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.8, December 29, 2026
+**Latest:** v8.2.9, December 29, 2026
 
 ## December 2026
+
+### v8.2.9 · Dec 29
+
+- The About page now says more clearly who makes PDFMoosie.
 
 ### v8.2.8 · Dec 29
 

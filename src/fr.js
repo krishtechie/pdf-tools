@@ -1,5 +1,9 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "A better train, also on phones": "Un meilleur train, aussi sur téléphone",
+  "The train has real coaches with windows, bogies and snowy roofs, and trees and houses are no longer see-through in dark mode.": "Le train a de vrais wagons avec des fenêtres, des bogies et des toits enneigés, et les arbres et les maisons ne sont plus transparents en mode sombre.",
+  "On a phone the land is bigger, so you can see the whale, the canoe, the barn, the maples and the lighthouse.": "Sur téléphone, le paysage est plus grand : on voit la baleine, le canot, la grange, les érables et le phare.",
+  "The administrator screen lines up on every size, and the same error shows once with a count.": "L'écran d'administration est bien aligné à toutes les tailles, et une même erreur s'affiche une seule fois avec un compte.",
   "One calm color for what is chosen": "Une couleur calme pour ce qui est choisi",
   "Chosen tabs, progress bars, crop handles and small icons are now blue instead of red, in light and dark.": "Les onglets choisis, les barres de progression, les poignées de recadrage et les petites icônes sont maintenant bleus au lieu de rouges, en clair et en sombre.",
   "Red is kept for the logo, the main button of the front page, Delete and error messages.": "Le rouge reste pour le logo, le bouton principal de la page d'accueil, Supprimer et les messages d'erreur.",

@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.4.2, December 30, 2026
+**Latest:** v8.4.3, December 30, 2026
 
 ## December 2026
+
+### v8.4.3 · Dec 30
+
+- The train has real coaches with windows, bogies and snowy roofs, and trees and houses are no longer see-through in dark mode.
+- On a phone the land is bigger, so you can see the whale, the canoe, the barn, the maples and the lighthouse.
+- The administrator screen lines up on every size, and the same error shows once with a count.
 
 ### v8.4.2 · Dec 30
 

@@ -87,7 +87,7 @@ export function visitorsView(box, api, go = () => {}) {
   }
   // Devices as a ring with the total in the middle, and a bar for each kind.
   function devices(list, apps, total) {
-    const colors = { desktop: '#102B60', phone: '#E52427', tablet: '#B96A32' }, R = 54, C = 2 * Math.PI * R; let off = 0;
+    const colors = { desktop: '#102B60', phone: '#5b86e5', tablet: '#B96A32' }, R = 54, C = 2 * Math.PI * R; let off = 0;
     const rings = list.map((x) => { const len = total ? (+x.n / total) * C : 0, seg = svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', stroke: colors[x.k] || '#8a93a8', 'stroke-width': 16, 'stroke-dasharray': `${Math.max(0, len - 3)} ${C}`, 'stroke-dashoffset': -off, transform: 'rotate(-90 70 70)', 'stroke-linecap': 'round' }); off += len; return seg; });
     const inst = (apps.find((x) => +x.k === 1) || {}).n || 0, lead = list[0];
     return el('div', { class: 'dev-wrap' }, el('div', { class: 'dev-ring' }, svg('svg', { viewBox: '0 0 140 140', 'aria-hidden': 'true' }, svg('circle', { r: R, cx: 70, cy: 70, fill: 'none', class: 'dev-bg', 'stroke-width': 16 }), rings), el('div', { class: 'dev-mid' }, el('span', { text: 'Total' }), el('strong', {}, plain(num(total))))),
@@ -123,7 +123,7 @@ export function visitorsView(box, api, go = () => {}) {
     const kpi = (cls, label, value, curV, prevV, sub, key, color) => el('div', { class: 'kpi ' + cls }, el('div', { class: 'kpi-top' }, el('span', { class: 'kpi-label', text: label }), trend(curV, prevV)),
       el('div', { class: 'kpi-row' }, el('div', { class: 'kpi-big' }, plain(value)), spark(d.series.slice(-Math.max(days, 7)).map((r) => key === 'secs' ? (r.visits ? r.secs / r.visits : 0) : r[key]), color)), el('div', { class: 'muted kpi-sub' }, plain(sub)));
     const kpis = el('div', { class: 'kpis adm-tiles' },
-      kpi('t-visitors', days === 1 ? t('Visitors today') : t('Visitors'), num(days === 1 ? d.today : sum(cur, 'visitors')), sum(cur, 'visitors'), sum(prev, 'visitors'), days === 1 ? spanLabel : `${t(`About ${(() => { const a = sum(cur, 'visitors') / days; return a >= 1 || !a ? num(Math.round(a)) : a.toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 1 }); })()} a day`)} · ${spanLabel}`, 'visitors', '#E52427'),
+      kpi('t-visitors', days === 1 ? t('Visitors today') : t('Visitors'), num(days === 1 ? d.today : sum(cur, 'visitors')), sum(cur, 'visitors'), sum(prev, 'visitors'), days === 1 ? spanLabel : `${t(`About ${(() => { const a = sum(cur, 'visitors') / days; return a >= 1 || !a ? num(Math.round(a)) : a.toLocaleString(lang() === 'fr' ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 1 }); })()} a day`)} · ${spanLabel}`, 'visitors', '#5b86e5'),
       kpi('t-visits', t('Visits'), num(d.sessions), sum(cur, 'visits'), sum(prev, 'visits'), `${num(d.hits)} ${t('actions')} · ${spanLabel}`, 'visits', '#102B60'),
       kpi('t-time', t('Average visit'), dur(total ? d.secs / total : 0), avg(cur), avg(prev), spanLabel, 'secs', '#B96A32'),
       kpi('t-results', t('Tool results'), num(sum(cur, 'finished')), sum(cur, 'finished'), sum(prev, 'finished'), `${num(botTotal)} ${t('bots stopped')}`, 'finished', '#12824a'));

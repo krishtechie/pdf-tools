@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '8.4.3', date: '2026-12-30', title: 'A better train, also on phones', items: ["The train has real coaches with windows, bogies and snowy roofs, and trees and houses are no longer see-through in dark mode.", "On a phone the land is bigger, so you can see the whale, the canoe, the barn, the maples and the lighthouse.", "The administrator screen lines up on every size, and the same error shows once with a count."] },
   { v: '8.4.2', date: '2026-12-30', title: 'One calm color for what is chosen', items: ["Chosen tabs, progress bars, crop handles and small icons are now blue instead of red, in light and dark.", "Red is kept for the logo, the main button of the front page, Delete and error messages."] },
   { v: '8.4.1', date: '2026-12-30', title: 'Small fixes on the phone menu', items: ["On a phone, pulling down inside the menu no longer refreshes the app, and the menu reaches the bottom of its panel.", "Searching for \"signature\" or \"sign document\" now also shows Sign PDF."] },
   { v: '8.4.0', date: '2026-12-29', announce: true, title: 'All aboard with Moosie', items: ["Ride across Canada on the front page: five stops, and at each one a small paper to do by hand.", "In the side menu only the list scrolls, and scrollbars no longer stick out over round corners."] },

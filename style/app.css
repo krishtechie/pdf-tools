@@ -1014,9 +1014,10 @@ html[data-theme=dark] .sitebar .site-lang,html[data-theme=dark] .sitebar .site-t
 .umenu-who span.avatar{color:#fff;font-size:15px;overflow:hidden}
 /* ----- administrator console ----- */
 .adm-tiles{grid-template-columns:repeat(4,1fr);margin-bottom:18px}.adm-tiles .dt-big{font-size:30px}
-.adm-panel{padding:20px 22px;border-radius:18px}.adm-tabs{flex-wrap:wrap}.adm-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--btn);color:#fff;font-size:12px}
+.adm-panel{padding:20px 22px;border-radius:18px}/* head of the panel: tabs with Refresh at the right end, then the filter across, so nothing moves from tab to tab */.adm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 14px}.adm-tabs{justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:none}.adm-tabs::-webkit-scrollbar{display:none}.adm-tabs .f-tab{flex:none}.adm-head .tsearch{grid-column:1/-1}.adm-head .tsearch[hidden]{display:none}
+.adm-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--btn);color:#fff;font-size:12px}
 .adm-who{display:flex;align-items:center;gap:10px;min-width:0}.adm-who div{display:flex;flex-direction:column;min-width:0}.adm-who .muted{font-size:13px}
-.adm-msg{max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}.adm-acts{white-space:nowrap;text-align:right}.adm-acts .btn{min-height:36px;padding:0 12px;font-size:14px;margin-left:6px}
+.adm-msg{width:99%;min-width:200px;white-space:pre-wrap;overflow-wrap:anywhere}.adm-view .nw{white-space:nowrap}.adm-mail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adm-small{display:block;color:var(--muted);font-size:13px}.adm-keep{display:flex;align-items:center;gap:6px;min-height:28px;font-size:13px;color:var(--muted);cursor:pointer}.adm-who>div{max-width:230px}.adm-who .muted,.adm-who strong{overflow:hidden;text-overflow:ellipsis}.adm-view .adm-btns{justify-content:flex-end;align-items:center}.adm-acts{white-space:nowrap;text-align:right}.adm-acts .btn{min-height:36px;padding:0 12px;font-size:14px}.adm-acts .btn.icon{--ic:36px;padding:0}
 tr.adm-done td{opacity:.55}.adm-foot{margin:14px 0 0;font-size:13.5px}
 .adm-bars{display:grid;gap:10px}.adm-bar{display:grid;grid-template-columns:150px 1fr 110px;align-items:center;gap:12px;font-size:14.5px}.adm-bar-name{font-weight:600;color:var(--navy)}.adm-bar-track{height:10px;border-radius:99px;background:#eef0f6;overflow:hidden}.adm-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#d9a066,#B96A32)}.adm-bar-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .keep-ask{display:block;margin:0 0 4px}
@@ -1040,7 +1041,7 @@ html[data-theme=dark] .umenu-legal a:hover{background:#1d2431;color:var(--ink)}
   .acct-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .acct-table,.acct-table tbody{display:block}.acct-table tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.acct-table td{display:block;border:0;padding:1px 0}
   .acct-table.hist td:nth-child(1){font-size:13px;color:var(--muted)}.acct-table.hist td:nth-child(2){font-weight:600;color:var(--navy);font-size:15.5px}.acct-table.hist td:nth-child(3),.acct-table.hist td:nth-child(4){font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
-  .adm-acts{text-align:left}.adm-acts .btn{margin:6px 6px 0 0}
+  .adm-view .adm-acts{text-align:left;min-width:0;padding-top:8px}.adm-view .adm-btns{justify-content:flex-start}
   /* file list: name on top, then where it is kept, its status and the actions on one line */
   .frow:not(.fhead){display:flex;flex-wrap:wrap;align-items:center;gap:8px 8px;padding:14px 2px}
   .frow:not(.fhead)>:nth-child(1){order:0}.frow:not(.fhead) .f-name{order:1;flex:1 1 0;min-width:0}
@@ -1163,7 +1164,9 @@ html[data-theme=dark] .vis-card{background:var(--card);border-color:var(--line)}
 html[data-theme=dark] .kpi{background:var(--card);border-color:var(--line);color:var(--ink)}html[data-theme=dark] .vis-select{border-color:var(--line);color:var(--ink)}html[data-theme=dark] .kpi-label,html[data-theme=dark] .kpi-big,html[data-theme=dark] .pbar-name,html[data-theme=dark] .hr-top strong,html[data-theme=dark] .dev-mid strong{color:var(--ink)}
 html[data-theme=dark] .pbar-track,html[data-theme=dark] .rate-track,html[data-theme=dark] .hr-col i,html[data-theme=dark] .loc-flag{background:#232b3a}html[data-theme=dark] .dev-bg{stroke:#232b3a}html[data-theme=dark] .ov-grid{stroke:#2a3345}html[data-theme=dark] .trend.up{background:#143424;color:#63d29b}html[data-theme=dark] .trend.down{background:#3a1a1a;color:#ff9a8f}html[data-theme=dark] .live-pill{background:#143424;color:#63d29b}html[data-theme=dark] .live-pill.none{background:#232b3a}
 .adm-tiles[hidden]{display:none}
-@media(max-width:700px){.adm-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.adm-tabs::-webkit-scrollbar{display:none}.adm-tabs .f-tab{flex:none}.adm-panel .f-bar{flex-wrap:wrap}}
+@media(max-width:1180px){.adm-msg{min-width:0}.adm-mail{max-width:130px}.adm-who>div{max-width:104px}.adm-panel .acct-table :is(td,th){padding-inline:7px}.acct-table td.adm-acts:has(.adm-actbox){min-width:0}.adm-view .adm-btns{flex-direction:column;align-items:flex-end}}
+@media(max-width:1000px){.adm-who .avatar{display:none}}
+@media(max-width:700px){.adm-who .avatar{display:inline-grid}.adm-who>div{max-width:none}.adm-view .adm-actbox{align-items:flex-start}.adm-msg{width:auto}.adm-view .adm-btns{flex-direction:row;align-items:center}.adm-mail{max-width:100%}}
 
 /* ----- admin: health row, security ----- */
 .adm-panel{scroll-margin-top:76px}
@@ -1366,7 +1369,7 @@ html[data-theme=dark] .gd-card{background:var(--card);border-color:var(--line)}h
 .pbar{grid-template-columns:minmax(0,1fr);min-width:0}.pbar-top{min-width:0;align-items:baseline}.pbar-name{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}.pbar-n{flex:none}
 
 /* Admin account actions and the keep-my-account page */
-.adm-actbox{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.adm-btns{display:flex;gap:8px;flex-wrap:nowrap}.adm-acts .adm-btns .btn{margin:0}.adm-state{font-size:13px;white-space:nowrap}.pill.okp{background:#e3f5ea;color:#17663a}.pill.warnp{background:#fff1dc;color:#8a4b06}[data-theme=dark] .pill.warnp{background:#3a2a12;color:#f3c37a}[data-theme=dark] .pill.okp{background:#16351f;color:#8ee0a8}.acct-table td.adm-acts:has(.adm-actbox){text-align:left;vertical-align:middle;min-width:230px}.btn.small{padding:6px 10px;font-size:13px;min-height:0}.btn.danger{color:#c81e1e;border-color:#f3c1c1}.btn.danger:hover{background:#fdecec}
+.adm-actbox{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.adm-btns{display:flex;gap:8px;flex-wrap:nowrap}.adm-acts .adm-btns .btn{margin:0}.adm-state{font-size:13px;white-space:nowrap}.pill.okp{background:#e3f5ea;color:#17663a}.pill.warnp{background:#fff1dc;color:#8a4b06}[data-theme=dark] .pill.warnp{background:#3a2a12;color:#f3c37a}[data-theme=dark] .pill.okp{background:#16351f;color:#8ee0a8}.acct-table td.adm-acts:has(.adm-actbox){min-width:200px}.adm-view .adm-actbox{align-items:flex-end}.btn.small{padding:6px 10px;font-size:13px;min-height:0}.btn.danger{color:#c81e1e;border-color:#f3c1c1}.btn.danger:hover{background:#fdecec}
 .keep-box{display:grid;gap:12px;justify-items:start}.keep-hold{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}.keep-fill{position:absolute;inset:0;width:0;background:rgba(255,255,255,.28);pointer-events:none}.keep-hold.holding .keep-fill{width:100%;transition:width 1.5s linear}.keep-hold>*:not(.keep-fill){position:relative}
 
 /* Compress image: before and after slider, savings and fine-tuning */
@@ -1834,4 +1837,4 @@ html.kb-open .modal-back.modal-back{top:var(--vv-top);bottom:auto;height:var(--v
 body:has(.hm,.tools-find) #bar .tsearch{visibility:hidden}
 @media(min-width:1181px){.hm-row{order:-1;position:relative;z-index:26;align-items:center;height:44px;margin:-86px 250px 14px 0;justify-content:flex-start}}
 /* The place for the train ride (src/ride.js, style/ride.css), kept free from the start so nothing jumps when it comes in. */
-.ride-spot{min-height:max(740px,min(100vh,900px))}@media(max-width:860px){.ride-spot{min-height:981px}}
+.ride-spot{min-height:max(740px,min(100vh,900px))}@media(max-width:860px){.ride-spot{min-height:952px}}@media(max-width:375px){.ride-spot{min-height:975px}}

@@ -139,7 +139,7 @@ Checked at 1280, 1440, 1920, 2560, 3440 and 3840 px wide, every time.
 
 | Screen | What changes |
 |---|---|
-| 1800 px and wider | Front page tools in five columns, text stays normal size |
+| 1800 px and wider | The front page gets a little wider, four tools in a row, text stays normal size |
 | 1900 px and wider | All tools, Organize pages and Compare get wider |
 | 3200 px and wider | The front page grows by 1.25, and by 1.4 from 3700 px |
 

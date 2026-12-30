@@ -1,5 +1,8 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "One calm color for what is chosen": "Une couleur calme pour ce qui est choisi",
+  "Chosen tabs, progress bars, crop handles and small icons are now blue instead of red, in light and dark.": "Les onglets choisis, les barres de progression, les poignées de recadrage et les petites icônes sont maintenant bleus au lieu de rouges, en clair et en sombre.",
+  "Red is kept for the logo, the main button of the front page, Delete and error messages.": "Le rouge reste pour le logo, le bouton principal de la page d'accueil, Supprimer et les messages d'erreur.",
   "Small fixes on the phone menu": "Petites corrections au menu sur téléphone",
   "On a phone, pulling down inside the menu no longer refreshes the app, and the menu reaches the bottom of its panel.": "Sur téléphone, tirer vers le bas dans le menu ne recharge plus l'application, et le menu descend jusqu'au bas de son panneau.",
   "Searching for \"signature\" or \"sign document\" now also shows Sign PDF.": "Chercher « signature » ou « signer un document » montre maintenant aussi Signer un PDF.",

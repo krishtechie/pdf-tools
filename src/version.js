@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '8.4.2', date: '2026-12-30', title: 'One calm color for what is chosen', items: ["Chosen tabs, progress bars, crop handles and small icons are now blue instead of red, in light and dark.", "Red is kept for the logo, the main button of the front page, Delete and error messages."] },
   { v: '8.4.1', date: '2026-12-30', title: 'Small fixes on the phone menu', items: ["On a phone, pulling down inside the menu no longer refreshes the app, and the menu reaches the bottom of its panel.", "Searching for \"signature\" or \"sign document\" now also shows Sign PDF."] },
   { v: '8.4.0', date: '2026-12-29', announce: true, title: 'All aboard with Moosie', items: ["Ride across Canada on the front page: five stops, and at each one a small paper to do by hand.", "In the side menu only the list scrolls, and scrollbars no longer stick out over round corners."] },
   { v: '8.3.2', date: '2026-12-29', title: 'Cleaner pages, calmer switching', items: ["Pages sit straight on the background, and nothing peeks out around the toolbar while you scroll.", "Changing the language is a quiet fade now, at the same place on the page.", "Pick the page background in Settings: Fresh snow or Lake mist. The cream evening color is gone.", "Home has one search box, at the top, with Open a PDF beside it."] },

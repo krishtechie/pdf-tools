@@ -70,7 +70,7 @@ export function visitorsView(box, api, go = () => {}) {
     const hits = rows.map((r, i) => svg('rect', { x: x(i) - (W - L) / rows.length / 2, y: T, width: (W - L) / rows.length, height: H - T - B, fill: 'transparent', onmouseenter: null }));
     hits.forEach((h, i) => { h.addEventListener('mouseenter', () => show(i)); h.addEventListener('click', () => show(i)); });
     const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ov-svg', role: 'img', 'aria-label': `${t(metricLabel())}: ` + rows.map((r, i) => `${r.day} ${fmt(vals[i])}`).join(', ') },
-      svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': '#E52427', 'stop-opacity': '.20' }), svg('stop', { offset: '1', 'stop-color': '#E52427', 'stop-opacity': '0' }))),
+      svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': '#5b86e5', 'stop-opacity': '.20' }), svg('stop', { offset: '1', 'stop-color': '#5b86e5', 'stop-opacity': '0' }))),
       grid, ticks, svg('path', { d: `${line} L${x(rows.length - 1)},${H - B} L${L},${H - B} Z`, fill: `url(#${id})` }), svg('path', { d: line, class: 'ov-line' }), guide, dot, hits);
     chart.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); }); // a finger lifting is not a mouse leaving
     const again = rows.findIndex((r) => r.day === shownDay); if (again >= 0) show(again);

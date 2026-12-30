@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.4.1, December 30, 2026
+**Latest:** v8.4.2, December 30, 2026
 
 ## December 2026
+
+### v8.4.2 · Dec 30
+
+- Chosen tabs, progress bars, crop handles and small icons are now blue instead of red, in light and dark.
+- Red is kept for the logo, the main button of the front page, Delete and error messages.
 
 ### v8.4.1 · Dec 30
 

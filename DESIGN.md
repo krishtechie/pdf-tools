@@ -16,7 +16,7 @@ Example: to make every main button a different blue, change `--btn`, `--btn-h` a
 |---|---|
 | Logo | Always the full logo: Moosie, the maple leaf and the name. Files in `assets/brand/` |
 | Smallest size | 36 px high on phones |
-| Maple Red | The logo, the one main button on the public front page, and deleting for good |
+| Maple Red | The logo, the one main button on the public front page, and deleting for good. Also Sign out and errors. Never for something chosen, a progress bar or an icon: `test/red.cjs` checks every screen |
 | Navy | Headings and every main button inside the app |
 | Moose Brown | Small highlights, such as "Pick up where you left off" |
 | Moosie | Friendly helper. Never in error messages about lost files or security |
@@ -38,6 +38,8 @@ Example: to make every main button a different blue, change `--btn`, `--btn-h` a
 | `--muted` | #56607a | #9aa5bb | Second text |
 | `--line` | #dfe4ee | #273042 | Thin lines between parts, never the edge of a button or field |
 | `--accent-soft` | #eaf0fb | #1c2433 | Soft fill behind icons |
+| `--on` | #102B60 | #a9c0f0 | What is chosen: tabs, small icons, counts, focus. Never red |
+| `--mark` | #2a5fc8 | same | Frames and handles on top of a page: crop, a selected item, a form field |
 | `--ok` | #1b7a4c | #4cc38a | Success |
 | `--danger` | #c2191c | #ff7b72 | Warnings |
 

@@ -1,5 +1,8 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Small fixes on the phone menu": "Petites corrections au menu sur téléphone",
+  "On a phone, pulling down inside the menu no longer refreshes the app, and the menu reaches the bottom of its panel.": "Sur téléphone, tirer vers le bas dans le menu ne recharge plus l'application, et le menu descend jusqu'au bas de son panneau.",
+  "Searching for \"signature\" or \"sign document\" now also shows Sign PDF.": "Chercher « signature » ou « signer un document » montre maintenant aussi Signer un PDF.",
   // The train ride on the front page (src/ride.js)
   "Ride across Canada with Moosie": "Traversez le Canada avec Moosie",
   "Five stops from coast to coast. Do the paper at each one by hand, and the train rolls on.": "Cinq arrêts d'un océan à l'autre. Remplissez le papier à chaque arrêt, et le train repart.",

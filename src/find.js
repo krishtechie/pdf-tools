@@ -32,6 +32,8 @@ export function findTools(text, tools, t = (s) => s, first = null) {
   const got = []; for (const e of index) { let score = 0, hit = 0;
     if (e.name.includes(` ${q} `)) score += 40; if (every.length > 1 && e.say.includes(` ${q} `)) score += 30; const core = words.join(' '); if (words.length > 1 && (e.say.includes(` ${core} `) || e.name.includes(` ${core} `))) score += 22;
     for (const w of words) { let s = 0; if (e.name.includes(` ${w} `)) s = 9; else if (e.say.includes(` ${w} `)) s = 8; else if (w.length > 2 && e.name.includes(` ${w}`)) s = 7; else if (w.length > 2 && e.say.includes(` ${w}`)) s = 5; else if (w.length > 3 && e.all.some((k) => k.length > 3 && near(w, k))) s = 5; else if (w.length > 4 && e.all.some((k) => k.length > 3 && w.startsWith(k))) s = 4; else if (w.length > 3 && e.blurb.includes(` ${w}`)) s = 2; if (s) hit++; score += s; }
-    if (first === e.x.id) { score += 60; hit = words.length; } if (hit && hit * 2 >= words.length) got.push([(score + (USUAL.has(e.x.id) ? 3 : 0)) * (hit / words.length), e.x]); }
-  got.sort((a, b) => b[0] - a[0]); const top = got.length ? got[0][0] : 0; return got.filter(([s]) => s >= top * 0.18).map(([, x]) => x);
+    if (e.say.startsWith(` ${q} `)) score += 42; // the first word in WORDS is the tool's main word
+    const lead = first === e.x.id ? 60 : 0; if (lead) hit = words.length; if (hit && hit * 2 >= words.length) got.push([(score + (USUAL.has(e.x.id) ? 3 : 0)) * (hit / words.length), e.x, lead]); }
+  got.sort((a, b) => b[0] + b[2] - a[0] - a[2]); const top = Math.max(0, ...got.map(([s]) => s)); // the lead only decides the order, it never hides other good matches
+  return got.filter(([s, , lead]) => lead || s >= top * 0.18).map(([, x]) => x);
 }

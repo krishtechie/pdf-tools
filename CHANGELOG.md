@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.4.0, December 29, 2026
+**Latest:** v8.4.1, December 30, 2026
 
 ## December 2026
+
+### v8.4.1 · Dec 30
+
+- On a phone, pulling down inside the menu no longer refreshes the app, and the menu reaches the bottom of its panel.
+- Searching for "signature" or "sign document" now also shows Sign PDF.
 
 ### v8.4.0 · Dec 29
 

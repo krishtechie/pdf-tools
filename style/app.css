@@ -1677,7 +1677,7 @@ body:not(.landing) .btn.primary,html[data-theme=dark] body:not(.landing) .btn.pr
 /* Edit PDF: one finger scrolls, two fingers zoom the document only, never the whole screen on top of it */
 .ed-stage,.rd-stage{touch-action:pan-x pan-y}html.pinch-hold,html.pinch-hold body{overflow:hidden}.ed-canvas canvas{position:absolute;inset:0}
 /* Phones: the open side menu covers the tab bar, so its last tools can be reached, and it keeps clear of the iPhone's home line */
-@media (max-width:860px){#side{padding-bottom:calc(16px + var(--sab));overscroll-behavior:contain}body.menu-open{overflow:hidden}body.menu-open.has-tabbar .tabbar{z-index:1}}
+@media (max-width:860px){#nav{padding-bottom:calc(20px + var(--sab))}body.menu-open{overflow:hidden}body.menu-open.has-tabbar .tabbar{z-index:1}}
 @media (prefers-reduced-motion:reduce){.bell-pop{animation:none}}
 
 .me-legal{display:flex;justify-content:center;gap:8px}.me-legal a{padding:10px 14px;color:var(--muted);font-size:14px;text-decoration:none}.bell-scrim{display:none}

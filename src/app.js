@@ -1009,10 +1009,10 @@ if (licensed() && 'serviceWorker' in navigator && (location.protocol === 'https:
 if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
   document.documentElement.classList.add('app-pull');
   const tip = el('div', { id: 'ptr', 'aria-hidden': 'true' }, icon('refresh-cw', 22)); document.body.append(tip); let y0 = null, pull = 0;
-  // A swipe that starts on something that scrolls sideways (tab bars, wide tables), or that moves more sideways than down, is never a pull.
-  const sideways = (n) => { for (; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+  // A pull starts on the page itself. A swipe on something that floats above it (side menu, windows, lists that drop down) or scrolls sideways, or that moves more sideways than down, never counts.
+  const notPage = (n) => { for (; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (s.position === 'fixed' || (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(s.overflowX)) || (n.scrollTop > 0 && /auto|scroll/.test(s.overflowY))) return true; } return false; };
   let x0 = 0, locked = false;
-  window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') && !sideways(e.target) ? e.touches[0].clientY : null; x0 = e.touches[0]?.clientX || 0; locked = false; pull = 0; }, { passive: true });
+  window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !document.body.classList.contains('menu-open') && !e.target.closest('.ed-stage, .rd-stage, .stage3d, .modal, .crop-stage, input, textarea, select, [contenteditable]') && !notPage(e.target) ? e.touches[0].clientY : null; x0 = e.touches[0]?.clientX || 0; locked = false; pull = 0; }, { passive: true });
   window.addEventListener('touchmove', (e) => { if (y0 === null) return; const dx = Math.abs(e.touches[0].clientX - x0), dy = e.touches[0].clientY - y0;
     if (!locked) { if (dx < 10 && Math.abs(dy) < 10) return; if (dx > Math.abs(dy) * 0.7 || dy < 0) { y0 = null; pull = 0; tip.style.transform = ''; return; } locked = true; }
     pull = Math.max(0, dy); if (window.scrollY > 0) { y0 = null; pull = 0; } tip.style.transform = `translate(-50%, ${Math.min(90, pull * 0.5) - 60}px) rotate(${pull * 2}deg)`; tip.classList.toggle('ready', pull > 150); }, { passive: true });

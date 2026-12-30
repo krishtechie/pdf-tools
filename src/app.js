@@ -7,7 +7,6 @@ import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, de
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import { guidesPage, guidePage, guideHead } from './guides.js';
 import { GUIDES } from './guides-data.js';
-import { tryIt } from './demo.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
@@ -637,8 +636,9 @@ function home() {
     el('h1', { text: 'Your PDFs, done on your own device' }),
     el('p', { class: 'v2-lede', text: `Edit, sign, combine and shrink documents with ${TOOLS.length} free tools. Nothing is uploaded unless you choose to save it.` }),
     el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
-    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); all.click(); scrollTo('tools'); } })),
-    el('div', { class: 'v2-show' }, tryIt(() => pick.click()))));
+    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); all.click(); scrollTo('tools'); } }))));
+  // Moosie's train ride: a small game that shows what the tools do. It comes in after the page itself, and its place is kept free until then.
+  const rideSpot = el('section', { class: 'ride-spot' }); import('./ride.js').then((m) => rideSpot.replaceChildren(m.ride(() => pick.click()))).catch(() => rideSpot.remove());
   season?.dressHero(hero, () => route());
 
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
@@ -713,7 +713,7 @@ function home() {
   const page = el('div', { class: 'home v2' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), el('a', { href: '/guides', text: 'Guides' }), navBtn('Security', 'security'), navBtn('Questions', 'faq')),
       langButton('site-lang'), themeButton('site-theme'), authButtons(), menuBtn), menu),
-    ...[hero, recentHost, tools, features, guide, security, how, trailSec, faq, closer, foot].filter(Boolean));
+    ...[hero, rideSpot, recentHost, tools, features, guide, security, how, trailSec, faq, closer, foot].filter(Boolean));
   drawTrail(); queueMicrotask(() => { drawTrail(); watchIcons(page); });
   return page;
 }

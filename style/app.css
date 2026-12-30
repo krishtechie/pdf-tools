@@ -18,14 +18,14 @@
    Every color, corner and edge of the web app and the mobile app starts here. Change a value here and it changes everywhere. DESIGN.md explains each one. */
 :root{--side-bg:#0A1226;--side-hover:#172240;--side-line:#1f2b4a;--red:#E52427;--navy:#102B60;--navy2:#1b3a7a;--navy3:#2a4a8c;--brown:#B96A32;--cream:#fff6ec;--ink:#0e2247;--muted:#56607a;--line:#dfe4ee;--bg:#f5f7fb;--card:#fff;--accent:#E52427;--accent-d:#c2191c;--accent-soft:#eaf0fb;--hi:#E52427;--danger:#c2191c;--ok:#1b7a4c;--side:252px;--display:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   /* buttons */ --btn:#102B60;--btn-h:#1b3a7a;--btn-e:#102B60;--btn-t:#fff;--btn2:#e8edf8;--btn2-h:#d8e1f4;--btn2-e:#7f8cb0;--btn2-t:#102B60;--public:#E52427;--public-d:#c81d2a;--del:#c2191c;--del-h:#a31417;--del-e:#c2191c;
-  /* fields */ --field-e:#7f8aa8;--field-hint:#5f6a83;--bad:#c2191c;--bad-t:#b3161a;--tick:#102B60;
+  /* fields */ --field-e:#7f8aa8;--field-hint:#5f6a83;--thumb:#a9b4cb;--bad:#c2191c;--bad-t:#b3161a;--tick:#102B60;
   /* corners */ --r-btn:99px;--r-s:12px;--r:22px;--r-l:26px;
   /* glass, for things that float */ --glass:rgba(255,255,255,.66);--glass-thick:rgba(255,255,255,.84);--glass-e:rgba(255,255,255,.85);--glass-on:rgba(16,43,96,.12);--glass-f:blur(22px) saturate(180%);--glass-s:0 0 0 .5px rgba(16,43,96,.18),0 16px 34px -16px rgba(16,43,96,.42),inset 0 1px 0 #fff;
   /* a page of a document */ --page-s:0 0 0 1px rgba(16,43,96,.1),0 8px 22px -8px rgba(16,43,96,.3);
   /* icon tiles */ --t-read:#2a5fc8;--t-pages:#3b4f9e;--t-edit:#6d45c0;--t-forms:#1f6fa8;--t-small:#1b7a4c;--t-convert:#b05f24;--t-images:#b02a72;--t-safe:#0c7480}
 html[data-theme=dark]{color-scheme:dark;--bg:#0d1117;--card:#161b24;--ink:#e6eaf2;--muted:#9aa5bb;--line:#273042;--navy:#e9edf6;--cream:#12161e;--accent-soft:#1c2433;--side-bg:#090c12;--side-hover:#161b24;--side-line:#1c2330;--ok:#4cc38a;--danger:#ff7b72;
   --btn:#2a4a8c;--btn-h:#3558a3;--btn-e:#7083b3;--btn-t:#fff;--btn2:#243049;--btn2-h:#2f3e60;--btn2-e:#7083b3;--btn2-t:#e3eaff;--del-e:#ff9a8f;
-  --field-e:#7083b3;--field-hint:#a3aec4;--bad:#ff9a8f;--bad-t:#ff9a8f;--tick:#8fb0ff;
+  --field-e:#7083b3;--field-hint:#a3aec4;--thumb:#4a5670;--bad:#ff9a8f;--bad-t:#ff9a8f;--tick:#8fb0ff;
   --glass:rgba(48,58,80,.62);--glass-thick:rgba(27,34,48,.88);--glass-e:rgba(255,255,255,.17);--glass-on:rgba(255,255,255,.16);--glass-s:0 0 0 .5px #000,0 16px 34px -14px #000,inset 0 1px 0 rgba(255,255,255,.12)}
 /* ==== END OF DESIGN TOKENS ==== */
 /* the other page background people can choose in Settings, light theme only */
@@ -34,7 +34,9 @@ html[data-theme=light][data-paper=mist]{--bg:#e4ecf6;--line:#d2dcea;--accent-sof
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root{--glass:#fff;--glass-thick:#fff;--glass-e:#7f8cb0;--glass-f:none}html[data-theme=dark]{--glass:#1b2230;--glass-thick:#1b2230;--glass-e:#7083b3}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:#fff;--glass-thick:#fff}html[data-theme=dark]{--glass:#1b2230;--glass-thick:#1b2230}}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--thumb) transparent}
+/* One scrollbar everywhere: slim, no track behind it */
+:is(#nav,.modal-body,.rd-panel,.rd-stage,.ed-stage,.umenu-pop,.bell-pop,.site-menu,.ow-box,.pp-grid,.results,.sig-styles,.gd-toc,.ed-sheet,.legal-modal,.mm-rows,.tsearch-list){scrollbar-width:thin}
 body{margin:0;font:400 15.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;color:var(--ink);background:var(--bg)}
 [hidden]{display:none!important}
 a{color:inherit;text-decoration:none}
@@ -47,11 +49,12 @@ h1,h2{font-family:var(--display);letter-spacing:-.018em;font-weight:700}h3,.card
 .card-name{font-weight:600;letter-spacing:-.01em}.dz-title{letter-spacing:-.01em}h3{font-weight:600;letter-spacing:-.01em}
 .btn{font-family:var(--display)}
 
-#side{position:fixed;background:var(--side-bg);color:#d6def0;display:flex;flex-direction:column;overflow-y:auto;z-index:30}
+#side{position:fixed;background:var(--side-bg);color:#d6def0;display:flex;flex-direction:column;overflow:hidden;z-index:30}
 .brand{display:flex;align-items:center}
 .brand img{display:block;height:44px;width:auto}.brand img:not(.logo-s){aspect-ratio:472/132}
 #side .brand{padding:18px 16px 8px}
-#nav{flex:1}
+/* Only the list scrolls. The logo and the bottom part stay, and the scrollbar never reaches a round corner. */
+#nav{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-mask:linear-gradient(transparent,#000 14px);mask:linear-gradient(transparent,#000 14px)}
 
 .nav-link{display:flex;align-items:center;gap:10px;padding:8px 10px;color:#d6def0;font-size:14.5px;font-weight:600}
 .nav-link:hover{background:var(--side-hover);color:#fff}
@@ -610,7 +613,7 @@ html[data-theme=dark] .seg-btn.on{background:#243251;color:#fff}
 html[data-theme=dark] .inline-btn{color:#dfe6f7}html[data-theme=dark] .auth-foot .inline-btn{color:var(--muted)}
 
 /* sidebar: long names (French) are cut with an ellipsis and never scroll sideways; language button beside the theme button */
-#side{overflow-x:hidden}
+
 .nav-link{min-width:0}.nav-link svg{flex:none}.nav-link span,.nav-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-acct .btn{min-width:0;overflow:hidden}.side-acct .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-acct .lang-btn{border-color:var(--side-line);color:#c9d3ea}
@@ -627,11 +630,10 @@ html[data-theme=dark] .inline-btn{color:#dfe6f7}html[data-theme=dark] .auth-foot
 .v2-ghost{background:transparent;border-color:#cfd5e3;color:var(--navy)}.v2-ghost:hover{background:#f1f3f8}
 .v2-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 /* hero */
-.v2-hero{padding:74px 0 0;text-align:center}
+.v2-hero{padding:74px 0 56px;text-align:center}
 .v2-hero h1{font-size:clamp(36px,5.6vw,66px);line-height:1.04;letter-spacing:-.035em;font-weight:700;margin:0 auto}
 .v2-lede{font-size:clamp(17px,1.6vw,20px);line-height:1.55;color:var(--muted);max-width:36em;margin:22px auto 0}
 .v2-hero .v2-cta{justify-content:center}.v2-free{margin:14px 0 0;font-size:14.5px;color:var(--muted)}
-.v2-show{margin-top:54px;padding-bottom:70px}
 
 /* features */
 .v2-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:44px 40px;margin-top:54px}
@@ -664,7 +666,7 @@ html[data-theme=dark] .inline-btn{color:#dfe6f7}html[data-theme=dark] .auth-foot
 .v2-foot h4{font-size:14px;font-weight:600;color:#8b98b8;margin-bottom:14px}.v2-foot a{font-weight:500;padding:5px 0}
 .v2 .sitenav a{font-weight:500}
 @media(max-width:900px){
-  .v2-sec{padding:60px 0}.v2-hero{padding-top:40px}.v2-show{margin-top:36px;padding-bottom:44px}
+  .v2-sec{padding:60px 0}.v2-hero{padding-top:40px}
   .v2-hero .v2-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px}.v2-hero .v2-cta .btn{width:100%;padding-left:8px;padding-right:8px}
   
   .v2-grid{grid-template-columns:1fr;gap:30px}.v2-steps{grid-template-columns:1fr}.v2-dir{grid-template-columns:1fr 1fr;gap:28px 20px}.v2-link .card-name{font-size:15px}
@@ -746,7 +748,6 @@ html[data-theme=dark] .badge-pop{background:var(--card);border-color:#5a2a2a}htm
 /* ----- colour: warm glows, a lit product frame and a tint per feature ----- */
 .v2-hero{position:relative;overflow:hidden;background:radial-gradient(60% 46% at 12% 0%,#ffe6d2 0%,rgba(255,230,210,0) 70%),radial-gradient(52% 44% at 92% 6%,#ece4ff 0%,rgba(236,228,255,0) 70%),linear-gradient(180deg,#fff 0%,#fff 52%,#f7f8fb 100%)}
 .v2-hero h1{color:var(--navy);padding-bottom:.08em}
-.v2-show{position:relative}
 
 .v2 .btn.primary{border-color:transparent;box-shadow:0 8px 20px -8px rgba(229,36,39,.7)}.v2 .btn.primary:hover{filter:brightness(1.06)}
 
@@ -876,7 +877,7 @@ html[data-theme=dark] .dash-trail{background:#161b24;border-color:var(--line)}ht
 @media(max-width:560px){.name-row{grid-template-columns:1fr}.auth .name-row{grid-template-columns:1fr 1fr}}
 
 /* ----- shorter side menu: sections fold away ----- */
-#nav{padding:6px 10px 10px}
+#nav{padding:12px 10px 10px}
 .nav-group{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;margin-top:2px;padding:0 10px;border:0;border-radius:10px;background:none;font:inherit;font-size:13px;font-weight:700;color:#aab6d3;cursor:pointer;text-align:left}
 .nav-group:hover{background:var(--side-hover);color:#fff}.nav-group svg{flex:none;transition:transform .2s}.nav-group[aria-expanded=true] svg{transform:rotate(180deg)}.nav-group[aria-expanded=true]{color:#fff}
 .nav-items{padding:2px 0 6px}.nav-items[hidden]{display:none}.nav-items .nav-link{padding-left:14px}
@@ -1693,7 +1694,7 @@ body:not(.landing) .btn.primary,html[data-theme=dark] body:not(.landing) .btn.pr
 .rd-field{position:absolute;pointer-events:none;border-radius:3px;background:rgba(255,214,10,.42);mix-blend-mode:multiply}.rd-field.cur{background:rgba(229,36,39,.32)}
 .rd-stage{overflow-anchor:none}.rd-stage.pinching :is(.textLayer,.rd-links,.rd-field){opacity:0}
 @media(max-width:700px){.rd-bar .rd-findrow{padding-right:4px}}
-.rd-panel{overflow-x:hidden;overflow-wrap:anywhere;scrollbar-width:thin}.rd-tabs{flex-wrap:nowrap;gap:4px}.rd-tabs .tab{flex:1 1 auto;min-width:0;padding:4px 7px;font-size:12.5px}
+.rd-panel{overflow-x:hidden;overflow-wrap:anywhere;}.rd-tabs{flex-wrap:nowrap;gap:4px}.rd-tabs .tab{flex:1 1 auto;min-width:0;padding:4px 7px;font-size:12.5px}
 body:not(.landing) .rd-tabs .tab.on{color:var(--navy)}html[data-theme=dark] body:not(.landing) .rd-tabs .tab.on{color:#cfdcff}body:not(.landing) .rd-thumb.on{border-color:var(--navy)}html[data-theme=dark] body:not(.landing) .rd-thumb.on{border-color:#a9c3ff}
 @media(min-width:861px){.rd-bar{gap:4px}.rd-bar .rd-pageno{width:50px;padding-inline:4px}.rd-bar .rd-zoom{width:128px}
 .rd-bar .rd-find{flex:1 1 176px;min-width:0;max-width:420px;margin-right:auto}.rd-bar .rd-q{flex:1 1 0;width:0;min-width:56px}.rd-bar .rd-count{min-width:0}.rd-bar .rd-count:empty{display:none}.rd-bar .rd-q:placeholder-shown~.btn{display:none}}
@@ -1833,3 +1834,5 @@ html.kb-open .modal-back.modal-back{top:var(--vv-top);bottom:auto;height:var(--v
 /* Home and All tools have a search box of their own, so the one in the top bar steps aside. On Home it stands in the top bar, with Open a PDF beside it. */
 body:has(.hm,.tools-find) #bar .tsearch{visibility:hidden}
 @media(min-width:1181px){.hm-row{order:-1;position:relative;z-index:26;align-items:center;height:44px;margin:-86px 250px 14px 0;justify-content:flex-start}}
+/* The place for the train ride (src/ride.js, style/ride.css), kept free from the start so nothing jumps when it comes in. */
+.ride-spot{min-height:max(740px,min(100vh,900px))}@media(max-width:860px){.ride-spot{min-height:981px}}

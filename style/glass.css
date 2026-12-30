@@ -3,8 +3,8 @@
    Every value comes from the token block in app.css. A bar, menu or tile is dressed here and nowhere else. test/css-tidy.py refuses a second rule for the same thing. */
 
 /* 1. The material */
-.sitebar .wrap{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.tabbar::before{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}#top::before,.toolbar::before,.umenu-pop,.bell-pop,.f-menu,.tsearch-list{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-tools{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-note{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}
-.sitebar .wrap,.umenu-pop,.bell-pop,.f-menu,.tsearch-list,.toolbar::before,#top::before,.demo-tools{background:var(--glass-thick)}
+.sitebar .wrap{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.tabbar::before{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}#top::before,.toolbar::before,.umenu-pop,.bell-pop,.f-menu,.tsearch-list{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}
+.sitebar .wrap,.umenu-pop,.bell-pop,.f-menu,.tsearch-list,.toolbar::before,#top::before{background:var(--glass-thick)}
 
 /* 2. Buttons are capsules, fields and tiles are soft squares */
 .btn,.btn.big,.btn.xl,.auth-box .btn.big,.site-menu .btn.big,.sent-actions .btn,.btn.f-up{border-radius:var(--r-btn)}
@@ -85,43 +85,15 @@ body:has(.toolbar.stuck) #bar{background:var(--bg)}
 .tool-grid.few .tool-card:not([data-top]){display:none}.tf-all{display:flex;margin:22px auto 0}.tool-grid:not(.few)+.tf-all{display:none}
 .v2-hero{padding-top:158px}
 .v2-hero h1{max-width:12.5em}
-.demo{position:relative;max-width:560px;margin:0 auto;text-align:left}
-.demo-page{position:relative;z-index:1;margin:0 auto;max-width:400px;min-height:430px;padding:38px 34px 104px;border-radius:10px;background:#fff;color:#1b2230;font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.6;box-shadow:0 34px 64px -28px rgba(16,43,96,.5)}
-.demo-page h2{margin:0 0 12px;font:700 23px/1.25 Georgia,serif;letter-spacing:0;color:#1b2230}
-.demo-row{margin:14px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px}
-.demo-name{flex:1;min-width:0;height:44px;padding:0 10px;border:1px solid #7f8aa8;border-radius:8px;background:#fff;color:#1b2230;font:inherit}
-.demo-line{display:inline;padding:4px 0;border:0;background:linear-gradient(#ffe58a,#ffe58a) 0/0 100% no-repeat;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-size .45s ease-out}.demo-line.on{background-size:100% 100%}
-.demo-tick{width:28px;height:28px;flex:none;display:grid;place-items:center;padding:0;border:2px solid #56607a;border-radius:7px;background:#fff;color:#1b7a4c;cursor:pointer;position:relative}.demo-tick::after{content:"";position:absolute;inset:-10px}.demo-tick svg{opacity:0;transform:scale(.4);transition:.18s}.demo-tick.on svg{opacity:1;transform:none}
-.demo-sign{flex:1;min-width:0;height:52px;padding:0 10px;border:0;border-bottom:1.5px solid #56607a;background:#f3f6fc;color:#56607a;font:inherit;font-size:14.5px;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap}.demo-sign.on{background:none;color:#1f3f8f;font:400 34px/50px Caveat,cursive}.demo-sign.on span{display:inline-block;animation:demo-write .9s ease-out}
-@keyframes demo-write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -10% 0 0)}}
-.demo-tools{position:absolute;z-index:2;left:50%;bottom:22px;width:min(440px,calc(100% - 8px));transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px;border-radius:28px}
-.demo-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;padding:0;border:0;border-radius:22px;background:none;color:var(--btn2-t);font:600 13px/1.2 var(--display);cursor:pointer}.demo-tool:hover{background:var(--glass-on)}.demo-tool.on{background:var(--btn);color:var(--btn-t)}
-.demo-say{margin:20px auto 0;max-width:30em;min-height:3.2em;text-align:center;font-size:16px;color:var(--muted)}
-.demo-say .btn{margin-left:10px}
-.demo-intro{display:none}
 .v2-guide{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-radius:32px;overflow:hidden;background:#102B60;color:#fff}
 .v2-guide>div{padding:42px}.v2-guide p{color:#d5def0;font-size:17px;max-width:32em}.v2-guide h2{color:#fff;margin:8px 0 12px;font-size:clamp(25px,2.7vw,34px);line-height:1.18}.v2-guide .v2-kick{color:#f3c49c;font-weight:600;font-size:16px}
 .v2-guide .btn{margin-top:22px;background:#fff;border-color:#fff;color:#102B60}.v2-guide .btn:hover{background:#e8edf8;color:#102B60}
 .v2-guide img{display:block;width:100%;height:100%;object-fit:contain;background:#fff6ec;min-height:230px}
-@media(min-width:1000px){
-  .v2-hero:not(.season)>.wrap{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);column-gap:48px;grid-template-rows:1fr auto auto auto 1fr;text-align:left}
-  .v2-hero:not(.season)>.wrap>*{grid-column:1}.v2-hero:not(.season) h1{align-self:end;margin:0}.v2-hero:not(.season) .v2-lede{margin-left:0;margin-right:0}.v2-hero:not(.season) .v2-cta{justify-content:flex-start}
-  .v2-hero:not(.season) .v2-show{grid-column:2;grid-row:1/-1;margin-top:0;align-self:center}
-}
-/* In a holiday the title stands over the scene, so the sample gets its own row below: what to try on the left, the page on the right. */
-@media(min-width:1000px){
-  .season .demo-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:64px;max-width:1060px;margin:0 auto;text-align:left}
-  .season .demo{grid-column:2;grid-row:1/3;width:100%;align-self:center}
-  .season .demo-intro{display:block;align-self:end}.demo-intro h2{margin:0 0 10px;font-size:clamp(28px,2.7vw,38px);line-height:1.15;color:var(--navy)}.demo-intro p{margin:0;font-size:17px;line-height:1.55;color:var(--muted)}
-  .demo-todo{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:14px;font-size:17px;font-weight:600;color:var(--ink)}.demo-todo li{display:flex;align-items:center;gap:12px}
-  .demo-dot{width:28px;height:28px;flex:none;display:grid;place-items:center;border:2px solid var(--field-e);border-radius:50%;color:transparent;transition:background .2s,border-color .2s}.demo-todo .got .demo-dot{background:var(--ok);border-color:var(--ok);color:var(--card)}
-  .season .demo-say{margin:24px 0 0;align-self:start;text-align:left}
-}
 @media(max-width:860px){
   .sitebar{top:0;padding:8px 10px 0;margin-bottom:-68px}.sitebar .wrap{height:60px;padding:0 8px 0 14px}
   .site-menu{left:10px;right:10px;top:calc(100% + 8px);height:auto;max-height:calc(100dvh - 92px);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--glass-s)}
   .site-menu .wrap{height:auto;border:0;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}
-  .v2-hero{padding-top:112px}.demo-page{padding:28px 22px 104px;max-width:350px;min-height:410px}.v2-guide{grid-template-columns:minmax(0,1fr);border-radius:26px}.v2-guide>div{padding:28px 24px}.v2-guide img{min-height:0;height:180px}
+  .v2-hero{padding-top:112px}.v2-guide{grid-template-columns:minmax(0,1fr);border-radius:26px}.v2-guide>div{padding:28px 24px}.v2-guide img{min-height:0;height:180px}
 }
 
 /* 10. Light and dark fade into each other. src/theme.js asks for it; moves inside the page wait until it is done. */
@@ -129,4 +101,4 @@ body:has(.toolbar.stuck) #bar{background:var(--bg)}
 html[data-fading] :is(*,*::before,*::after){transition:none!important}
 
 /* 11. Less motion, and people who prefer solid bars */
-@media(prefers-reduced-motion:reduce){.demo-sign.on span{animation:none}.demo-line,.demo-tick svg{transition:none}.btn:active{transform:none}}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}

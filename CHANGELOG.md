@@ -2,9 +2,14 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.3.2, December 29, 2026
+**Latest:** v8.4.0, December 29, 2026
 
 ## December 2026
+
+### v8.4.0 · Dec 29
+
+- Ride across Canada on the front page: five stops, and at each one a small paper to do by hand.
+- In the side menu only the list scrolls, and scrollbars no longer stick out over round corners.
 
 ### v8.3.2 · Dec 29
 

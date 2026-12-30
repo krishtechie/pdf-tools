@@ -203,6 +203,10 @@ Glass is for things that **float above** the page: the header, tab bar, toolbars
 
 **While the page scrolls under a bar:** nothing shows above the bar or beside its round corners. A page of a document has no frame around it, only a soft shadow (`--page-s`).
 
+**Scrollbars:** slim, without a track, in `--thumb`. Something with round corners never scrolls as a whole: a part inside it does.
+
+**The train ride on the front page:** `src/ride.js` (four numbered parts: land, stops, train, hands) and `style/ride.css`. Every color of the land is a value at the top of that file, with a light, a dark, a winter and a summer set. Winter is December to March. Only soft curves: no sharp corner anywhere in the picture.
+
 ## 12. One style for each thing
 
 Changing a style means **replacing** the old rule, never adding a second one further down. A check refuses any update where the same selector sets the same thing twice.

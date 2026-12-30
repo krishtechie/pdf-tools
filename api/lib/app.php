@@ -546,14 +546,23 @@ function public_user(array $u): array
 // Deletes an account with everything it holds. Used by the owner, by an administrator, and when a review runs out.
 function remove_user(int $userId): void
 {
+    q('UPDATE visits SET user_id = NULL WHERE user_id = ?', [$userId]); // the visit stays in the count, no longer tied to anyone
     remove_docs($userId); q('DELETE FROM kv WHERE user_id = ?', [$userId]); q('DELETE FROM tokens WHERE user_id = ?', [$userId]); q('DELETE FROM users WHERE id = ?', [$userId]);
 }
 
 const UNCONFIRMED_DAYS = 7;
 const UNCONFIRMED = 'verified = 0 AND created < ? AND NOT EXISTS (SELECT 1 FROM tokens t WHERE t.user_id = users.id AND t.expires >= ?) AND NOT EXISTS (SELECT 1 FROM docs d WHERE d.user_id = users.id)';
 
+// Problem reports are kept for 90 days. Messages from the contact form (no account) for at most a year, as the privacy policy says.
+function purge_notes(): void
+{
+    q('DELETE FROM notes WHERE kind = ? AND created < ?', ['error', time() - 90 * 86400]);
+    q("DELETE FROM notes WHERE user_id IS NULL AND kind != 'error' AND created < ?", [time() - 365 * 86400]);
+}
+
 function purge_expired(): void
 {
+    purge_notes();
     // Accounts an administrator asked to confirm, where nobody confirmed in time.
     foreach (q('SELECT id, email FROM users WHERE review_until > 0 AND review_until < ?', [time()])->fetchAll() as $u) { sec_log('warn', 'Account deleted: not confirmed in time', null, $u['email']); remove_user((int) $u['id']); }
     // Sign-ups that nobody confirmed. One statement, so an account confirmed at this moment is safe. An account whose email link still works waits until

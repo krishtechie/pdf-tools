@@ -282,8 +282,14 @@ function toolGrid(aic) {
     el('span', { class: 'card-blurb', text: x.blurb }))));
   const chips = el('div', { class: 'tool-filter', role: 'group', 'aria-label': 'Show tools for' }, ['All', ...GROUPS].map((g, n) => el('button', { type: 'button', class: 'tf-chip' + (n ? '' : ' on'), 'aria-pressed': String(!n), text: g, onclick: (e) => {
     chips.querySelectorAll('.tf-chip').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
-    grid.querySelectorAll('.tool-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
-  return [chips, grid];
+    find.value = ''; none.hidden = true; grid.querySelectorAll('.tool-card').forEach((c) => { c.style.order = ''; c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
+  // Typing finds tools by everyday words, best match first. Enter opens the first one.
+  const find = el('input', { class: 'input', type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off', maxLength: 80 }), none = el('p', { class: 'muted tf-none', role: 'status', text: 'No tool matches.', hidden: true });
+  let hits = []; find.addEventListener('input', () => { const q = find.value.trim(); hits = q ? findTools(q, TOOLS, t).map((x) => x.id) : [];
+    chips.querySelectorAll('.tf-chip').forEach((b, n) => { b.classList.toggle('on', !n); b.setAttribute('aria-pressed', String(!n)); });
+    grid.querySelectorAll('.tool-card').forEach((c) => { const at = hits.indexOf(c.dataset.tool); c.hidden = !!q && at < 0; c.style.order = q ? String(at) : ''; }); none.hidden = !q || hits.length > 0; });
+  find.addEventListener('keydown', (e) => { if (e.key === 'Enter' && hits.length) location.hash = '#/' + hits[0]; });
+  return [el('div', { class: 'tsearch tf-find' }, icon('search', 18), find), chips, none, grid];
 }
 
 const ic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
@@ -674,14 +680,14 @@ function home() {
       ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
     ].map(([ic, h, p]) => el('div', { class: 'v2-feat' }, el('div', { class: 'v2-ic' }, aic(ic, 24)), el('h3', { text: h }), el('p', { text: p }))))));
 
-  const [chips, grid] = toolGrid(aic);
+  const [seek, chips, none, grid] = toolGrid(aic);
   const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
-    el('h2', { text: `One workspace, ${TOOLS.length} tools` }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), chips, grid));
+    el('h2', { text: `One workspace, ${TOOLS.length} tools` }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), seek, chips, none, grid));
 
   const security = el('section', { class: 'v2-sec v2-ink', id: 'security' }, el('div', { class: 'wrap v2-split' },
     el('div', {}, el('h2', { text: 'Private by design' }), el('p', { class: 'v2-sub', text: 'Most PDF sites work by taking your file. PDFMoosie does the work where the file already is.' }),
       el('div', { class: 'v2-cta' }, el('a', { class: 'btn v2-ghost', href: '#/privacy', text: 'Read the privacy policy' }), el('a', { class: 'btn v2-ghost', href: '#/signup', text: 'Create a free account' }))),
-    el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'One cookie, only when you sign in, and it is not used to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
+    el('ul', { class: 'v2-checks' }, [['No upload to use a tool', 'Processing happens in your browser, signed in or not.'], ['Saved files are encrypted', 'If you save to your account, the file is encrypted on the server and deleted after 30 days.'], ['No ads, no trackers', 'Cookies only when you sign in, never to follow you.'], ['You can see every sign-in', 'Your account lists the date, device and network of each sign-in.']].map(([h, p]) => el('li', {}, el('span', { class: 'v2-tick' }, aic('check', 16)), el('div', {}, el('strong', { text: h }), el('span', { text: p })))))));
 
   const how = el('section', { class: 'v2-sec', id: 'how' }, el('div', { class: 'wrap' }, el('h2', { text: 'Three steps, start to finish' }),
     el('ol', { class: 'v2-steps' }, [['Pick a tool', 'Merge, sign, compress, edit: choose what you need.'], ['Select your PDF', 'Drop it in, or choose a file from your device. Word and Excel files work too.'], ['Download the result', 'Save it, share it, or pass it straight to another tool.']].map(([h, p], n) => el('li', {}, el('span', { class: 'v2-stepic' }, aic(['layout-grid', 'upload', 'download'][n], 26)), el('span', { class: 'v2-num', text: String(n + 1) }), el('h3', { text: h }), el('p', { text: p }))))));

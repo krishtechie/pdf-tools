@@ -166,7 +166,7 @@ export function loginPage(root, params) {
 }
 export function signupPage(root) {
   const first = input('text', 'given-name', ''), last = input('text', 'family-name', ''); first.required = last.required = true; first.need = 'Type your first name.'; last.need = 'Type your last name.'; first.maxLength = last.maxLength = 60;
-  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox' }); agree.rule = () => (agree.checked ? '' : 'Please agree to the terms and privacy policy first.');
+  const email = input('email', 'username', 'you@example.com'), pass = input('password', 'new-password', 'At least 10 characters'), agree = el('input', { type: 'checkbox', 'aria-label': 'I agree to the Terms and have read the Privacy policy.' }); agree.rule = () => (agree.checked ? '' : 'Please agree to the terms and privacy policy first.');
   const box = shell(root, 'Create your account', 'Free, and it takes a minute.', googleBlock(),
     form([el('div', { class: 'name-row' }, field('First name', boxed('user', first)), field('Last name', boxed('user', last))), field('Email', boxed('mail', email)), field('Password', boxed('lock', pass)), el('label', { class: 'check' }, agree, el('span', {}, 'I agree to the ', legalLink('Terms', 'terms'), ' and have read the ', legalLink('Privacy policy', 'privacy'), '.'))], 'Create account', async () => {
       if (!agree.checked) throw new UserError('Please agree to the terms and privacy policy first.');
@@ -340,7 +340,7 @@ export async function accountPage(root) {
       el('div', { class: 'row gap' }, btn('Download my data', { class: 'ghost', icon: 'download', onclick: async () => { try { const r = await fetch('api/?a=export', { credentials: 'same-origin', cache: 'no-store' }); download(await r.blob(), 'pdfmoosie-account-data.json'); } catch { toast(new UserError('Your data could not be downloaded right now.')); } } }),
         btn('Delete my account', { class: 'ghost danger-btn', icon: 'trash-2', onclick: async () => {
           const pw = u.has_password ? input('password', 'current-password') : input('email', 'off', u.email); const ok = await modal('Delete your account?', el('div', {}, el('p', { class: 'muted', text: 'This permanently deletes your account, saved documents, synced signatures and sign-in history. It cannot be undone.' }), field(u.has_password ? 'Enter your password to confirm' : 'Type your email address to confirm', pw)), [{ label: 'Cancel', value: () => null }, { label: 'Delete everything', danger: true, value: () => pw.value || undefined }]);
-          if (!ok) return; try { await api('delete_account', { method: 'POST', body: u.has_password ? { password: ok } : { confirm: ok } }); auth.user = null; announce(); toast('Your account and everything in it have been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
+          if (!ok) return; try { await api('delete_account', { method: 'POST', body: u.has_password ? { password: ok } : { confirm: ok } }); auth.user = null; await wipe(); announce(); toast('Your account and everything in it have been deleted.', 'info'); location.hash = '#/'; } catch (e) { toast(e); }
         } }))));
 }
 

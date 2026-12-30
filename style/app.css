@@ -1854,3 +1854,6 @@ html[data-theme=dark] .v2-feat:nth-child(1) .v2-ic{color:#4cc38a}html[data-theme
 /* Pages that show many things side by side use the room. Reading pages and forms stay at a comfortable line length. */
 @media (min-width:1900px){.tool:has(.tools-page,.cmp-pair,.pg-card){max-width:1480px}}
 .sitefoot .fine a.by-co{display:inline;padding:0;color:#dfe7fa;text-decoration:underline;text-underline-offset:3px}
+
+/* Tool search above the front page tool cards */
+.tf-find{max-width:520px;width:100%;margin:26px 0 0}.tf-none{margin:8px 0 24px}

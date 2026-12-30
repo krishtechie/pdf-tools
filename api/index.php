@@ -17,6 +17,8 @@ $GENERIC = 'If that address can be used, we have sent it an email. Check your in
 
 switch ("$method $a") {
     case 'GET health':
+        // Everyone may ask whether the site is up. How the server is set up is shown to an administrator only.
+        $u = current_user(); if (!$u || !is_admin($u)) out(['ok' => true]);
         $dir = cfg()['data_dir'];
         out(['ok' => true, 'sqlite' => in_array('sqlite', PDO::getAvailableDrivers(), true), 'openssl' => function_exists('openssl_encrypt'), 'mail' => function_exists('mail'),
             'storage' => (is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir), 'admin_set' => count((array) cfg()['admin_emails']) > 0, 'google' => google_on()]);
@@ -28,7 +30,7 @@ switch ("$method $a") {
     case 'POST signup':
         $in = body(); $email = clean_email($in['email'] ?? ''); $pass = clean_password($in['password'] ?? '');
         if (clean_name($in['first_name'] ?? '') === '' || clean_name($in['last_name'] ?? '') === '') fail('Please type your first and last name.', 400, 'no_name');
-        limit('signup', client_ip(), 8, 3600);
+        limit('signup', client_ip(), 8, 3600); limit('signup_email', $email, 5, 3600); // nobody's inbox can be filled from many places
         if (throwaway_email($email)) { sec_log('warn', 'Sign-up refused: throwaway or automated email', null, $email); fail('Please use your regular email address. Temporary and automated mailboxes cannot be used for an account.', 400, 'throwaway_email'); }
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         if (!$u) {
@@ -51,7 +53,7 @@ switch ("$method $a") {
         out(['ok' => true, 'message' => $GENERIC]); // same answer whether or not the address was already registered
 
     case 'POST resend':
-        $in = body(); $email = clean_email($in['email'] ?? ''); limit('resend', $email, 3, 3600);
+        $in = body(); $email = clean_email($in['email'] ?? ''); limit('resend_ip', client_ip(), 10, 3600); limit('resend', $email, 3, 3600);
         $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         if ($u && !(int) $u['verified']) { $t = make_token((int) $u['id'], 'verify', 2 * 86400); notify($email, 'confirm', base_url() . "/#/verify?token=$t", mail_lang($in['lang'] ?? '')); }
         elseif ($u) notify($email, 'exists', base_url() . '/#/login', mail_lang($in['lang'] ?? ''));
@@ -131,7 +133,7 @@ switch ("$method $a") {
         out(['ok' => true]);
 
     case 'POST profile':
-        $u = need_user(); $in = body();
+        $u = need_user(); limit('profile', (string) $u['id'], 60, 3600); $in = body();
         $first = clean_name($in['first_name'] ?? ''); $last = clean_name($in['last_name'] ?? '');
         if ($first === '') fail('Please enter your first name.', 400, 'bad_name');
         $avatar = array_key_exists('avatar', $in) ? clean_avatar($in['avatar']) : (string) $u['avatar'];
@@ -149,7 +151,7 @@ switch ("$method $a") {
         out(['ok' => true, 'data' => (object) $o]);
 
     case 'POST data':
-        $u = need_user(); $in = body(); $k = (string) ($in['key'] ?? '');
+        $u = need_user(); limit('data', (string) $u['id'], 900, 3600); $in = body(); $k = (string) ($in['key'] ?? '');
         if (!in_array($k, ['settings', 'signatures', 'trail'], true)) fail('That setting cannot be saved.');
         $v = json_encode($in['value'] ?? null);
         if (strlen($v) > 500000) fail('That is too much data to save.');
@@ -164,7 +166,7 @@ switch ("$method $a") {
     // so those reach this point only from older copies of the app, and are still read the old way.
     case 'POST doc':
     case 'PUT doc':
-        $u = need_user(); $c = cfg(); $use = usage((int) $u['id']); $max = $use['max_file'];
+        $u = need_user(); limit('doc', (string) $u['id'], 300, 3600); $c = cfg(); $use = usage((int) $u['id']); $max = $use['max_file'];
         $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         $tooBig = 'That file is larger than the ' . round($max / 1048576) . ' MB limit for saved documents.';
         if ($len > $max + 65536) fail($tooBig, 413, 'too_big');
@@ -263,12 +265,13 @@ switch ("$method $a") {
             'saved_documents' => q('SELECT name, size, mime, tool, created, expires FROM docs WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'feedback_and_requests' => q('SELECT kind, message, page, status, created FROM notes WHERE user_id = ? ORDER BY id DESC', [$u['id']])->fetchAll(), 'synced_data' => (object) $o, 'exported_at' => time()]);
 
     case 'POST delete_account':
-        $u = need_user();
+        $u = need_user(); limit('delacct', (string) $u['id'], 6, 3600);
         $in = body();
         if ($u['pass'] === '') { if (strcasecmp(trim((string) ($in['confirm'] ?? '')), $u['email']) !== 0) fail('Type your email address exactly to confirm, so the account was not deleted.', 403, 'bad_login'); }
         elseif (!password_verify((string) ($in['password'] ?? ''), $u['pass'])) fail('Your password is not right, so the account was not deleted.', 403, 'bad_login');
         sec_log('warn', 'Account deleted by its owner', null, $u['email']); remove_user((int) $u['id']);
         $_SESSION = []; session_destroy();
+        setcookie('pdfmoosie', '', ['expires' => 1, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
         out(['ok' => true]);
 
     /* ----- administrators only ----- */
@@ -287,9 +290,7 @@ switch ("$method $a") {
         limit('report', client_ip(), 20, 3600);
         $cu = current_user();
         q('INSERT INTO notes (user_id, kind, message, page, ua, created) VALUES (?, ?, ?, ?, ?, ?)', [$cu ? $cu['id'] : null, 'error', $msg, clean_text($in['page'] ?? '', 60), substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), time()]);
-        if (random_int(1, 20) === 1) q('DELETE FROM notes WHERE kind = ? AND created < ?', ['error', time() - 90 * 86400]);
-        // Messages from the contact form (no account) are kept for at most a year, as the privacy policy says.
-        if (random_int(1, 20) === 1) q("DELETE FROM notes WHERE user_id IS NULL AND kind != 'error' AND created < ?", [time() - 365 * 86400]);
+        if (random_int(1, 20) === 1) purge_notes();
         out(['ok' => true]);
 
     case 'GET fb_token':

@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.9, December 29, 2026
+**Latest:** v8.2.10, December 29, 2026
 
 ## December 2026
+
+### v8.2.10 · Dec 29
+
+- The front page has a tool search that understands everyday words.
+- Deleting your account now also clears your signatures and recent files from the browser.
+- More limits against email flooding and password guessing.
 
 ### v8.2.9 · Dec 29
 

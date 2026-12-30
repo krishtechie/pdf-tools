@@ -27,9 +27,9 @@ html[data-theme=dark]{color-scheme:dark;--bg:#0d1117;--card:#161b24;--ink:#e6eaf
   --btn:#2a4a8c;--btn-h:#3558a3;--btn-e:#7083b3;--btn-t:#fff;--btn2:#243049;--btn2-h:#2f3e60;--btn2-e:#7083b3;--btn2-t:#e3eaff;--del-e:#ff9a8f;
   --field-e:#7083b3;--field-hint:#a3aec4;--bad:#ff9a8f;--bad-t:#ff9a8f;--tick:#8fb0ff;
   --glass:rgba(48,58,80,.62);--glass-thick:rgba(27,34,48,.88);--glass-e:rgba(255,255,255,.17);--glass-on:rgba(255,255,255,.16);--glass-s:0 0 0 .5px #000,0 16px 34px -14px #000,inset 0 1px 0 rgba(255,255,255,.12)}
+/* ==== END OF DESIGN TOKENS ==== */
 /* the other page background people can choose in Settings, light theme only */
 html[data-theme=light][data-paper=mist]{--bg:#e4ecf6;--line:#d2dcea;--accent-soft:#dbe6f4}
-/* ==== END OF DESIGN TOKENS ==== */
 /* Solid bars for people who ask their device for less see-through or more contrast, and for browsers that cannot blur. */
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root{--glass:#fff;--glass-thick:#fff;--glass-e:#7f8cb0;--glass-f:none}html[data-theme=dark]{--glass:#1b2230;--glass-thick:#1b2230;--glass-e:#7083b3}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:#fff;--glass-thick:#fff}html[data-theme=dark]{--glass:#1b2230;--glass-thick:#1b2230}}

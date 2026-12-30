@@ -32,16 +32,16 @@ Example: to make every main button a different blue, change `--btn`, `--btn-h` a
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--bg` | #f5f7fb | #e4ecf6 | Page |
+| `--bg` | #f5f7fb | #0d1117 | Page |
 | `--card` | #fff | #161b24 | Cards, windows, menus |
 | `--ink` | #0e2247 | #e6eaf2 | Main text |
 | `--muted` | #56607a | #9aa5bb | Second text |
-| `--line` | #dfe4ee | #d2dcea | Thin lines between parts, never the edge of a button or field |
-| `--accent-soft` | #eaf0fb | #dbe6f4 | Soft fill behind icons |
+| `--line` | #dfe4ee | #273042 | Thin lines between parts, never the edge of a button or field |
+| `--accent-soft` | #eaf0fb | #1c2433 | Soft fill behind icons |
 | `--ok` | #1b7a4c | #4cc38a | Success |
 | `--danger` | #c2191c | #ff7b72 | Warnings |
 
-**Page background, light theme:** Fresh snow is the standard (`--bg` above). People can pick Lake mist (#e4ecf6) in Settings. It only changes `--bg`, `--line` and `--accent-soft`, in one rule at the end of the token block. No cream.
+**Page background, light theme:** Fresh snow is the standard (`--bg` above). People can pick Lake mist (#e4ecf6) in Settings. It only changes `--bg`, `--line` and `--accent-soft`, in one rule right after the token block. No cream.
 
 ## 3. Buttons
 

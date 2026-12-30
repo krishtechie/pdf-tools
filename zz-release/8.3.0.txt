@@ -1,2 +1,0 @@
-PDFMoosie 8.3.0
-4edb154e3115f5e4bfe9e2872999dafb

@@ -25,10 +25,10 @@ export async function xfaView(body, f, { again, toolId = 'forms' } = {}) {
     const done = () => { document.body.classList.remove('xfa-print'); zoomTo(before); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done); setTimeout(() => window.print(), 60);
   };
-  const bar = el('div', { class: 'toolbar xfa-bar' }, el('span', { class: 'xfa-kind' }, icon('file-text', 18), el('span', { text: 'Adobe dynamic form' })), el('div', { class: 'spacer' }),
+  const bar = el('div', { class: 'toolbar xfa-bar' }, el('span', { class: 'xfa-kind' }, icon('file-text', 18), el('span', { text: 'Adobe dynamic form' })), el('div', { class: 'tb-end' },
     again ? btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: again }) : null,
     btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoomTo(scale / 1.2) }), label, btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoomTo(scale * 1.2) }),
-    btn('', { class: 'icon ghost xfa-printbtn', icon: 'printer', title: 'Print, or save as an ordinary PDF', onclick: print }), btn('Save form', { class: 'primary run', onclick: save }));
+    btn('', { class: 'icon ghost xfa-printbtn', icon: 'printer', title: 'Print, or save as an ordinary PDF', onclick: print }), btn('Save form', { class: 'primary run', onclick: save })));
   const note = el('div', { class: 'notice info xfa-note' }, el('p', { text: 'This is an Adobe dynamic form, the kind many apps show as "Please wait...". You can read it and fill it in here, then save it.' }),
     el('p', { class: 'muted', text: 'Buttons inside the form that run Adobe scripts, such as Validate, do not work here. If the form must be validated, finish that step in Adobe Acrobat Reader. To use the other tools on it, print it and choose Save as PDF.' }));
   body.replaceChildren(bar, note, stage);

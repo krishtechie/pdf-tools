@@ -2,9 +2,16 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.3.0, December 29, 2026
+**Latest:** v8.3.1, December 29, 2026
 
 ## December 2026
+
+### v8.3.1 · Dec 29
+
+- Toolbars keep their glass background while you scroll, and every round button is truly round.
+- Light and dark now fade into each other, and nothing on the page moves.
+- Save, Edit and Redact are always last and on the right, never among the tools, and every search box looks the same.
+- The front page sample shows four things to try and ticks them off as you go.
 
 ### v8.3.0 · Dec 29
 

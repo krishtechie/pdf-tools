@@ -5,13 +5,20 @@
   var KEY = 'pdftools.theme', mq = window.matchMedia('(prefers-color-scheme: dark)');
   function choice() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' || v === 'day' ? v : 'auto'; } catch (e) { return 'auto'; } }
   function night() { var h = new Date().getHours(); return h < 7 || h >= 19; }
+  // Light and dark fade into each other. The first time (before the page is shown), on a hidden page and for people who want less movement it changes at once.
+  var root = document.documentElement, fades = 0;
   function apply() {
-    var c = choice(), dark = c === 'dark' || (c === 'day' ? night() : c === 'auto' && mq.matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    // On an iPhone's home screen the launch picture follows the phone, so our own launch screen does too: the two must look the same.
-    document.documentElement.dataset.splash = (navigator.standalone === true ? mq.matches : dark) ? 'dark' : 'light';
-    warm(); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
-    window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
+    var c = choice(), dark = c === 'dark' || (c === 'day' ? night() : c === 'auto' && mq.matches), was = root.dataset.theme, now = dark ? 'dark' : 'light';
+    function put() {
+      root.dataset.theme = now;
+      // On an iPhone's home screen the launch picture follows the phone, so our own launch screen does too: the two must look the same.
+      root.dataset.splash = (navigator.standalone === true ? mq.matches : dark) ? 'dark' : 'light';
+      warm(); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
+      window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
+    }
+    if (!was || was === now || document.hidden || !document.startViewTransition || window.PDFMoosieEase.calm()) { put(); return; }
+    var id = ++fades, end = function () { if (id === fades) delete root.dataset.fading; };
+    root.dataset.fading = ''; var move = document.startViewTransition(put); move.ready.catch(function () { /* a newer change took over */ }); move.finished.then(end, end);
   }
   // From 8 in the evening until 6 the light theme is a little warmer. Only the app's own colours change, never a document's.
   function warm() { var h = new Date().getHours(), on = true; try { on = localStorage.getItem('pdftools.warm') !== '0'; } catch (e) { /* storage unavailable */ } if (on && (h >= 20 || h < 6)) document.documentElement.dataset.warm = ''; else delete document.documentElement.dataset.warm; }

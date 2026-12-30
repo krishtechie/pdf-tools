@@ -1,5 +1,16 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Save, Edit and Redact are always last and on the right, never among the tools, and every search box looks the same.": "Enregistrer, Modifier et Caviarder sont toujours en dernier et à droite, jamais parmi les outils, et toutes les zones de recherche se ressemblent.",
+  "A cleaner glass look": "Un look en verre plus soigné",
+  "Toolbars keep their glass background while you scroll, and every round button is truly round.": "Les barres d'outils gardent leur fond en verre pendant le défilement, et chaque bouton rond est vraiment rond.",
+  "Light and dark now fade into each other, and nothing on the page moves.": "Le clair et le sombre se fondent l'un dans l'autre, et rien ne bouge sur la page.",
+  "The front page sample shows four things to try and ticks them off as you go.": "L'exemple de la page d'accueil propose quatre choses à essayer et les coche au fur et à mesure.",
+  "Change the name": "Changez le nom",
+  "Highlight a line": "Surlignez une ligne",
+  "Tick the box": "Cochez la case",
+  "Sign it": "Signez",
+  "Try it right here": "Essayez-le ici même",
+  "A sample lease, ready to use. Nothing you do on it is saved or sent.": "Un exemple de bail, prêt à l'emploi. Rien de ce que vous y faites n'est enregistré ni envoyé.",
   "Your PDFs, done on your own device": "Vos PDF, traités sur votre propre appareil",
   "This is a sample you can use right now. Pick a tool below the page.": "Voici un exemple à essayer tout de suite. Choisissez un outil au bas de la page.",
   "Type any name. Your signature follows it.": "Tapez un nom. La signature le suit.",

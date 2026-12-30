@@ -70,7 +70,17 @@ Inside a tool every button is 44 px high with 14 px words. The main one stands o
 | `--del` | #c2191c | same | Delete for good |
 
 **Sizes:** 44 px high, 52 px for large. Never under 36 px on a phone.
+**Icon only:** always a true circle. One value, `--ic`, sets width and height together: 44 px, 40 px in a toolbar on a computer, 36 px on page cards. A place that needs another size changes `--ic`, never a width or a height.
+**In a toolbar:** icon buttons have no edge and no fill. The pointer or a press gives them `--glass-on`. Fields are capsules with the same `--field-e` edge as everywhere, and everything in a row has one height.
 **Words:** say what happens. "Save PDF", not "Submit". "Select" to pick a file, "Open" for a file that is already there.
+
+**Where buttons go**
+
+- **The main button is always last, on the right.** In a bar it sits in the end group (`tb-end`) with undo, zoom and the like. The group moves to a new row as one piece, so Save never lands among the tools.
+- **In a form:** Start over, then the main button, bottom right.
+- **On a phone, documents:** Back, Undo, Redo, More and Save at the top. The tools are in the bar at the bottom.
+- **On a phone, other bars:** tools first, then the last row holds the second button and the main button side by side.
+- `test/shapes.cjs` measures this on every screen size.
 
 ## 4. Fields and messages
 
@@ -84,6 +94,8 @@ Every field has a label above it. The message goes **under** the field, in plain
 | `--bad-t` | #b3161a | #ff9a8f | The message |
 | `--tick` | #102B60 | #8fb0ff | Ticks and sliders |
 
+**Search is one thing everywhere:** a capsule, 44 px high (40 px in a document bar on a computer), the magnifying glass on the left, the same edge as every field. In code: `el('div', { class: 'tsearch' }, icon('search', 18), input)`.
+
 In code: `field('Your email', input)`. `src/check.js` does the checking for every form and tool. Add `input.need = 'Type your name.'` to require it, or `input.rule = (value) => 'what is wrong'` for a rule of its own.
 
 ## 5. Corners and spacing
@@ -91,7 +103,6 @@ In code: `field('Your email', input)`. `src/check.js` does the checking for ever
 | Token | Light | Dark | Used for |
 |---|---|---|---|
 | `--r-s` | 12px | same | Fields |
-| `--r-m` | 14px | same | Sign-in fields |
 | `--r` | 22px | same | Cards |
 | `--r-l` | 26px | same | Windows and large cards |
 
@@ -139,6 +150,11 @@ Checked at 1280, 1440, 1920, 2560, 3440 and 3840 px wide, every time.
 ## 8. Light and dark
 
 Both are always done together. In dark mode nothing larger than a tick is white, except a page of a document and the "Open" button on the blue card.
+
+- **Dark only changes token values.** Do not write a dark rule for a bar, menu, button or field. `test/dark-leftovers.py` refuses it.
+- **Nothing moves.** A part has the same place and size in both. `test/feel.cjs` measures every part of every main screen.
+- **It fades.** The switch is a 0.4 second fade of the whole page (`src/theme.js`). With "less motion" on it changes at once.
+- **Pointer on an icon tile:** the tile lifts a little and keeps its color.
 
 ## 9. Movement, sound and touch
 

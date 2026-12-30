@@ -3,6 +3,7 @@
 // Only releases with announce: true are shown to people (in the bell and once after updating). Small fixes only change the number.
 // Newest first. Keep "items" short and written for people using the app, not for developers.
 export const RELEASES = [
+  { v: '8.3.1', date: '2026-12-29', title: 'A cleaner glass look', items: ["Toolbars keep their glass background while you scroll, and every round button is truly round.", "Light and dark now fade into each other, and nothing on the page moves.", "Save, Edit and Redact are always last and on the right, never among the tools, and every search box looks the same.", "The front page sample shows four things to try and ticks them off as you go."] },
   { v: '8.3.0', date: '2026-12-29', announce: true, title: 'A new look: glass bars, clearer icons', items: ["Bars and menus float like glass over your document, and every tool has a clearer icon.", "On a phone, the editing tools sit at the bottom, each with its name.", "The front page has a sample you can fill in, highlight and sign."] },
   { v: '8.2.10', date: '2026-12-29', title: 'Safer accounts, easier search', items: ["The front page has a tool search that understands everyday words.", "Deleting your account now also clears your signatures and recent files from the browser.", "More limits against email flooding and password guessing."] },
   { v: '8.2.9', date: '2026-12-29', title: 'A clearer About page', items: ["The About page now says more clearly who makes PDFMoosie."] },

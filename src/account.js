@@ -391,7 +391,7 @@ export async function adminPage(root) {
   };
   const tabs = [['visitors', 'Visitors'], ['security', 'Security'], ['accounts', 'Accounts'], ['requests', 'Requests and feedback'], ['errors', 'Errors'], ['activity', 'Activity'], ['tools', 'Top tools']];
   const view = el('div', { class: 'adm-view' }), strip = el('div', { class: 'f-tabs adm-tabs', role: 'group', 'aria-label': 'Administrator views' });
-  const find = el('input', { class: 'input f-search', type: 'search', placeholder: 'Filter this list', 'aria-label': 'Filter this list', oninput: () => { q = find.value.trim().toLowerCase(); view.replaceChildren(views[tab]()); } });
+  const find = el('input', { class: 'input', type: 'search', placeholder: 'Filter this list', 'aria-label': 'Filter this list', oninput: () => { q = find.value.trim().toLowerCase(); view.replaceChildren(views[tab]()); } });
   const tiles = el('div', { class: 'dash-tiles adm-tiles' });
   const draw = () => {
     const s = j.stats, open = j.notes.filter((n) => n.status === 'open' && n.kind !== 'error').length;
@@ -401,7 +401,7 @@ export async function adminPage(root) {
     strip.replaceChildren(...tabs.map(([id, label]) => el('button', { type: 'button', class: 'f-tab' + (id === tab ? ' on' : ''), 'aria-pressed': String(id === tab), 'data-tab': id, onclick: () => { tab = id; q = find.value = ''; const above = strip.getBoundingClientRect().top < 70; draw(); if (above) strip.closest('.adm-panel').scrollIntoView({ block: 'start' }); } }, el('span', { text: label }), id === 'requests' && open ? el('span', { class: 'adm-count' }, plain(open)) : null)));
     view.replaceChildren(views[tab]());
   };
-  body.replaceChildren(tiles, el('section', { class: 'panel adm-panel' }, el('div', { class: 'f-bar' }, strip, el('div', { class: 'f-tools' }, find, btn('Refresh', { class: 'ghost', icon: 'refresh-cw', onclick: async () => { try { await load(); const y = window.scrollY; view.style.minHeight = view.offsetHeight + 'px'; draw(); window.scrollTo(0, y); setTimeout(() => { view.style.minHeight = ''; }, 2500); } catch (e) { toast(e); } } }))), view,
+  body.replaceChildren(tiles, el('section', { class: 'panel adm-panel' }, el('div', { class: 'f-bar' }, strip, el('div', { class: 'f-tools' }, el('div', { class: 'tsearch' }, icon('search', 18), find), btn('Refresh', { class: 'ghost', icon: 'refresh-cw', onclick: async () => { try { await load(); const y = window.scrollY; view.style.minHeight = view.offsetHeight + 'px'; draw(); window.scrollTo(0, y); setTimeout(() => { view.style.minHeight = ''; }, 2500); } catch (e) { toast(e); } } }))), view,
     el('p', { class: 'muted adm-foot', text: `Saved documents are deleted after ${j.retention_days} days unless "Keep files" is on. Administrators always keep files. You cannot open other people's files from here.` })));
   draw();
 }

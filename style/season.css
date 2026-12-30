@@ -33,3 +33,4 @@ html[data-motion=less] :is(.tw,.smoke,.sn-lights i,.sn-moose){animation:none!imp
 @media(max-width:860px){.sn-home.sn-count .hm-top{padding-bottom:50px}}@media(max-width:860px) and (max-height:800px){.sn-home.sn-count .hm-top{padding-bottom:26px}}
 /* Computer screens wider than the drawing: it keeps its shape, and more hills and trees show at the sides */
 @media(min-width:1440px){.v2-hero .sn-ground svg{inset:auto auto 0 50%;width:1440px;height:260px;margin-left:-720px;overflow:visible}.v2-hero.season::before{height:calc(330px*var(--grow,1))}}
+@media(min-width:861px) and (max-width:1180px){.sn-panel .sn-ground{width:380px}.sn-home .hm-hello{padding-right:250px}.sn-home .hm-hello .say-line{font-size:20px}}

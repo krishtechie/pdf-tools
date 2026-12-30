@@ -40,8 +40,7 @@ export function reader(root) {
       el('div', { class: 'rd-nav' }, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous page', onclick: () => goTo(st.cur - 1) }), ui.page, el('span', { class: 'rd-of', text: 'of ' + total() }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next page', onclick: () => goTo(st.cur + 1) })),
       el('div', { class: 'rd-zoomgrp rd-more' }, btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => nudge(1 / 1.2) }), ui.zoom, btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => nudge(1.2) })),
       el('div', { class: 'rd-find rd-more rd-findrow' }, icon('search', 16), ui.q, ui.count, btn('', { class: 'icon ghost', icon: 'chevron-up', title: 'Previous match', onclick: () => step(-1) }), btn('', { class: 'icon ghost', icon: 'chevron-down', title: 'Next match', onclick: () => step(1) })),
-      el('div', { class: 'spacer' }),
-      btn('', { class: 'icon ghost rd-phone rd-searchbtn', icon: 'search', title: 'Find', onclick: () => { const on = !bar.classList.contains('finding'); bar.classList.toggle('finding', on); measure(); if (on) ui.q.focus(); } }),
+      el('div', { class: 'tb-end' }, ...[btn('', { class: 'icon ghost rd-phone rd-searchbtn', icon: 'search', title: 'Find', onclick: () => { const on = !bar.classList.contains('finding'); bar.classList.toggle('finding', on); measure(); if (on) ui.q.focus(); } }),
       btn('', { class: 'icon ghost rd-more rd-rot', icon: 'rotate-cw', title: 'Rotate view', onclick: () => { st.rot = (st.rot + 90) % 360; layout(true); } }),
       btn('', { class: 'icon ghost rd-night', icon: 'moon', title: 'Night mode', onclick: () => stage.classList.toggle('night') }),
       btn('', { class: 'icon ghost rd-more rd-focus', icon: 'maximize', title: 'Focus mode', onclick: focus }),
@@ -50,8 +49,8 @@ export function reader(root) {
       btn('', { class: 'icon ghost rd-more', icon: 'download', title: 'Download', onclick: () => download(new Blob([st.f.bytes], { type: 'application/pdf' }), st.f.name) }),
       btn('', { class: 'icon ghost rd-more save-acct', icon: 'cloud-upload', title: 'Save to my account', onclick: (e) => { st.saveRec = st.saveRec || { name: st.f.name, blob: new Blob([st.f.bytes], { type: 'application/pdf' }) }; saveToAccount(st.saveRec, 'read', e.currentTarget); } }),
       btn('', { class: 'icon ghost rd-more', icon: 'file-plus', title: 'Open another file', onclick: () => { forgetPdf(); cleanup(); body.remove(); reader(root); } }),
-      btn('Edit', { class: 'primary rd-more', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { const f = new File([st.f.bytes], st.f.name, { type: 'application/pdf' }); if (st.savedId) f.savedId = st.savedId; setPending(f); location.hash = '#/edit'; } }),
-      ui.tools);
+      btn('Edit', { class: 'primary rd-more rd-edit', icon: 'square-pen', title: 'Edit this PDF', onclick: () => { const f = new File([st.f.bytes], st.f.name, { type: 'application/pdf' }); if (st.savedId) f.savedId = st.savedId; setPending(f); location.hash = '#/edit'; } }),
+      ui.tools].filter(Boolean)));
     ui.bar = bar; bar.addEventListener('pointerdown', () => { st.barHold = Date.now() + 900; }); bar.addEventListener('focusin', () => { st.barHold = Date.now() + 900; bar.classList.remove('away'); });
     try { if (localStorage.getItem('pdftools.read.tools')) { bar.classList.add('open'); ui.tools.setAttribute('aria-expanded', 'true'); } } catch { /* private mode */ }
     document.body.classList.add('reading-doc');

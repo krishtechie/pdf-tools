@@ -412,13 +412,13 @@ function filesPage() {
     if (now) paint(now); let docs = []; try { docs = await savedDocs(); } catch { /* offline or signed out: device files only */ }
     if (!now || JSON.stringify(now) !== JSON.stringify(docs)) paint(docs); else drawTiles();
   };
-  const search = el('input', { class: 'input f-search', type: 'search', placeholder: 'Search files', 'aria-label': 'Search files', oninput: () => { st.q = search.value; st.shown = 8; draw(); } });
+  const search = el('input', { class: 'input', type: 'search', placeholder: 'Search files', 'aria-label': 'Search files', oninput: () => { st.q = search.value; st.shown = 8; draw(); } });
   const sort = select([['new', 'Newest first'], ['name', 'Name (A to Z)'], ['size', 'Largest first']], 'new'); sort.setAttribute('aria-label', 'Sort files'); sort.addEventListener('change', () => { st.sort = sort.value; draw(); });
   const where = el('div', { class: 'f-tabs', role: 'group', 'aria-label': 'Show files kept in' }, [['all', 'All'], ['cloud', 'Account'], ['local', 'This device']].map(([v, label]) => el('button', { type: 'button', class: 'f-tab' + (v === 'all' ? ' on' : ''), 'aria-pressed': String(v === 'all'), text: label, onclick: (e) => { st.where = v; st.shown = 8; where.querySelectorAll('.f-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); draw(); } })));
   window.addEventListener('pdfmoosie:trail', () => { if (tiles.isConnected) drawTiles(); });
   const page = el('div', { class: 'dash-files-page' },
     tiles, soon,
-    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, search, sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, auth.offline ? el('p', { class: 'notice info f-offline', text: 'You are offline, so only files on this device are listed. Your account files will appear when you reconnect.' }) : null, rows));
+    el('section', { class: 'dash-files panel' }, el('div', { class: 'f-bar' }, el('h2', { text: 'Your files' }), where, el('div', { class: 'f-tools' }, el('div', { class: 'tsearch' }, icon('search', 18), search), sort, up, btn('Upload', { class: 'f-up', icon: 'cloud-upload', title: 'Upload a file from this device to your account', onclick: () => up.click() }))), bulk, auth.offline ? el('p', { class: 'notice info f-offline', text: 'You are offline, so only files on this device are listed. Your account files will appear when you reconnect.' }) : null, rows));
   let was = !!auth.offline; const onAuth = () => { if (!page.isConnected) { window.removeEventListener('pdfmoosie:auth', onAuth); return; } if (!signedIn()) { location.hash = '#/'; return; } if (was !== !!auth.offline) { was = !!auth.offline; route(); } };
   setTimeout(() => window.addEventListener('pdfmoosie:auth', onAuth));
   draw(); load(); queueMicrotask(() => watchIcons(page));
@@ -551,7 +551,7 @@ function dashHome() {
     line.replaceChildren(document.createTextNode(lang() === 'fr' ? o.fr : o.en)); line.style.fontSize = ''; requestAnimationFrame(() => { if (!line.isConnected || !matchMedia('(max-width:860px)').matches) return; for (let px = 19; px >= 15; px--) { const st = getComputedStyle(line), rg = document.createRange(); rg.selectNodeContents(line); if (rg.getBoundingClientRect().height <= parseFloat(st.lineHeight) * 2.2) break; line.style.fontSize = px + 'px'; } }); };
   const page = el('div', { class: 'dash hm' }, pick,
     el('div', { class: 'hm-top' }, skyScene(), el('div', { class: 'hm-hello' }, el('p', { class: 'say-who' }, document.createTextNode(t(hello) + (u.first_name ? ', ' + u.first_name : '')), auth.offline ? el('span', { class: 'pill-s off-pill', text: 'Offline' }) : null), line),
-    el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('sparkles', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' })))),
+    el('div', { class: 'hm-row' }, el('div', { class: 'hm-ask' }, icon('search', 18), ask, el('kbd', { class: 'hm-kbd', text: '/' }), sug), el('button', { type: 'button', class: 'btn primary hm-open', onclick: () => pick.click() }, icon('plus', 18), el('span', { text: 'Open a PDF' })))),
     hero, quick, recent);
   season?.dressHome(page); setSays(1);
   let over = 0; const drops = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -566,7 +566,7 @@ const SHELF = { Read: 'Read and compare', Organize: 'Pages: merge, split, reorde
 const USES = 'pdfmoosie.uses';
 const uses = () => { try { const o = JSON.parse(localStorage.getItem(USES) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 // Everyday words people type that are not in a tool's name.
-const brief = (x) => lang() === 'fr' || x.group === 'Convert' ? x.name : x.name.replace(/ PDFs?$/, '');
+const brief = (x) => ({ listen: 'Listen', 'search-many': 'Search PDFs' })[x.id] || (lang() === 'fr' || x.group === 'Convert' ? x.name : x.name.replace(/ PDFs?$/, ''));
 // Tools on shelves by what they are for, the ones used most first, and a box that understands plain words such as "smaller".
 function toolsPage(root) {
   const count = uses(), mine = TOOLS.filter((x) => count[x.id] > 0).sort((a, b) => count[b.id] - count[a.id]).slice(0, 4), first = mine.length ? [...mine, ...['edit', 'forms', 'compress', 'merge'].map((id) => TOOLS.find((x) => x.id === id))].filter((x, n, a) => a.indexOf(x) === n).slice(0, 4) : ['edit', 'forms', 'compress', 'merge'].map((id) => TOOLS.find((x) => x.id === id));
@@ -826,7 +826,7 @@ function route() {
   document.body.dataset.page = id;
   const host = el('div', { class: 'tool' + (['read', 'edit', 'sign', 'forms', 'redact', 'organize'].includes(tool.id) ? ' wide' : '') + (tool.page && !['admin', 'files', 'tools'].includes(tool.id) ? ' narrow' : '') + (['files', 'tools'].includes(tool.id) ? ' roomy' : '') },
     el('a', { class: 'back', href: '#/' }, icon('arrow-left', 16), el('span', { text: 'Home' })), // every page has this link, in the same place, and it says where it goes
-    el('div', { class: 'tool-head' }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && lang() === 'en' ? words : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
+    el('div', { class: 'tool-head', 'data-group': tool.group }, el('div', { class: 'card-icon' }, icon(tool.icon, 24)), el('div', {}, el('h1', { text: Object.keys(r.preset).length && lang() === 'en' ? words : tool.name }), tool.blurb ? el('p', { class: 'muted', text: tool.blurb }) : null)));
   if (bare) host.replaceChildren();
   main.append(host);
   let drawn = null; try { drawn = tool.mount(host); } catch (e) { console.error(e); }

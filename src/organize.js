@@ -39,9 +39,9 @@ export function organize(root) {
       btn('Add PDFs', { class: 'ghost', icon: 'plus', onclick: () => picker.click() }),
       btn('Blank page', { class: 'ghost', icon: 'file-plus', title: 'Add a blank page at the end, then drag it into place', onclick: addBlank }),
       btn('Rotate all', { class: 'ghost', icon: 'rotate-cw', onclick: () => st.pages.forEach((p) => { p.rot = (p.rot + 90) % 360; spin(p); }) }),
-      counter, el('div', { class: 'spacer' }),
-      btn('Start over', { class: 'ghost', onclick: () => { st.pages = []; forgetPdf(); render(); } }),
-      btn('Save PDF', { class: 'primary run', onclick: save }));
+      counter, el('div', { class: 'tb-end tb-acts' },
+        btn('Start over', { class: 'ghost', onclick: () => { st.pages = []; forgetPdf(); render(); } }),
+        btn('Save PDF', { class: 'primary run', onclick: save })));
     const panel = el('div', {}, bar, el('p', { class: 'muted', text: 'Drag pages to reorder them. On a phone, press and hold a page, then drag.' }), grid);
     bindDrop(panel, add); body.replaceChildren(panel); count();
   }

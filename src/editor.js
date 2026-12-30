@@ -54,11 +54,12 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       : [['select', 'mouse-pointer-2', 'Select'], ['edittext', 'text-cursor-input', 'Edit text'], ['text', 'type', 'Add text'], ['note', 'sticky-note', 'Note'], ['image', 'image', 'Image'], ['sign', 'signature', 'Sign'],
         ['check', 'check', 'Check mark', 1], ['cross', 'x', 'Cross', 1], ['dot', 'dot', 'Dot', 1], ['date', 'calendar', 'Date', 1],
         ['hl', 'highlighter', 'Highlight', 1], ['rect', 'square', 'Rectangle', 1], ['ellipse', 'circle', 'Ellipse', 1], ['arrow', 'arrow-up-right', 'Arrow', 1], ['draw', 'pencil', 'Draw', 1], ['whiteout', 'eraser', 'Cover up', 1]];
-    const bar = el('div', { class: 'toolbar ed-bar' + (redact ? '' : ' ed-slim') }); ui.bar = bar; const toolRow = el('div', { class: 'ed-tools' }); bar.append(toolRow);
+    const bar = el('div', { class: 'toolbar ed-bar ed-slim' + (redact ? ' ed-redact' : '') }); ui.bar = bar; const toolRow = el('div', { class: 'ed-tools' }); bar.append(toolRow);
     for (const [id, ic, label, compact] of tools) {
       const b = btn(label, { class: 'tbtn' + (compact ? ' compact' : ''), icon: ic, title: label, onclick: () => (id === 'image' ? addImage() : id === 'sign' ? addSignature() : setTool(id)) });
       toolBtns[id] = b; toolRow.append(b);
     }
+    if (redact) toolRow.append(btn('Find private details', { class: 'tbtn', icon: 'search', title: 'Find private details', onclick: findPrivate }));
     if (!redact) {
       ui.font = select(DOC_FONTS.map(([k, label]) => [k, label]), st.font); ui.font.title = 'Font';
       ui.size = el('input', { class: 'input', type: 'number', min: 6, max: 144, value: st.size, title: 'Text size' });
@@ -76,7 +77,8 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       }
       forgetPdf(); body.remove(); editor(root, { mode });
     };
-    bar.append(el('div', { class: 'spacer' }),
+    // Everything at the end of the bar stays together and on the right, with the main button last.
+    const end = el('div', { class: 'tb-end' }); bar.append(end); end.append(
       btn('', { class: 'icon ghost', icon: 'file-plus', title: 'Open another file', onclick: another }),
       btn('', { class: 'icon ghost', icon: 'undo-2', title: 'Undo', onclick: undo }),
       btn('', { class: 'icon ghost', icon: 'redo-2', title: 'Redo', onclick: redo }),
@@ -86,11 +88,10 @@ export function editor(root, { mode = 'edit', startSign = false } = {}) {
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-out', title: 'Zoom out', onclick: () => zoom(1 / 1.2) })),
       (ui.zoom = keepFocus(el('button', { type: 'button', class: 'zoom-label', title: 'Fit the page to the screen', onclick: () => { if (st.fit) zoomTo(st.fit()); stage.scrollLeft = 0; } }))),
       keepFocus(btn('', { class: 'icon ghost', icon: 'zoom-in', title: 'Zoom in', onclick: () => zoom(1.2) })),
-      redact ? btn('Find private details', { class: 'ghost find-private', icon: 'search', onclick: findPrivate }) : null,
       btn(redact ? 'Redact and save' : 'Save PDF', { class: 'primary run', onclick: save }));
     // On a phone: one row with back, undo, redo, zoom, the three dots and Save, one sliding row of tools, and the text options only while they are needed.
-    if (!redact) { bar.querySelector('.run').before(keepFocus(btn('', { class: 'icon ghost ed-more', icon: 'ellipsis', title: 'More options', 'aria-haspopup': 'dialog', onclick: () => moreSheet(another) })));
-      bar.prepend(el('a', { class: 'btn icon ghost ed-back', href: '#/', title: 'Back', 'aria-label': 'Back' }, icon('arrow-left', 20))); }
+    bar.querySelector('.run').before(keepFocus(btn('', { class: 'icon ghost ed-more', icon: 'ellipsis', title: 'More options', 'aria-haspopup': 'dialog', onclick: () => moreSheet(another) })));
+      bar.prepend(el('a', { class: 'btn icon ghost ed-back', href: '#/', title: 'Back', 'aria-label': 'Back' }, icon('arrow-left', 20)));
     stage = el('div', { class: 'ed-stage' });
     const hint = ui.hint = el('p', { class: 'muted ed-hint', text: redact
       ? 'Drag over anything you want removed. Redacted pages are rebuilt as images, so the hidden content cannot be recovered or copied.'

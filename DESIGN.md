@@ -90,12 +90,12 @@ In code: `field('Your email', input)`. `src/check.js` does the checking for ever
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--r-s` | 12px | same | Buttons and fields |
-| `--r-m` | 14px | same | Large buttons, sign-in fields |
+| `--r-s` | 12px | same | Fields |
+| `--r-m` | 14px | same | Sign-in fields |
 | `--r` | 22px | same | Cards |
 | `--r-l` | 26px | same | Windows and large cards |
 
-Pills (99 px) are for labels, search boxes and the tab bar's plus only.
+Buttons, labels, search boxes and the tab bar are capsules (`--r-btn`).
 Spacing goes in steps: 4, 8, 12, 16, 24, 32 px.
 
 ## 6. Text

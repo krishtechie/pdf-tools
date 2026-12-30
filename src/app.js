@@ -7,6 +7,7 @@ import { auth, sendFeedback, signOut, signedIn, savedDocs, docsNow, fetchDoc, de
 import { privacyPage, termsPage, aboutPage } from './pages.js';
 import { guidesPage, guidePage, guideHead } from './guides.js';
 import { GUIDES } from './guides-data.js';
+import { tryIt } from './demo.js';
 import * as trail from './trail.js';
 import { trackPage } from './stats.js';
 import { nextLine } from './says.js';
@@ -276,20 +277,23 @@ function settingsPage(root) {
 }
 
 // One card per tool with what it does, and chips to narrow by kind. Used on the home page and the dashboard.
+// It starts with the twelve people use most. Searching, a chip or the button below brings out the rest.
+const TOP = ['edit', 'forms', 'sign', 'merge', 'compress', 'organize', 'jpg-to-pdf', 'word-to-pdf', 'pdf-to-word', 'scan', 'split', 'protect'];
 function toolGrid(aic) {
-  const grid = el('div', { class: 'tool-grid' }, TOOLS.map((x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group },
+  const order = [...TOP.map((id) => TOOLS.find((x) => x.id === id)).filter(Boolean), ...TOOLS.filter((x) => !TOP.includes(x.id))], showAll = () => grid.classList.remove('few');
+  const grid = el('div', { class: 'tool-grid few' }, order.map((x) => el('a', { class: 'card v2-link tool-card', href: '#/' + x.id, 'data-tool': x.id, 'data-group': x.group, ...(TOP.includes(x.id) ? { 'data-top': '' } : {}) },
     el('span', { class: 'tc-head' }, el('span', { class: 'tc-ic' }, aic(x.icon, 22)), el('span', { class: 'card-name', text: x.name }), el('span', { class: 'done-dot', title: 'You have used this tool' }, icon('check', 12))),
     el('span', { class: 'card-blurb', text: x.blurb }))));
   const chips = el('div', { class: 'tool-filter', role: 'group', 'aria-label': 'Show tools for' }, ['All', ...GROUPS].map((g, n) => el('button', { type: 'button', class: 'tf-chip' + (n ? '' : ' on'), 'aria-pressed': String(!n), text: g, onclick: (e) => {
     chips.querySelectorAll('.tf-chip').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
-    find.value = ''; none.hidden = true; grid.querySelectorAll('.tool-card').forEach((c) => { c.style.order = ''; c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
+    showAll(); find.value = ''; none.hidden = true; grid.querySelectorAll('.tool-card').forEach((c) => { c.style.order = ''; c.hidden = g !== 'All' && c.dataset.group !== g; }); } })));
   // Typing finds tools by everyday words, best match first. Enter opens the first one.
   const find = el('input', { class: 'input', type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off', maxLength: 80 }), none = el('p', { class: 'muted tf-none', role: 'status', text: 'No tool matches.', hidden: true });
-  let hits = []; find.addEventListener('input', () => { const q = find.value.trim(); hits = q ? findTools(q, TOOLS, t).map((x) => x.id) : [];
+  let hits = []; find.addEventListener('input', () => { const q = find.value.trim(); if (q) showAll(); hits = q ? findTools(q, TOOLS, t).map((x) => x.id) : [];
     chips.querySelectorAll('.tf-chip').forEach((b, n) => { b.classList.toggle('on', !n); b.setAttribute('aria-pressed', String(!n)); });
     grid.querySelectorAll('.tool-card').forEach((c) => { const at = hits.indexOf(c.dataset.tool); c.hidden = !!q && at < 0; c.style.order = q ? String(at) : ''; }); none.hidden = !q || hits.length > 0; });
   find.addEventListener('keydown', (e) => { if (e.key === 'Enter' && hits.length) location.hash = '#/' + hits[0]; });
-  return [el('div', { class: 'tsearch tf-find' }, icon('search', 18), find), chips, none, grid];
+  return [el('div', { class: 'tsearch tf-find' }, icon('search', 18), find), chips, none, grid, btn(`Show all ${TOOLS.length} tools`, { class: 'tf-all', onclick: showAll })];
 }
 
 const ic = (name, size) => el('span', { class: 'aic', 'data-ic': name }, icon(name, size));
@@ -629,25 +633,12 @@ function home() {
   const logo = (src) => el('a', { class: 'brand', href: '#/', 'aria-label': SITE.name + ' home' }, el('img', { src, alt: SITE.name }));
   const tool = (id) => TOOLS.find((x) => x.id === id);
 
-  // Product showcase: real screens of the app, switched with tabs.
-  const SHOTS = [['edit', 'Edit', 'Change the words already on the page. The document keeps its own font.'], ['sign', 'Sign', 'Draw your signature, type it in one of 12 handwriting styles or upload it, then place it on any page.'], ['organize', 'Organize', 'Drag pages into order, rotate, duplicate or remove them.'], ['read', 'Read', 'A calm reader with search, thumbnails, bookmarks and night mode.']];
-  const shotImg = el('img', { class: 'shot-img', src: 'assets/shots/edit.webp', alt: 'The PDFMoosie editor with a document open', width: 1600, height: 965 });
-  // The other screens are fetched quietly once the page has settled, or as soon as a pointer nears the tabs, so switching shows them at once.
-  const shots = {}; let shotNow = 'edit';
-  const getShot = (id) => shots[id] ||= (() => { const im = new Image(); im.src = `assets/shots/${id}.webp`; return im.decode().then(() => im.src).catch(() => { delete shots[id]; return `assets/shots/${id}.webp`; }); })();
-  const showShot = (id) => { shotNow = id; getShot(id).then((src) => { if (shotNow === id) shotImg.src = src; }); };
-  const warmShots = () => { for (const [id] of SHOTS) getShot(id); };
-  if (!navigator.connection?.saveData) { const soon = () => setTimeout(() => { if (shotImg.isConnected) warmShots(); }, 1200); if (document.readyState === 'complete') soon(); else window.addEventListener('load', soon, { once: true }); }
-  const shotNote = el('p', { class: 'shot-note', text: SHOTS[0][2] });
-  const tabs = el('div', { class: 'shot-tabs', role: 'tablist', 'aria-label': 'Product tour', onpointerenter: () => warmShots() }, SHOTS.map(([id, label, note], n) => el('button', { type: 'button', role: 'tab', class: 'shot-tab' + (n ? '' : ' on'), 'aria-selected': String(!n), text: label,
-    onclick: (e) => { tabs.querySelectorAll('.shot-tab').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); showShot(id); shotNote.textContent = t(note); } })));
-
   const hero = el('section', { class: 'v2-hero' }, el('div', { class: 'wrap' },
-    el('h1', { text: 'Every PDF task, in one private workspace' }),
-    el('p', { class: 'v2-lede', text: `Edit, sign, organize, convert and protect documents with ${TOOLS.length} tools. Your files are processed on your own device, so nothing is uploaded unless you choose to save it.` }),
+    el('h1', { text: 'Your PDFs, done on your own device' }),
+    el('p', { class: 'v2-lede', text: `Edit, sign, combine and shrink documents with ${TOOLS.length} free tools. Nothing is uploaded unless you choose to save it.` }),
     el('div', { class: 'v2-cta' }, pick, readPick, btn('Open a PDF', { class: 'primary xl', icon: 'upload', iconSize: 20, onclick: () => pick.click() }), btn('Read a PDF', { class: 'xl v2-main2', icon: 'book-open', iconSize: 20, onclick: () => readPick.click() })),
-    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); scrollTo('tools'); } })),
-    el('div', { class: 'v2-show' }, tabs, el('div', { class: 'shot-frame' }, el('div', { class: 'shot-bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'pdfmoosie.com' })), shotImg), shotNote)));
+    el('p', { class: 'v2-free' }, 'Free to use. No account needed. ', el('a', { class: 'inline', href: '#/', text: `See all ${TOOLS.length} tools`, onclick: (e) => { e.preventDefault(); all.click(); scrollTo('tools'); } })),
+    el('div', { class: 'v2-show' }, tryIt(() => pick.click()))));
   season?.dressHero(hero, () => route());
 
   const recentHost = el('div', { class: 'wrap' }); renderRecent(recentHost);
@@ -680,9 +671,13 @@ function home() {
       ['user', 'An account only if you want one', 'Sign in to keep finished files for 30 days and carry your signatures to every device.'],
     ].map(([ic, h, p]) => el('div', { class: 'v2-feat' }, el('div', { class: 'v2-ic' }, aic(ic, 24)), el('h3', { text: h }), el('p', { text: p }))))));
 
-  const [seek, chips, none, grid] = toolGrid(aic);
+  const [seek, chips, none, grid, all] = toolGrid(aic);
   const tools = el('section', { class: 'v2-sec v2-soft', id: 'tools' }, el('div', { class: 'wrap' },
-    el('h2', { text: `One workspace, ${TOOLS.length} tools` }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), seek, chips, none, grid));
+    el('h2', { text: `One workspace, ${TOOLS.length} tools` }), el('p', { class: 'v2-sub', text: 'Pick a tool to start. A file you open follows you from one tool to the next.' }), seek, chips, none, grid, all));
+
+  // The newest guide. Guides are written in English only, so the French page leaves this out.
+  const g = [...GUIDES].sort((a, b) => b.date.localeCompare(a.date))[0], guide = lang() === 'en' ? el('section', { class: 'v2-sec', id: 'guide' }, el('div', { class: 'wrap' }, el('div', { class: 'v2-guide' },
+    el('div', {}, el('p', { class: 'v2-kick', text: 'New guide' }), el('h2', { text: g.title }), el('p', { text: g.desc }), el('a', { class: 'btn', href: '/' + g.slug, text: 'Read the guide' })), el('img', { src: `assets/guides/${g.slug}.svg`, alt: '', width: 800, height: 420, loading: 'lazy' })))) : null;
 
   const security = el('section', { class: 'v2-sec v2-ink', id: 'security' }, el('div', { class: 'wrap v2-split' },
     el('div', {}, el('h2', { text: 'Private by design' }), el('p', { class: 'v2-sub', text: 'Most PDF sites work by taking your file. PDFMoosie does the work where the file already is.' }),
@@ -696,7 +691,7 @@ function home() {
     el('div', { class: 'faq' }, [['Is it really private?', 'Yes. The tools run in your browser, so your files are opened and changed on your own device. A file only reaches our server if you choose to save it to your account. There are no ads or trackers.'],
       ['Do I need to pay or sign up?', 'No. Every tool is free to use without an account. A free account is optional: it lets you save finished files for 30 days and keeps your signatures and settings on every device.'],
       ['Does it work on my phone?', 'Yes. PDFMoosie works in modern browsers on phones, tablets and computers. Very large files depend on how much memory your device has.'],
-      ['What can it not do?', 'It does not convert PDFs to Word or Excel, and it cannot send a document to someone else for signing. Charts in Excel files are not carried into the PDF. Editing existing text keeps the original font and works one line at a time.'],
+      ['What can it not do?', 'It cannot send a document to someone else for signing. A PDF turned into Word or Excel keeps its words and tables, but may need some tidying. Editing existing text keeps the original font and works one line at a time.'],
       ['Where are my recent files kept?', 'Only in this browser, on this device. You can clear them or turn the list off in Settings.']].map(([q, a]) => el('details', {}, el('summary', { text: q }), el('p', { text: a }))))));
 
   const closer = el('section', { class: 'v2-close' }, el('div', { class: 'wrap' }, el('div', {}, el('h2', { text: 'Start with your next PDF' }), el('p', { text: 'Open a file and it is ready to edit in seconds.' }),
@@ -718,7 +713,7 @@ function home() {
   const page = el('div', { class: 'home v2' },
     el('header', { class: 'sitebar' }, el('div', { class: 'wrap' }, logo('assets/brand/logo.webp'), el('nav', { class: 'sitenav', 'aria-label': 'Sections' }, navBtn('Tools', 'tools'), navBtn('Features', 'why'), el('a', { href: '/guides', text: 'Guides' }), navBtn('Security', 'security'), navBtn('Questions', 'faq')),
       langButton('site-lang'), themeButton('site-theme'), authButtons(), menuBtn), menu),
-    hero, recentHost, trailSec, features, tools, security, how, faq, closer, foot);
+    ...[hero, recentHost, tools, features, guide, security, how, trailSec, faq, closer, foot].filter(Boolean));
   drawTrail(); queueMicrotask(() => { drawTrail(); watchIcons(page); });
   return page;
 }

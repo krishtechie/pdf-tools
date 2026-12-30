@@ -90,10 +90,10 @@ In code: `field('Your email', input)`. `src/check.js` does the checking for ever
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--r-s` | 9px | same | Buttons and fields |
-| `--r-m` | 12px | same | Large buttons, sign-in fields |
-| `--r` | 14px | same | Cards |
-| `--r-l` | 16px | same | Windows and large cards |
+| `--r-s` | 12px | same | Buttons and fields |
+| `--r-m` | 14px | same | Large buttons, sign-in fields |
+| `--r` | 22px | same | Cards |
+| `--r-l` | 26px | same | Windows and large cards |
 
 Pills (99 px) are for labels, search boxes and the tab bar's plus only.
 Spacing goes in steps: 4, 8, 12, 16, 24, 32 px.
@@ -115,11 +115,11 @@ Font: the device's own (San Francisco on Apple, Segoe on Windows), with Inter as
 
 | Part | Computer (861 px and wider) | Phone (860 px and narrower) |
 |---|---|---|
-| Moving around | Side menu on the left | Tab bar at the bottom: Home, Files, plus, Tools, Me |
+| Moving around | Floating side menu on the left | Glass tab bar at the bottom: Home, Files, Tools, Me, and a round plus |
 | Top bar | Search, language, light or dark, bell, account | Menu, logo, bell |
 | Home | Banner, last file, quick tools, recent files | Sky with Moosie, ask box, four quick tools, recent files |
 | Windows | In the middle | Slide up from the bottom |
-| Editor | Full toolbar | Slim toolbar |
+| Editor | Full toolbar | Undo and Save at the top, tools with names in a glass bar at the bottom |
 | Page backgrounds | The sky follows the time of day. Settings can change it | Same |
 
 ### Large screens
@@ -152,3 +152,36 @@ Both are always done together. In dark mode nothing larger than a tick is white,
 - Plain, short, friendly. No long dashes. No blame: "That email does not look right", not "Invalid input".
 - Text contrast 4.5 to 1 or better. Edges of buttons and fields 3 to 1 or better.
 - Everything works with the keyboard, and the focus is always visible.
+
+## 11. The glass layer
+
+Glass is for things that **float above** the page: the header, tab bar, toolbars, menus and the round plus button. Pages, cards, lists, forms and documents stay solid, so words are always easy to read. This follows Apple's advice for Liquid Glass: controls only, and sparingly.
+
+**Where to change it:** the values are in the token block of `style/app.css`. How they are used is in `style/glass.css`, in numbered parts. Do not write glass, tiles or bar styles anywhere else.
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--glass` | rgba(255,255,255,.66) | rgba(48,58,80,.62) | The phone tab bar, over cards and lists |
+| `--glass-thick` | rgba(255,255,255,.84) | rgba(27,34,48,.88) | Bars and menus with words, and anything over a white document |
+| `--glass-e` | rgba(255,255,255,.85) | rgba(255,255,255,.17) | The light edge |
+| `--glass-on` | rgba(16,43,96,.12) | rgba(255,255,255,.16) | The selected tab |
+| `--r-btn` | 99px | same | Buttons are capsules |
+
+**Icon tiles:** a solid color for each kind of tool, with a white drawing. The same tile is used on the front page, All tools and Home.
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--t-read` | #2a5fc8 | same | Read and compare |
+| `--t-pages` | #3b4f9e | same | Pages |
+| `--t-edit` | #6d45c0 | same | Edit |
+| `--t-forms` | #1f6fa8 | same | Forms |
+| `--t-small` | #1b7a4c | same | Make smaller, repair |
+| `--t-convert` | #b05f24 | same | Convert |
+| `--t-images` | #b02a72 | same | Images |
+| `--t-safe` | #0c7480 | same | Security |
+
+**Solid when asked:** with "reduce transparency" or "increase contrast" on, or in a browser that cannot blur, every bar turns solid by itself.
+
+## 12. One style for each thing
+
+Changing a style means **replacing** the old rule, never adding a second one further down. A check refuses any update where the same selector sets the same thing twice.

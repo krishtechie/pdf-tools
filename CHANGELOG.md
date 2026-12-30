@@ -2,9 +2,15 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.2.10, December 29, 2026
+**Latest:** v8.3.0, December 29, 2026
 
 ## December 2026
+
+### v8.3.0 · Dec 29
+
+- Bars and menus float like glass over your document, and every tool has a clearer icon.
+- On a phone, the editing tools sit at the bottom, each with its name.
+- The front page has a sample you can fill in, highlight and sign.
 
 ### v8.2.10 · Dec 29
 

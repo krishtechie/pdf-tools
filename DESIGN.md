@@ -32,14 +32,16 @@ Example: to make every main button a different blue, change `--btn`, `--btn-h` a
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--bg` | #f7f8fc | #0d1117 | Page |
+| `--bg` | #f5f7fb | #e4ecf6 | Page |
 | `--card` | #fff | #161b24 | Cards, windows, menus |
 | `--ink` | #0e2247 | #e6eaf2 | Main text |
 | `--muted` | #56607a | #9aa5bb | Second text |
-| `--line` | #e1e5ef | #273042 | Thin lines between parts, never the edge of a button or field |
-| `--accent-soft` | #eaf0fb | #1c2433 | Soft fill behind icons |
+| `--line` | #dfe4ee | #d2dcea | Thin lines between parts, never the edge of a button or field |
+| `--accent-soft` | #eaf0fb | #dbe6f4 | Soft fill behind icons |
 | `--ok` | #1b7a4c | #4cc38a | Success |
 | `--danger` | #c2191c | #ff7b72 | Warnings |
+
+**Page background, light theme:** Fresh snow is the standard (`--bg` above). People can pick Lake mist (#e4ecf6) in Settings. It only changes `--bg`, `--line` and `--accent-soft`, in one rule at the end of the token block. No cream.
 
 ## 3. Buttons
 
@@ -154,6 +156,7 @@ Both are always done together. In dark mode nothing larger than a tick is white,
 - **Dark only changes token values.** Do not write a dark rule for a bar, menu, button or field. `test/dark-leftovers.py` refuses it.
 - **Nothing moves.** A part has the same place and size in both. `test/feel.cjs` measures every part of every main screen.
 - **It fades.** The switch is a 0.4 second fade of the whole page (`src/theme.js`). With "less motion" on it changes at once.
+- **Language** changes the same calm way: the page fades, stays at the same place, and the launch screen is not shown.
 - **Pointer on an icon tile:** the tile lifts a little and keeps its color.
 
 ## 9. Movement, sound and touch
@@ -197,6 +200,8 @@ Glass is for things that **float above** the page: the header, tab bar, toolbars
 | `--t-safe` | #0c7480 | same | Security |
 
 **Solid when asked:** with "reduce transparency" or "increase contrast" on, or in a browser that cannot blur, every bar turns solid by itself.
+
+**While the page scrolls under a bar:** nothing shows above the bar or beside its round corners. A page of a document has no frame around it, only a soft shadow (`--page-s`).
 
 ## 12. One style for each thing
 

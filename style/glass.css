@@ -3,8 +3,8 @@
    Every value comes from the token block in app.css. A bar, menu or tile is dressed here and nowhere else. test/css-tidy.py refuses a second rule for the same thing. */
 
 /* 1. The material */
-.sitebar .wrap{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.tabbar::before{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}#top::before,.ed-bar::before,.rd-bar::before,.toolbar:not(.ed-bar,.rd-bar),.umenu-pop,.bell-pop,.f-menu,.tsearch-list{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-tools{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-note{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}
-.sitebar .wrap,.umenu-pop,.bell-pop,.f-menu,.tsearch-list,.toolbar:not(.ed-bar,.rd-bar),.ed-bar::before,.rd-bar::before,#top::before,.demo-tools{background:var(--glass-thick)}
+.sitebar .wrap{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.tabbar::before{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}#top::before,.toolbar::before,.umenu-pop,.bell-pop,.f-menu,.tsearch-list{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-tools{-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}.demo-note{background:var(--glass);-webkit-backdrop-filter:var(--glass-f);backdrop-filter:var(--glass-f);border:1px solid var(--glass-e);box-shadow:var(--glass-s)}
+.sitebar .wrap,.umenu-pop,.bell-pop,.f-menu,.tsearch-list,.toolbar::before,#top::before,.demo-tools{background:var(--glass-thick)}
 
 /* 2. Buttons are capsules, fields and tiles are soft squares */
 .btn,.btn.big,.btn.xl,.auth-box .btn.big,.site-menu .btn.big,.sent-actions .btn,.btn.f-up{border-radius:var(--r-btn)}
@@ -27,8 +27,10 @@ html:not([data-theme=dark]) #side{background:var(--card)}
 
 /* 5. Toolbars above a document. The glass is a layer behind the buttons, so anything fixed inside the bar still belongs to the screen. */
 .toolbar{border-radius:var(--r-l);padding:9px}
-.ed-bar,.rd-bar{background:none;border-color:transparent}
-.ed-bar::before,.rd-bar::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1}
+.toolbar{background:none;border-color:transparent}
+.toolbar::before{content:"";position:absolute;inset:-1px;border-radius:inherit;z-index:-1}
+/* While the page passes under a bar, the upper half has the page color behind it: nothing shows above the bar or beside its round corners. */
+.toolbar.stuck::after{content:"";position:absolute;inset:-4px -6px 50%;z-index:-2;background:var(--bg)}
 .ed-bar .tbtn,.rd-bar .tbtn{border-radius:14px}
 .ed-bar :is(.btn,.input),.rd-bar :is(.btn,.input){min-height:var(--ic)}.ed-bar .input,.rd-bar .input{height:var(--ic)}
 .toolbar .input.color{width:var(--ic);padding:4px;background:var(--card)}.input.color::-webkit-color-swatch-wrapper{padding:0}.input.color::-webkit-color-swatch{border:1px solid var(--field-e);border-radius:8px}.input.color::-moz-color-swatch{border:1px solid var(--field-e);border-radius:8px}.toolbar .input.color::-webkit-color-swatch{border-radius:50%}.toolbar .input.color::-moz-color-swatch{border-radius:50%}

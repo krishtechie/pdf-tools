@@ -13,17 +13,17 @@
       root.dataset.theme = now;
       // On an iPhone's home screen the launch picture follows the phone, so our own launch screen does too: the two must look the same.
       root.dataset.splash = (navigator.standalone === true ? mq.matches : dark) ? 'dark' : 'light';
-      warm(); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
+      root.dataset.paper = paper(); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#090c12' : '#0A1226';
       window.dispatchEvent(new CustomEvent('pdfmoosie:theme'));
     }
-    if (!was || was === now || document.hidden || !document.startViewTransition || window.PDFMoosieEase.calm()) { put(); return; }
+    if (!was || (was === now && root.dataset.paper === paper()) || document.hidden || !document.startViewTransition || window.PDFMoosieEase.calm()) { put(); return; }
     var id = ++fades, end = function () { if (id === fades) delete root.dataset.fading; };
     root.dataset.fading = ''; var move = document.startViewTransition(put); move.ready.catch(function () { /* a newer change took over */ }); move.finished.then(end, end);
   }
-  // From 8 in the evening until 6 the light theme is a little warmer. Only the app's own colours change, never a document's.
-  function warm() { var h = new Date().getHours(), on = true; try { on = localStorage.getItem('pdftools.warm') !== '0'; } catch (e) { /* storage unavailable */ } if (on && (h >= 20 || h < 6)) document.documentElement.dataset.warm = ''; else delete document.documentElement.dataset.warm; }
+  // The page behind everything in the light theme: Fresh snow (the standard) or Lake mist. Chosen in Settings.
+  function paper() { try { return localStorage.getItem('pdftools.paper') === 'mist' ? 'mist' : 'snow'; } catch (e) { return 'snow'; } }
   // Light by day, dark by night: look again when the page comes back and every few minutes.
-  function tick() { warm(); if (choice() === 'day' && (document.documentElement.dataset.theme === 'dark') !== night()) apply(); }
+  function tick() { if (choice() === 'day' && (document.documentElement.dataset.theme === 'dark') !== night()) apply(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); setInterval(tick, 300000);
   var EASE = 'pdfmoosie.ease', calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   function ease() { try { var o = JSON.parse(localStorage.getItem(EASE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -35,12 +35,15 @@
   };
   applyEase();
   window.PDFMoosieTheme = {
-    choice: choice, warm: warm,
+    choice: choice, paper: paper,
+    setPaper: function (v) { try { if (v === 'mist') localStorage.setItem('pdftools.paper', v); else localStorage.removeItem('pdftools.paper'); localStorage.removeItem('pdftools.warm'); } catch (e) { /* storage unavailable */ } apply(); },
     isDark: function () { return document.documentElement.dataset.theme === 'dark'; },
     set: function (v) { try { if (v === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) { /* storage unavailable */ } apply(); }
   };
   if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
   apply();
+  // After a change of language the page comes back quietly: no launch screen, just a fade.
+  try { if (sessionStorage.getItem('pdfmoosie.quiet') !== null) { root.dataset.quiet = 'in'; setTimeout(function () { delete root.dataset.quiet; }, 5000); } } catch (e) { /* storage unavailable */ }
   // In the installed app the logo comes with the page itself, so the launch screen is never seen without it. (Written here, before the page is shown.)
   var me = document.currentScript; if (me && document.readyState === 'loading' && (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches)) document.write('<link rel="stylesheet" href="' + me.src.replace('src/theme.js', 'style/launch-' + document.documentElement.dataset.splash + '.css') + '">');
   // Until the app has started, the strip behind the clock belongs to the launch screen.

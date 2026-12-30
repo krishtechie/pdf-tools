@@ -250,6 +250,7 @@ function settingsPage(root) {
   const size = segmented([['', 'Normal'], ['large', 'Large'], ['xlarge', 'Largest']], E.get('text'), (v) => E.set('text', v), 'Text size');
   root.append(el('div', { class: 'tool-body' }, el('section', { class: 'panel set-card' },
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Appearance' }), look), theme),
+    el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Page background' }), el('span', { class: 'muted', text: 'For the light theme.' })), segmented([['snow', 'Fresh snow'], ['mist', 'Lake mist']], T.paper(), (v) => T.setPaper(v), 'Page background')),
     el('div', { class: 'set-line sky-line' }, el('div', {}, el('strong', { text: 'Home screen sky' }), skyName), skies),
     el('div', { class: 'set-line' }, el('div', {}, el('strong', { text: 'Language' }), el('span', { class: 'muted', text: 'The page reloads in the language you pick.' })), segmented(LANGUAGES.map(([v, n]) => [v, n, null, true]).map(([v, n]) => [v, v.toUpperCase(), null]), lang(), (v) => setLanguage(v), 'Language')),
     toggle('recent', true, 'Keep my recent files in this browser', 'Turning this off also clears the list.', async (on) => { if (!on) await recentClear(); }),
@@ -259,7 +260,6 @@ function settingsPage(root) {
     navigator.vibrate ? toggle('buzz', true, 'Taps', 'A light buzz when you press a main button and when a document is ready.') : canTick ? toggle('buzz', true, 'Taps', 'A light tick when you press a main button.') : null,
     toggle('sparkle', true, 'Moosie and falling leaves', 'A small celebration when a document is ready.'),
     toggle('season', true, 'Holiday decorations', 'Snow and lights at Christmas, fireworks at New Year. They go away by themselves.'),
-    toggle('warm', true, 'Warmer evenings', 'After 8 pm the light theme turns a little warmer. Your documents keep their own colours.', () => window.PDFMoosieTheme?.warm()),
     toggle('clean', false, 'Remove author, software and date details from every file I save', 'Useful before sharing a document outside your organization.'),
     el('p', { class: 'muted set-note', text: 'These settings are kept on this device. Signed-in accounts also carry the two switches to other devices.' })),
     el('section', { class: 'panel set-card ease-card' }, el('h2', { class: 'set-h', text: 'Accessibility' }),
@@ -962,8 +962,10 @@ route(); takeShared(); jumpToTools(); try { if (sessionStorage.getItem('pdfmoosi
 window.addEventListener('pdfmoosie:finish', (e) => requestAnimationFrame(() => { if (e.detail?.isConnected) finish(e.detail); }));
 // The launch screen stays still and fades away over the finished page. Nothing slides or grows.
 { const sp = document.getElementById('splash'); if (sp) {
-  const off = () => sp.remove(); sp.classList.add('gone');
-  if (window.PDFMoosieEase?.calm() || !sp.animate) off(); else { sp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = off; setTimeout(off, 600); }
+  const off = () => sp.remove(), root = document.documentElement; sp.classList.add('gone');
+  if (root.dataset.quiet) { off(); let y = 0; try { y = +sessionStorage.getItem('pdfmoosie.quiet'); sessionStorage.removeItem('pdfmoosie.quiet'); } catch { /* storage unavailable */ }
+    requestAnimationFrame(() => { window.scrollTo({ top: y, behavior: 'instant' }); delete root.dataset.quiet; if (!window.PDFMoosieEase?.calm()) document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); }); }
+  else if (window.PDFMoosieEase?.calm() || !sp.animate) off(); else { sp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = off; setTimeout(off, 600); }
 } }
 
 // Offline support. Only on a real site over HTTPS (or localhost while developing).

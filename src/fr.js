@@ -1,5 +1,14 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Pick the page background in Settings: Fresh snow or Lake mist. The cream evening color is gone.": "Choisissez le fond de page dans les réglages : Neige fraîche ou Brume du lac. La teinte crème du soir a disparu.",
+  "Page background": "Fond de page",
+  "Fresh snow": "Neige fraîche",
+  "Lake mist": "Brume du lac",
+  "For the light theme.": "Pour le thème clair.",
+  "Cleaner pages, calmer switching": "Des pages plus nettes, des changements plus doux",
+  "Pages sit straight on the background, and nothing peeks out around the toolbar while you scroll.": "Les pages reposent directement sur le fond, et rien ne dépasse autour de la barre d'outils pendant le défilement.",
+  "Changing the language is a quiet fade now, at the same place on the page.": "Le changement de langue est maintenant un fondu discret, au même endroit de la page.",
+  "Home has one search box, at the top, with Open a PDF beside it.": "L'accueil a une seule zone de recherche, en haut, avec Ouvrir un PDF à côté.",
   "Save, Edit and Redact are always last and on the right, never among the tools, and every search box looks the same.": "Enregistrer, Modifier et Caviarder sont toujours en dernier et à droite, jamais parmi les outils, et toutes les zones de recherche se ressemblent.",
   "A cleaner glass look": "Un look en verre plus soigné",
   "Toolbars keep their glass background while you scroll, and every round button is truly round.": "Les barres d'outils gardent leur fond en verre pendant le défilement, et chaque bouton rond est vraiment rond.",
@@ -993,8 +1002,6 @@ const exact = {
   "A light buzz when a document is ready.": "Une légère vibration quand un document est prêt.",
   "Moosie and falling leaves": "Moosie et feuilles d'érable",
   "A small celebration when a document is ready.": "Une petite fête quand un document est prêt.",
-  "Warmer evenings": "Soirées plus chaudes",
-  "After 8 pm the light theme turns a little warmer. Your documents keep their own colours.": "Après 20 h, le thème clair devient un peu plus chaud. Vos documents gardent leurs couleurs.",
   "Moosie Scanner: point your camera at a page and it is found, straightened and cleaned by itself. ID cards get both sides on one page.": "Numériseur Moosie : visez une page et elle est trouvée, redressée et nettoyée toute seule. Les deux côtés d'une carte d'identité tiennent sur une page.",
   "Paperwork packs: a checklist for a rental, an upload, a job or a school. Scan or add each paper and get files that fit the size limit.": "Dossiers de documents : une liste pour une location, un envoi, un emploi ou une école. Numérisez ou ajoutez chaque papier et obtenez des fichiers à la bonne taille.",
   "Compress PDF can now fit under an exact size, such as 2 MB.": "Compresser un PDF peut maintenant respecter une taille exacte, comme 2 Mo.",

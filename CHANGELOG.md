@@ -2,9 +2,16 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.3.1, December 29, 2026
+**Latest:** v8.3.2, December 29, 2026
 
 ## December 2026
+
+### v8.3.2 · Dec 29
+
+- Pages sit straight on the background, and nothing peeks out around the toolbar while you scroll.
+- Changing the language is a quiet fade now, at the same place on the page.
+- Pick the page background in Settings: Fresh snow or Lake mist. The cream evening color is gone.
+- Home has one search box, at the top, with Open a PDF beside it.
 
 ### v8.3.1 · Dec 29
 

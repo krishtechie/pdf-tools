@@ -8,7 +8,10 @@ if (!TABLES[cur] && cur !== 'en') cur = TABLES[(navigator.language || 'en').slic
 if (cur === 'fr') TABLES.fr = (await import('./fr.js')).default; // only fetched by people who read French
 document.documentElement.lang = cur;
 export const lang = () => cur;
-export function setLang(v) { try { localStorage.setItem(KEY, v); } catch { /* storage unavailable */ } location.reload(); }
+export function setLang(v) { try { localStorage.setItem(KEY, v); } catch { /* storage unavailable */ }
+  // The page fades out, loads in the other language and fades in at the same place, without the launch screen (src/theme.js and the end of src/app.js).
+  try { sessionStorage.setItem('pdfmoosie.quiet', String(Math.round(scrollY))); } catch { location.reload(); return; }
+  document.documentElement.dataset.quiet = 'out'; setTimeout(() => location.reload(), window.PDFMoosieEase?.calm() ? 0 : 170); }
 export const missing = new Set(); // English lines seen without a translation, for the test that checks coverage
 export function t(s) {
   if (cur === 'en' || typeof s !== 'string') return s;

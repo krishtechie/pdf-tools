@@ -1,5 +1,7 @@
 // French (Canada). Keys are the exact English wording used in the app; a line with no entry is shown in English.
 const exact = {
+  "Real maples on the train ride": "De vrais érables pendant le voyage en train",
+  "The trees at the Maples stop are now big maple leaves instead of round balls.": "À l'arrêt des érables, les arbres sont maintenant de grandes feuilles d'érable au lieu de boules rondes.",
   "A better train, also on phones": "Un meilleur train, aussi sur téléphone",
   "The train has real coaches with windows, bogies and snowy roofs, and trees and houses are no longer see-through in dark mode.": "Le train a de vrais wagons avec des fenêtres, des bogies et des toits enneigés, et les arbres et les maisons ne sont plus transparents en mode sombre.",
   "On a phone the land is bigger, so you can see the whale, the canoe, the barn, the maples and the lighthouse.": "Sur téléphone, le paysage est plus grand : on voit la baleine, le canot, la grange, les érables et le phare.",

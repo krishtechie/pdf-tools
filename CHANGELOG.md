@@ -2,9 +2,13 @@
 
 What changed in [PDFMoosie](https://pdfmoosie.com), newest first. The same notes appear in the app under What's new.
 
-**Latest:** v8.4.3, December 30, 2026
+**Latest:** v8.4.4, December 31, 2026
 
 ## December 2026
+
+### v8.4.4 · Dec 31
+
+- The trees at the Maples stop are now big maple leaves instead of round balls.
 
 ### v8.4.3 · Dec 30
 
